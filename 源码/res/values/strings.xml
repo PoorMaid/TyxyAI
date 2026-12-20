@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">蜥蜴 AI</string>
+    <string name="acc_desc">让 AI 能读取当前屏幕上的文字、点击坐标，用于执行你交代的手机操作</string>
+</resources>

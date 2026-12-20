@@ -1,0 +1,337 @@
+package com.tyxy.agent;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public class Fs {
+
+    static boolean risky(String p) {
+        String v = p == null ? "" : p.trim();
+        while (v.endsWith("/") && v.length() > 1) {
+            v = v.substring(0, v.length() - 1);
+        }
+        if (v.length() == 0 || v.equals("/")) {
+            return true;
+        }
+        String[] bad = {"/sdcard", "/storage", "/storage/emulated", "/storage/emulated/0",
+                "/data", "/system", "/vendor", "/etc", "/proc", "/dev", "/mnt"};
+        for (int i = 0; i < bad.length; i++) {
+            if (v.equals(bad[i])) {
+                return true;
+            }
+        }
+        if (v.startsWith("/sdcard/")) {
+            String rest = v.substring(8);
+            String[] seg = rest.split("/");
+            if (seg.length >= 1) {
+                String top = seg[0].toLowerCase();
+                boolean hot = top.equals("dcim") || top.equals("pictures") || top.equals("android")
+                        || top.equals("download") || top.equals("music") || top.equals("movies")
+                        || top.equals("documents") || top.equals("tencent") || top.equals("weixin");
+                if (hot && seg.length <= 2) {
+                    return true;
+                }
+            }
+        }
+        if (v.startsWith("/data/data") || v.equals("/data/user")) {
+            return true;
+        }
+        return false;
+    }
+
+    public static String hash(String path, String text, String alg) {
+        try {
+            String a = alg == null || alg.trim().length() == 0 ? "md5" : alg.trim().toLowerCase();
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance(a);
+            if (path != null && path.trim().length() > 0) {
+                File f = new File(path.trim());
+                if (!f.exists()) {
+                    return "error: 文件不存在 " + f.getAbsolutePath();
+                }
+                if (f.isDirectory()) {
+                    return "error: 这是目录，先指定一个文件";
+                }
+                FileInputStream in = new FileInputStream(f);
+                byte[] buf = new byte[65536];
+                int n;
+                long total = 0;
+                while ((n = in.read(buf)) > 0) {
+                    md.update(buf, 0, n);
+                    total += n;
+                }
+                in.close();
+                return a + " " + hex(md.digest()) + "  " + total + " 字节";
+            }
+            if (text == null) {
+                return "error: 要 path=\"文件路径\" 或 text=\"字符串\"";
+            }
+            md.update(text.getBytes("UTF-8"));
+            return a + " " + hex(md.digest());
+        } catch (Throwable t) {
+            return "error: " + t.getClass().getSimpleName() + " " + t.getMessage();
+        }
+    }
+
+    static String hex(byte[] d) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < d.length; i++) {
+            String h = Integer.toHexString(d[i] & 0xff);
+            if (h.length() == 1) {
+                sb.append('0');
+            }
+            sb.append(h);
+        }
+        return sb.toString();
+    }
+
+    public static String rm(String path, boolean force) {
+        File f = new File(path == null ? "" : path.trim());
+        if (!f.exists()) {
+            return force ? "本来就没有 " + path : "error: 不存在 " + path;
+        }
+        if (f.isDirectory()) {
+            return "error: 这是个目录，要删整个目录加 dir=\"1\"";
+        }
+        boolean ok = f.delete();
+        return ok ? "已删除 " + path : "error: 删不掉（权限或只读）";
+    }
+
+    public static String rmdir(String path) {
+        return rmdir(path, false);
+    }
+
+    public static String rmdir(String path, boolean force) {
+        if (risky(path) && !force) {
+            return "error: 这个目录太大（" + path + "），整目录删掉风险太高；确认要删就加 force=\"1\"（用户明确要求才加）";
+        }
+        String hard = path == null ? "" : path.trim();
+        while (hard.endsWith("/") && hard.length() > 1) {
+            hard = hard.substring(0, hard.length() - 1);
+        }
+        String[] never = {"/", "/sdcard", "/storage", "/storage/emulated/0", "/data", "/system", "/vendor", "/proc", "/dev", "/mnt"};
+        for (int i = 0; i < never.length; i++) {
+            if (hard.equals(never[i])) {
+                return "error: " + hard + " 是整机级目录，任何情况下都不删";
+            }
+        }
+        File f = new File(path == null ? "" : path.trim());
+        if (!f.exists()) {
+            return "error: 不存在 " + path;
+        }
+        int[] cnt = new int[]{0};
+        del(f, cnt);
+        return "已删除目录 " + path + "（" + cnt[0] + " 项）";
+    }
+
+    static void del(File f, int[] cnt) {
+        if (cnt[0] > 5000) {
+            return;
+        }
+        if (f.isDirectory()) {
+            File[] list = f.listFiles();
+            if (list != null) {
+                for (int i = 0; i < list.length; i++) {
+                    del(list[i], cnt);
+                }
+            }
+        }
+        if (f.delete()) {
+            cnt[0]++;
+        }
+    }
+
+    public static String mkdir(String path) {
+        File f = new File(path == null ? "" : path.trim());
+        if (f.exists()) {
+            return f.isDirectory() ? "目录已经在了 " + path : "error: 同名的文件已存在";
+        }
+        return f.mkdirs() ? "已建目录 " + path : "error: 建不了（权限或路径非法）";
+    }
+
+    public static String cp(String from, String to) {
+        File a = new File(from == null ? "" : from.trim());
+        File b = new File(to == null ? "" : to.trim());
+        if (!a.exists()) {
+            return "error: 源不存在 " + from;
+        }
+        if (b.isDirectory()) {
+            b = new File(b, a.getName());
+        }
+        if (b.exists()) {
+            return "error: 目标已存在，先删掉或者换个名字：" + b.getAbsolutePath();
+        }
+        long[] size = new long[]{0};
+        return copy(a, b, size) ? "已复制到 " + b.getAbsolutePath() + "（" + (size[0] / 1024) + "KB）" : "error: 复制失败";
+    }
+
+    static boolean copy(File a, File b, long[] size) {
+        try {
+            if (a.isDirectory()) {
+                if (!b.mkdirs() && !b.exists()) {
+                    return false;
+                }
+                File[] list = a.listFiles();
+                if (list == null) {
+                    return true;
+                }
+                for (int i = 0; i < list.length; i++) {
+                    if (!copy(list[i], new File(b, list[i].getName()), size)) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+            File p = b.getParentFile();
+            if (p != null && !p.exists()) {
+                p.mkdirs();
+            }
+            FileInputStream in = new FileInputStream(a);
+            FileOutputStream out = new FileOutputStream(b);
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                size[0] += n;
+            }
+            in.close();
+            out.close();
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static String mv(String from, String to) {
+        File a = new File(from == null ? "" : from.trim());
+        File b = new File(to == null ? "" : to.trim());
+        if (!a.exists()) {
+            return "error: 源不存在 " + from;
+        }
+        if (b.isDirectory()) {
+            b = new File(b, a.getName());
+        }
+        if (b.exists()) {
+            return "error: 目标已存在：" + b.getAbsolutePath();
+        }
+        if (a.renameTo(b)) {
+            return "已移到 " + b.getAbsolutePath();
+        }
+        long[] size = new long[]{0};
+        if (copy(a, b, size)) {
+            int[] cnt = new int[]{0};
+            del(a, cnt);
+            return "跨分区，已复制再删源：" + b.getAbsolutePath();
+        }
+        return "error: 移动失败";
+    }
+
+    public static String grep(String path, String pattern, int max) {
+        if (path == null || path.length() == 0 || pattern == null || pattern.length() == 0) {
+            return "error: 要 path=\"文件\" pattern=\"关键词\"";
+        }
+        File f = new File(path);
+        if (!f.exists()) {
+            return "error: 不存在 " + path;
+        }
+        int cap = max <= 0 ? 40 : Math.min(max, 200);
+        StringBuilder b = new StringBuilder();
+        int hit = 0;
+        int line = 0;
+        try {
+            BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
+            String l;
+            String up = pattern.toLowerCase();
+            while ((l = r.readLine()) != null) {
+                line++;
+                if (l.toLowerCase().indexOf(up) >= 0) {
+                    if (hit < cap) {
+                        String s = l.length() > 240 ? l.substring(0, 240) + "…" : l;
+                        b.append(line).append(": ").append(s).append("\n");
+                    }
+                    hit++;
+                }
+                if (line > 200000) {
+                    break;
+                }
+            }
+            r.close();
+        } catch (Throwable t) {
+            return "error: 读不了这个文件 " + t;
+        }
+        if (hit == 0) {
+            return "在 " + path + " 里没有 \"" + pattern + "\"";
+        }
+        return "命中 " + hit + " 行（显示前 " + Math.min(hit, cap) + " 行）：\n" + b;
+    }
+
+    public static String replace(String path, String find, String rep, int max) {
+        if (path == null || find == null || find.length() == 0) {
+            return "error: 要 path、find、repl";
+        }
+        File f = new File(path);
+        if (!f.exists()) {
+            return "error: 不存在 " + path;
+        }
+        int cap = max <= 0 ? 50 : Math.min(max, 500);
+        String txt;
+        try {
+            txt = FilePrep.readText(path, 4000000);
+        } catch (Throwable t) {
+            return "error: 读不了 " + t;
+        }
+        String out = txt;
+        int n = 0;
+        if (find.startsWith("re:")) {
+            try {
+                Matcher m = Pattern.compile(find.substring(3)).matcher(txt);
+                StringBuffer sb = new StringBuffer();
+                while (m.find() && n < cap) {
+                    m.appendReplacement(sb, Matcher.quoteReplacement(rep == null ? "" : rep));
+                    n++;
+                }
+                m.appendTail(sb);
+                out = sb.toString();
+            } catch (Throwable t) {
+                return "error: 正则写错了 " + t.getMessage();
+            }
+        } else {
+            StringBuilder sb = new StringBuilder();
+            int from = 0;
+            while (n < cap) {
+                int i = txt.indexOf(find, from);
+                if (i < 0) {
+                    break;
+                }
+                sb.append(txt, from, i).append(rep == null ? "" : rep);
+                from = i + find.length();
+                n++;
+            }
+            sb.append(txt, from, txt.length());
+            out = sb.toString();
+        }
+        if (n == 0) {
+            return "没找到 \"" + find + "\"，文件没动";
+        }
+        File dir = f.getParentFile();
+        File bak = dir == null ? new File(path + ".bak") : new File(dir, f.getName() + ".bak");
+        try {
+            FileOutputStream o = new FileOutputStream(bak);
+            o.write(txt.getBytes("UTF-8"));
+            o.close();
+        } catch (Throwable t) {
+        }
+        try {
+            FileOutputStream o = new FileOutputStream(f, false);
+            o.write(out.getBytes("UTF-8"));
+            o.close();
+        } catch (Throwable t) {
+            return "error: 写不回去 " + t;
+        }
+        return "替换了 " + n + " 处，原文件备份在 " + bak.getName();
+    }
+}

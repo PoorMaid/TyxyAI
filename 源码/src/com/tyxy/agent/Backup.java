@@ -1,0 +1,230 @@
+package com.tyxy.agent;
+
+import android.content.Context;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.ArrayList;
+
+public class Backup {
+
+    public static String dump(Context c) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("app", "tyxy-agent");
+            o.put("rev", 1);
+            o.put("at", System.currentTimeMillis());
+            o.put("memo", Memo.read(c));
+            JSONArray tp = new JSONArray();
+            ArrayList<String[]> tl = Tpl.list(c);
+            for (int i = 0; i < tl.size(); i++) {
+                JSONObject t = new JSONObject();
+                t.put("n", tl.get(i)[0]);
+                t.put("t", tl.get(i)[1]);
+                tp.put(t);
+            }
+            o.put("tpl", tp);
+            JSONArray cr = new JSONArray();
+            ArrayList<Cron.Item> cl = Cron.load(c);
+            for (int i = 0; i < cl.size(); i++) {
+                Cron.Item it = cl.get(i);
+                JSONObject t = new JSONObject();
+                t.put("h", it.hour);
+                t.put("m", it.min);
+                t.put("d", it.daily);
+                t.put("e", it.enabled);
+                t.put("x", it.text);
+                t.put("o", it.notifyOnly);
+                cr.put(t);
+            }
+            o.put("cron", cr);
+            JSONArray mp = new JSONArray();
+            ArrayList<Mcp.Srv> ml = Mcp.load(c);
+            for (int i = 0; i < ml.size(); i++) {
+                JSONObject t = new JSONObject();
+                t.put("n", ml.get(i).n);
+                t.put("u", ml.get(i).u);
+                t.put("h", ml.get(i).h == null ? "" : ml.get(i).h);
+                mp.put(t);
+            }
+            o.put("mcp", mp);
+            Cfg cf = Cfg.load(c);
+            JSONObject g = new JSONObject();
+            g.put("dmin", cf.delayMin);
+            g.put("dmax", cf.delayMax);
+            g.put("steps", cf.maxSteps);
+            g.put("font", cf.font);
+            g.put("ua", cf.ua == null ? "" : cf.ua);
+            g.put("auto", cf.autoContinue);
+            g.put("keep", cf.keepAlive);
+            g.put("touch", cf.confirmTouch);
+            g.put("chatUrl", cf.chatUrl == null ? "" : cf.chatUrl);
+            g.put("splash", Care.splashOn(c));
+            g.put("care", Care.on(c));
+            g.put("reuse", Manual.reuse(c));
+            o.put("set", g);
+        } catch (Throwable t) {
+        }
+        return o.toString();
+    }
+
+    public static String file(Context c) {
+        try {
+            String nm = "蜥蜴AI-备份-"
+                    + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(new java.util.Date())
+                    + ".json";
+            File d = new File("/sdcard/Download");
+            if (!d.exists() || !d.canWrite()) {
+                d = c.getExternalFilesDir(null);
+                if (d == null) {
+                    d = new File(c.getFilesDir(), "备份");
+                } else {
+                    d = new File(d, "备份");
+                }
+            }
+            if (!d.exists()) {
+                d.mkdirs();
+            }
+            File t = new File(d, nm);
+            FileOutputStream fo = new FileOutputStream(t);
+            fo.write(dump(c).getBytes("UTF-8"));
+            fo.close();
+            return t.getAbsolutePath();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    public static String restore(Context c, String json) {
+        if (json == null || json.trim().length() == 0) {
+            return "error: 没有内容";
+        }
+        JSONObject o = null;
+        try {
+            int a = json.indexOf('{');
+            int b = json.lastIndexOf('}');
+            if (a < 0 || b <= a) {
+                return "error: 这段不像备份（找不到 JSON）";
+            }
+            o = new JSONObject(json.substring(a, b + 1));
+        } catch (Throwable t) {
+            return "error: 解析失败 " + t.getMessage();
+        }
+        String rev = o.optString("app", "");
+        if (!"tyxy-agent".equals(rev)) {
+            return "error: 这不是蜥蜴 AI 的备份文件";
+        }
+        StringBuilder sb = new StringBuilder();
+        int nTpl = 0;
+        int nCron = 0;
+        int nMCP = 0;
+        try {
+            String memo = o.optString("memo", "");
+            if (memo.length() > 0) {
+                Memo.write(c, memo);
+                sb.append("· 记忆 ").append(memo.length()).append(" 字\n");
+            }
+        } catch (Throwable t) {
+        }
+        try {
+            JSONArray tp = o.optJSONArray("tpl");
+            for (int i = 0; tp != null && i < tp.length(); i++) {
+                JSONObject t = tp.optJSONObject(i);
+                if (t == null) {
+                    continue;
+                }
+                String n = t.optString("n", "");
+                String x = t.optString("t", "");
+                if (n.length() > 0 && x.length() > 0) {
+                    Tpl.save(c, n, x);
+                    nTpl++;
+                }
+            }
+            if (nTpl > 0) {
+                sb.append("· 模板 ").append(nTpl).append(" 条\n");
+            }
+        } catch (Throwable t) {
+        }
+        try {
+            JSONArray cr = o.optJSONArray("cron");
+            ArrayList<Cron.Item> now = Cron.load(c);
+            long base = System.currentTimeMillis();
+            for (int i = 0; cr != null && i < cr.length(); i++) {
+                JSONObject t = cr.optJSONObject(i);
+                if (t == null) {
+                    continue;
+                }
+                Cron.Item it = new Cron.Item();
+                it.id = base + i * 17;
+                it.hour = t.optInt("h", 8);
+                it.min = t.optInt("m", 0);
+                it.daily = t.optBoolean("d", true);
+                it.enabled = t.optBoolean("e", true);
+                it.text = t.optString("x", "");
+                it.notifyOnly = t.optBoolean("o", false);
+                if (it.text.length() > 0) {
+                    now.add(it);
+                    nCron++;
+                }
+            }
+            if (nCron > 0) {
+                Cron.saveAll(c, now);
+                sb.append("· 定时任务 ").append(nCron).append(" 条\n");
+            }
+        } catch (Throwable t) {
+        }
+        try {
+            JSONArray mp = o.optJSONArray("mcp");
+            for (int i = 0; mp != null && i < mp.length(); i++) {
+                JSONObject t = mp.optJSONObject(i);
+                if (t == null) {
+                    continue;
+                }
+                String n = t.optString("n", "");
+                String u = t.optString("u", "");
+                if (n.length() > 0 && u.length() > 0) {
+                    Mcp.add(c, n, u, t.optString("h", ""));
+                    nMCP++;
+                }
+            }
+            if (nMCP > 0) {
+                sb.append("· MCP 服务器 ").append(nMCP).append(" 个（要重新刷新工具清单）\n");
+            }
+        } catch (Throwable t) {
+        }
+        try {
+            JSONObject g = o.optJSONObject("set");
+            if (g != null) {
+                Cfg cf = Cfg.load(c);
+                cf.delayMin = g.optInt("dmin", cf.delayMin);
+                cf.delayMax = g.optInt("dmax", cf.delayMax);
+                cf.maxSteps = g.optInt("steps", cf.maxSteps);
+                cf.font = g.optInt("font", cf.font);
+                String ua = g.optString("ua", "");
+                if (ua.length() > 0) {
+                    cf.ua = ua;
+                }
+                cf.autoContinue = g.optBoolean("auto", cf.autoContinue);
+                cf.keepAlive = g.optBoolean("keep", cf.keepAlive);
+                cf.confirmTouch = g.optBoolean("touch", cf.confirmTouch);
+                String cu = g.optString("chatUrl", "");
+                if (cu.length() > 0) {
+                    cf.chatUrl = cu;
+                }
+                cf.save(c);
+                Care.setSplash(c, g.optBoolean("splash", Care.splashOn(c)));
+                Care.setOn(c, g.optBoolean("care", Care.on(c)));
+                Manual.setReuse(c, g.optBoolean("reuse", Manual.reuse(c)));
+                sb.append("· 设置（字号、节奏、开关）\n");
+            }
+        } catch (Throwable t) {
+        }
+        if (sb.length() == 0) {
+            return "备份里没有可恢复的内容";
+        }
+        return "恢复完成：\n" + sb.toString();
+    }
+}

@@ -1,0 +1,252 @@
+package com.tyxy.agent;
+
+import android.content.Context;
+
+import java.util.ArrayList;
+
+public class SelfTest {
+
+    public static class R {
+        public int pass;
+        public int fail;
+        public StringBuilder bad = new StringBuilder();
+    }
+
+    static void ok(R r, String name, boolean cond, String detail) {
+        if (cond) {
+            r.pass++;
+        } else {
+            r.fail++;
+            r.bad.append("✗ ").append(name).append(detail == null || detail.length() == 0 ? "" : "：" + detail).append('\n');
+        }
+    }
+
+    static Tools.Call one(String s) {
+        ArrayList<Tools.Call> a = Tools.parse(s);
+        return a.isEmpty() ? null : a.get(0);
+    }
+
+    public static String run(Context c) {
+        R r = new R();
+        try {
+            p1(r);
+            p2(r);
+            p3(r);
+            p4(r);
+            p5(r);
+            p6(r);
+        } catch (Throwable t) {
+            r.fail++;
+            r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
+        }
+        StringBuilder b = new StringBuilder();
+        b.append("通过 ").append(r.pass).append(" 项，失败 ").append(r.fail).append(" 项\n\n");
+        if (r.fail == 0) {
+            b.append("逻辑层没问题。剩下的（点击、截图、Shizuku、定时响铃）只有真机能验。\n");
+        } else {
+            b.append(r.bad);
+        }
+        b.append("\n工具总数 ").append(Tools.NAMES.length).append("，事件文件约 ").append(Evt.count()).append(" 行/120");
+        return b.toString();
+    }
+
+    static void p1(R r) {
+        Tools.Call c1 = one("<tap x=\"100\" y=\"200\"/>");
+        ok(r, "自闭合标签", c1 != null && "tap".equals(c1.name), c1 == null ? "解析为空" : c1.name);
+        ok(r, "自闭合属性", c1 != null && "100".equals(Tools.attr(c1.attrs, "x")), c1 == null ? "" : c1.attrs);
+
+        Tools.Call c2 = one("<exec>ls -l /sdcard</exec>");
+        ok(r, "成对标签", c2 != null && "exec".equals(c2.name), c2 == null ? "解析为空" : c2.name);
+        ok(r, "标签正文", c2 != null && "ls -l /sdcard".equals(c2.body.trim()), c2 == null ? "" : c2.body);
+
+        Tools.Call c3 = one("<read path=\"/sdcard/a b/c.txt\" len=\"200\"/>");
+        ok(r, "属性含空格", c3 != null && "/sdcard/a b/c.txt".equals(Tools.attr(c3.attrs, "path")),
+                c3 == null ? "" : Tools.attr(c3.attrs, "path"));
+
+        ok(r, "代码块里的标签照样执行", Tools.parse("```\n<tap x=\"1\" y=\"2\"/>\n```").size() == 1, "");
+        ok(r, "行内代码里的标签照样执行", Tools.parse("用 `<tap x=\"1\" y=\"2\"/>` 这样点").size() == 1, "");
+        ok(r, "未知标签不解析", Tools.parse("<foobar a=\"1\"/>").isEmpty(), "");
+        ok(r, "多个标签", Tools.parse("<tap x=\"1\" y=\"2\"/><ocr/>").size() == 2,
+                "" + Tools.parse("<tap x=\"1\" y=\"2\"/><ocr/>").size());
+        Tools.Call c4 = one("<notify title=\"你好\" text=\"世界\"/>");
+        ok(r, "中文属性", c4 != null && "你好".equals(Tools.attr(c4.attrs, "title")),
+                c4 == null ? "" : Tools.attr(c4.attrs, "title"));
+        ok(r, "空文本不解析", Tools.parse("").isEmpty(), "");
+        ok(r, "纯聊天不解析", Tools.parse("好的，我看到屏幕了。").isEmpty(), "");
+        Tools.Call c5 = one("<MEMO mode=\"add\">事实</MEMO>");
+        ok(r, "大小写不敏感", c5 != null && "memo".equalsIgnoreCase(c5.name), c5 == null ? "" : c5.name);
+    }
+
+    static void p2(R r) {
+        ok(r, "工具表有 50 个以上", Tools.NAMES.length >= 50, "" + Tools.NAMES.length);
+        int dup = 0;
+        for (int i = 0; i < Tools.NAMES.length; i++) {
+            for (int j = i + 1; j < Tools.NAMES.length; j++) {
+                if (Tools.NAMES[i].equals(Tools.NAMES[j])) {
+                    dup++;
+                }
+            }
+        }
+        ok(r, "工具名不重复", dup == 0, "重复 " + dup + " 组");
+        int descBad = 0;
+        String firstBad = "";
+        for (int i = 0; i < Tools.NAMES.length; i++) {
+            Tools.Call c = new Tools.Call();
+            c.name = Tools.NAMES[i];
+            c.attrs = "";
+            c.body = "";
+            try {
+                String d = Tools.describe(c);
+                if (d == null || d.trim().length() == 0) {
+                    descBad++;
+                    if (firstBad.length() == 0) {
+                        firstBad = Tools.NAMES[i];
+                    }
+                }
+            } catch (Throwable t) {
+                descBad++;
+                if (firstBad.length() == 0) {
+                    firstBad = Tools.NAMES[i];
+                }
+            }
+        }
+        ok(r, "每个工具都有说明", descBad == 0, "缺 " + descBad + " 个，第一个 " + firstBad);
+    }
+
+    static void p3(R r) {
+        ok(r, "补零 08:05", "08:05".equals(Cron.hhmm(8, 5)), Cron.hhmm(8, 5));
+        ok(r, "补零 00:00", "00:00".equals(Cron.hhmm(0, 0)), Cron.hhmm(0, 0));
+        ok(r, "不补零 23:59", "23:59".equals(Cron.hhmm(23, 59)), Cron.hhmm(23, 59));
+        ok(r, "下一次时间在今天之后", Cron.nextAt(23, 59) > System.currentTimeMillis(), "");
+        ok(r, "下一次时间不超过 25 小时", Cron.nextAt(0, 0) - System.currentTimeMillis() < 25L * 3600 * 1000, "");
+    }
+
+    static void p4(R r) {
+        ok(r, "拦 rm -rf /", Exec.guard("rm -rf /") != null, "");
+        ok(r, "拦 rm -rf /*", Exec.guard("rm -rf /*") != null, "");
+        ok(r, "不拦普通删除", Exec.guard("rm -rf /sdcard/Download/tmp") == null, "");
+        ok(r, "拦 mkfs", Exec.guard("mkfs.ext4 /dev/block/sda1") != null, "");
+        ok(r, "拦 dd 写块设备", Exec.guard("dd if=/dev/zero of=/dev/block/sda") != null, "");
+        ok(r, "拦改系统分区", Exec.guard("echo x > /system/build.prop") != null, "");
+        ok(r, "拦卸载系统包", Exec.guard("pm uninstall -k com.android.settings") != null, "");
+        ok(r, "放行普通命令", Exec.guard("ls -l /sdcard") == null, "");
+        ok(r, "放行读文件", Exec.guard("cat /sdcard/a.txt") == null, "");
+        ok(r, "危险路径 /", Fs.risky("/"), "");
+        ok(r, "危险路径 /system", Fs.risky("/system"), "");
+        ok(r, "普通路径不算危险", !Fs.risky("/sdcard/tyxy-notes/a.txt"), "");
+        ok(r, "tap 算动手", Agent.isMutating("tap"), "");
+        ok(r, "ocr 不算动手", !Agent.isMutating("ocr"), "");
+        ok(r, "read 不算动手", !Agent.isMutating("read"), "");
+    }
+
+    static void p5(R r) {
+        ok(r, "事件转义引号", Evt.esc("a\"b").indexOf('"') < 0, Evt.esc("a\"b"));
+        ok(r, "事件转义换行", Evt.esc("a\nb").indexOf('\n') < 0, "");
+        ok(r, "截断不越界", Evt.cut("abcdef", 3).startsWith("abc"), Evt.cut("abcdef", 3));
+        ok(r, "空内容安全", Evt.esc(null).length() == 0, "");
+        ok(r, "解析字段", "v".equals(Evt.field("{\"t\":\"1\",\"k\":\"v\"}", "k")), "");
+    }
+
+    static void p7(R r) {
+        ok(r, "算数 1+2*3", "7".equals(Gadgets.calc("1+2*3")), Gadgets.calc("1+2*3"));
+        ok(r, "算数括号", "850".equals(Gadgets.calc("(1200-350)*1")), Gadgets.calc("(1200-350)*1"));
+        ok(r, "算数开方", "12".equals(Gadgets.calc("sqrt(144)")), Gadgets.calc("sqrt(144)"));
+        ok(r, "算数除零会报错", Gadgets.calc("1/0").startsWith("error"), Gadgets.calc("1/0"));
+        String t1 = Gadgets.timeCall("", "yyyy", "", "", "");
+        ok(r, "时间能出年份", t1.indexOf("20") >= 0, t1);
+        ok(r, "时间戳转日期", Gadgets.timeCall("1735660800", "yyyy-MM-dd", "", "", "").indexOf("2025") >= 0,
+                Gadgets.timeCall("1735660800", "yyyy-MM-dd", "", "", ""));
+        ok(r, "时间差能算", Gadgets.timeCall("", "", "1735660800", "1735747200").indexOf("1 天") >= 0,
+                Gadgets.timeCall("", "", "1735660800", "1735747200"));
+        ok(r, "时间加三天", Gadgets.timeCall("1735660800", "yyyy-MM-dd", "", "", "+3d").indexOf("2025-01-04") >= 0,
+                Gadgets.timeCall("1735660800", "yyyy-MM-dd", "", "", "+3d"));
+        ok(r, "单位换 km→mile", Gadgets.units("100", "km", "mile").indexOf("62.1") >= 0, Gadgets.units("100", "km", "mile"));
+        ok(r, "单位换 温度", Gadgets.units("100", "c", "f").indexOf("212") >= 0, Gadgets.units("100", "c", "f"));
+        ok(r, "单位换 存储", Gadgets.units("1", "gb", "mb").indexOf("1024") >= 0, Gadgets.units("1", "gb", "mb"));
+        ok(r, "随机数落在范围", Gadgets.rand(3, 5, 6, 0, "").indexOf("范围 5~6") >= 0, Gadgets.rand(3, 5, 6, 0, ""));
+        ok(r, "随机密码是 16 位", Gadgets.rand(0, 0, 0, 16, "").length() == 16, Gadgets.rand(0, 0, 0, 16, ""));
+        ok(r, "抽签只出候选", "A".equals(Gadgets.rand(1, 0, 0, 0, "A")), Gadgets.rand(1, 0, 0, 0, "A"));
+        ok(r, "计数行数", Gadgets.count("a\nb\nc", 0).indexOf("行 3") == 0, Gadgets.count("a\nb\nc", 0));
+        ok(r, "JSON 取值", Gadgets.json("{\"a\":{\"b\":[1,2]}}", "a.b.1").indexOf("= 2") >= 0,
+                Gadgets.json("{\"a\":{\"b\":[1,2]}}", "a.b.1"));
+        ok(r, "JSON 列键", Gadgets.json("{\"x\":1,\"y\":2}", "*").indexOf("2 个") >= 0, Gadgets.json("{\"x\":1,\"y\":2}", "*"));
+        ok(r, "JSON 缺键会说有哪些", Gadgets.json("{\"x\":1}", "z").indexOf("这一层有") >= 0, Gadgets.json("{\"x\":1}", "z"));
+        ok(r, "正则提取", Gadgets.regex("a(\\d+)", "a1 a22", 5).indexOf("命中 2 处") >= 0, Gadgets.regex("a(\\d+)", "a1 a22", 5));
+        ok(r, "base64 往返", Gadgets.b64("dec", Gadgets.b64("enc", "hi", "", ""), "", "").equals("hi"),
+                Gadgets.b64("dec", Gadgets.b64("enc", "hi", "", ""), "", ""));
+        String ue = Gadgets.b64("url", "a b", "", "");
+        ok(r, "URL 编码", ue.indexOf("%20") >= 0 || ue.indexOf('+') >= 0, ue);
+        ok(r, "文本去重排序", Gadgets.sortText("b\na\nb", true, false, false, 0).indexOf("共 2 行") >= 0,
+                Gadgets.sortText("b\na\nb", true, false, false, 0));
+        ok(r, "数字排序", Gadgets.sortText("10\n2\n1", false, false, true, 2).indexOf("1\n2") >= 0,
+                Gadgets.sortText("10\n2\n1", false, false, true, 2));
+        ok(r, "文本差异能算", Gadgets.diff("a\nb", "a\nc").indexOf("+1 行") >= 0, Gadgets.diff("a\nb", "a\nc"));
+        ok(r, "网页正文去标签", Gadgets.htmlToText("<p>hi</p><script>x</script>").indexOf("hi") >= 0,
+                Gadgets.htmlToText("<p>hi</p><script>x</script>").replace('\n', ' '));
+        ok(r, "工具查找能搜到", Tools.find("单位").indexOf("units") >= 0, Tools.find("单位").substring(0, Math.min(60, Tools.find("单位").length())));
+        ok(r, "工具总数 >= 101", Tools.NAMES.length >= 101, String.valueOf(Tools.NAMES.length));
+        boolean hasView = false;
+        boolean hasShare = false;
+        boolean hasRec = false;
+        for (int i = 0; i < Tools.NAMES.length; i++) {
+            if ("view".equals(Tools.NAMES[i])) {
+                hasView = true;
+            }
+            if ("share".equals(Tools.NAMES[i])) {
+                hasShare = true;
+            }
+            if ("rec".equals(Tools.NAMES[i])) {
+                hasRec = true;
+            }
+        }
+        ok(r, "有 view", hasView, "");
+        ok(r, "有 share", hasShare, "");
+        ok(r, "有 rec", hasRec, "");
+        String p1 = "/sdcard/DCIM/a b(1).jpg";
+        ok(r, "外发链接能还原路径", p1.equals(FileProv.pathOf(FileProv.uriOf(p1))), FileProv.uriOf(p1).toString());
+        ok(r, "mime 认 jpg", "image/jpeg".equals(FileMime.of("a.jpg")), FileMime.of("a.jpg"));
+        ok(r, "间隔 30m=30", Cron.everyOf("30m") == 30, String.valueOf(Cron.everyOf("30m")));
+        ok(r, "间隔 2h=120", Cron.everyOf("2h") == 120, String.valueOf(Cron.everyOf("2h")));
+        ok(r, "间隔 once 不算", Cron.everyOf("once") == 0, String.valueOf(Cron.everyOf("once")));
+        ok(r, "间隔 1m 抬到 5", Cron.everyOf("1m") == 5, String.valueOf(Cron.everyOf("1m")));
+        boolean hasPdf = false;
+        for (int i = 0; i < Tools.NAMES.length; i++) {
+            if ("pdf".equals(Tools.NAMES[i])) {
+                hasPdf = true;
+            }
+        }
+        ok(r, "有 pdf", hasPdf, "");
+
+    }
+
+    static void p6(R r) {
+        Heal.Fix f1 = Heal.plan("stat -c %s /a/b.apk", "stat: Unknown option 'c'");
+        ok(r, "stat -c 失败能给出降级", f1 != null && f1.cmd.indexOf("toybox stat") >= 0, f1 == null ? "null" : f1.cmd);
+        Heal.Fix f2 = Heal.plan("ls -l /sdcard", "total 12");
+        ok(r, "成功结果不触发降级", f2 == null, "");
+        Heal.Fix f3 = Heal.plan("grep -P 'a(?=b)' x", "grep: invalid option -- P");
+        ok(r, "grep -P 退化成 -E", f3 != null && f3.cmd.indexOf("grep -E") >= 0, f3 == null ? "null" : f3.cmd);
+        Heal.Fix f4 = Heal.plan("rm -rf /sdcard/x", "blocked");
+        ok(r, "被拦的命令不再自愈", f4 == null, "");
+        Heal.Fix f5 = Heal.plan("du -sb /sdcard", "du: Unknown option 'b'");
+        ok(r, "du -sb 退化成 -sk", f5 != null && f5.cmd.indexOf("du -sk") >= 0, f5 == null ? "null" : f5.cmd);
+        Run.begin();
+        ok(r, "运行态开始时是思考中", Run.phase == Run.THINK, String.valueOf(Run.phase));
+        Run.stepDone(3, false);
+        ok(r, "步数记到 3", Run.steps == 3 && Run.fails == 1, Run.steps + "/" + Run.fails);
+        Run.end(Run.DONE, "");
+        ok(r, "结束后不再是运行态", !Run.live(), String.valueOf(Run.phase));
+        ok(r, "概览文本非空", Run.text().length() > 4, Run.text());
+        ok(r, "没有会话时说明书不复用", !Manual.fresh(null, "https://chat.deepseek.com/a/chat/s/x"), "");
+        ok(r, "空 url 不复用", !Manual.fresh(null, ""), "");
+        Manual.setReuse(null, true);
+        Tools.parse("<shell>ls</shell><exec>ls</exec>");
+        ok(r, "未知标签被记下来", Tools.unknown.contains("shell"), Tools.unknown.toString());
+        ok(r, "已知标签不算未知", !Tools.unknown.contains("exec"), Tools.unknown.toString());
+        Tools.parse("<b>hi</b><details>x</details>");
+        ok(r, "html 类标签不误报", Tools.unknown.isEmpty(), Tools.unknown.toString());
+        ok(r, "清理无上下文时安全", "no-ctx".equals(Clean.sweep(null)), "");
+        ok(r, "体积统计无上下文时安全", "?".equals(Clean.size(null)), Clean.size(null));
+        Run.end(Run.IDLE, "");
+    }
+}
