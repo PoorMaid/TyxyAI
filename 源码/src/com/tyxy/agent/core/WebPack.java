@@ -11,6 +11,7 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 import java.security.KeyStore;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -28,14 +29,31 @@ public class WebPack {
         public boolean showTitle = true;
         public boolean saveData = true;
         public boolean dlAllowed = true;
+        public String webUrl;
+        public boolean urlBar = true;
+        public boolean lockHost = false;
+        public String ksPath;
+        public String ksPass;
+        public String ksAlias;
+        public String splashPath;
+        public String bgPath;
+        public String bgmPath;
     }
 
     private static final Pattern PKG = Pattern.compile("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$");
 
     public static String pack(Context c, Opts o) throws Throwable {
-        File srcDir = new File(o.sourceDir);
-        if (!srcDir.isDirectory()) {
-            throw new IllegalStateException("网页目录不存在：" + o.sourceDir);
+        String webUrl = normalizeUrl(o.webUrl);
+        boolean web = webUrl.length() > 0;
+
+        File srcDir = null;
+        Map<String, byte[]> www = null;
+        if (!web) {
+            srcDir = new File(o.sourceDir);
+            if (!srcDir.isDirectory()) {
+                throw new IllegalStateException("网页目录不存在：" + o.sourceDir);
+            }
+            www = collectDir(srcDir, "");
         }
 
         String label = trim(o.label, "WebApp");
@@ -47,14 +65,46 @@ public class WebPack {
         String vn = trim(o.vn, "1.0");
 
         byte[] tpl = readAsset(c, "webpack/template.apk");
-        Map<String, byte[]> www = collectDir(srcDir, "");
-
         byte[] icon = readIcon(c, o.icon);
         String entry = normalizeEntry(o.entry, www);
 
-        KeyStore ks = KeyUtil.fresh("webapp", "webapp".toCharArray());
+        byte[] splash = readOptional(o.splashPath);
+        byte[] bg = readOptional(o.bgPath);
+        boolean bgHtml = o.bgPath != null && o.bgPath.trim().toLowerCase(Locale.ROOT).endsWith(".html");
+        byte[] bgm = readOptional(o.bgmPath);
+
+        char[] pass = (o.ksPass == null || o.ksPass.length() == 0) ? "webapp".toCharArray() : o.ksPass.toCharArray();
+        KeyStore ks;
+        String alias = trim(o.ksAlias, "webapp");
+        if (o.ksPath != null && o.ksPath.length() > 0) {
+            File kf = new File(o.ksPath);
+            if (kf.isFile()) {
+                try {
+                    ks = KeyUtil.load(readFile(kf), pass, alias);
+                    if (alias.trim().length() == 0) {
+                        java.util.Enumeration<String> ea = ks.aliases();
+                        while (ea.hasMoreElements()) {
+                            String x = ea.nextElement();
+                            if (ks.isKeyEntry(x)) { alias = x; break; }
+                        }
+                    }
+                } catch (Throwable t) {
+                    ks = KeyUtil.fresh("webapp", "webapp".toCharArray());
+                    alias = "webapp";
+                    pass = "webapp".toCharArray();
+                }
+            } else {
+                ks = KeyUtil.fresh("webapp", "webapp".toCharArray());
+                pass = "webapp".toCharArray();
+            }
+        } else {
+            ks = KeyUtil.fresh("webapp", "webapp".toCharArray());
+            pass = "webapp".toCharArray();
+        }
+
         byte[] apk = PackCore.build(tpl, www, entry, icon, pkg, label, vc, vn,
-                o.showTitle, o.saveData, o.dlAllowed, ks, "webapp", "webapp".toCharArray());
+                o.showTitle, o.saveData, o.dlAllowed, webUrl, o.urlBar, o.lockHost,
+                splash, bg, bgHtml, bgm, ks, alias, pass);
 
         File outDir = new File(c.getExternalFilesDir(null), "WebApp");
         outDir.mkdirs();
@@ -76,6 +126,24 @@ public class WebPack {
         return out.getAbsolutePath();
     }
 
+    private static String normalizeUrl(String u) {
+        if (u == null) return "";
+        u = u.trim();
+        if (u.length() == 0) return "";
+        if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
+        return u;
+    }
+
+    private static byte[] readOptional(String path) {
+        try {
+            if (path == null || path.trim().length() == 0) return null;
+            File f = new File(path.trim());
+            return f.isFile() ? readFile(f) : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     private static Map<String, byte[]> collectDir(File dir, String rel) throws Throwable {
         Map<String, byte[]> map = new LinkedHashMap<String, byte[]>();
         File[] fs = dir.listFiles();
@@ -93,6 +161,7 @@ public class WebPack {
     }
 
     private static String normalizeEntry(String entry, Map<String, byte[]> www) {
+        if (www == null) return "index.html";
         if (entry != null) {
             entry = entry.trim();
             if (entry.startsWith("http://") || entry.startsWith("https://")) entry = "";
@@ -109,9 +178,23 @@ public class WebPack {
     private static byte[] readIcon(Context c, String iconPath) throws Throwable {
         if (iconPath != null && iconPath.length() > 0) {
             File f = new File(iconPath);
-            if (f.isFile()) return readFile(f);
+            if (f.isFile()) {
+                byte[] b = readFile(f);
+                if (isImage(b)) {
+                    return b;
+                }
+            }
         }
         return readAsset(c, "webpack/default_icon.png");
+    }
+
+    private static boolean isImage(byte[] b) {
+        if (b == null || b.length < 12) return false;
+        if (b[0] == (byte) 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) return true;
+        if (b[0] == (byte) 0xFF && b[1] == (byte) 0xD8 && b[2] == (byte) 0xFF) return true;
+        if (b[0] == 0x52 && b[1] == 0x49 && b[2] == 0x46 && b[3] == 0x46
+                && b[8] == 0x57 && b[9] == 0x45 && b[10] == 0x42 && b[11] == 0x50) return true;
+        return false;
     }
 
     private static byte[] readAsset(Context c, String name) throws Throwable {

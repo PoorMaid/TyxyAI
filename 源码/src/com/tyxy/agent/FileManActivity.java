@@ -57,6 +57,7 @@ public class FileManActivity extends Activity {
     LinearLayout multiBar;
     LinearLayout searchBar;
     ScrollView scroll;
+    boolean storedDenied = false;
 
     static final String[] TEXT_EXT = {
         "txt", "md", "json", "js", "webmini", "yml", "yaml", "xml", "csv", "log",
@@ -78,18 +79,7 @@ public class FileManActivity extends Activity {
         }
 
         if (!Perm.allFiles(this)) {
-            new AlertDialog.Builder(this)
-                .setTitle("需要存储访问权限")
-                .setMessage("文件管理需要访问本机与外接存储（SD 卡、U 盘）。点确定前往授权，允许后回到本页。")
-                .setPositiveButton("去授权", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { Perm.ask(FileManActivity.this); finish(); }
-                })
-                .setNegativeButton("取消", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { finish(); }
-                })
-                .setCancelable(false)
-                .show();
-            return;
+            storedDenied = true;
         }
 
         File start = Environment.getExternalStorageDirectory();
@@ -111,6 +101,22 @@ public class FileManActivity extends Activity {
         });
         title = (TextView) topBar.getChildAt(1);
         page.addView(topBar, Style.lp(-1, -2, 0, 0, 0, 0));
+
+        if (storedDenied) {
+            android.widget.LinearLayout permBar = new android.widget.LinearLayout(this);
+            permBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            permBar.setGravity(Gravity.CENTER_VERTICAL);
+            permBar.setPadding(Style.dp(this, 16), Style.dp(this, 10), Style.dp(this, 16), Style.dp(this, 10));
+            TextView msg = Style.label(this, "仅应用内可访问：未授予全部存储权限，外置存储 / SD 卡 / U 盘读不到。", 12f, Style.SUB);
+            msg.setSingleLine(false);
+            TextView ask = Style.button(this, "去授权", true);
+            ask.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View x) { Perm.ask(FileManActivity.this); }
+            });
+            permBar.addView(msg, Style.lpw(-1, -2, 0, 0, Style.dp(this, 10), 0, 1f));
+            permBar.addView(ask, Style.lp(-2, -2, 0, 0, 0, 0));
+            page.addView(permBar, Style.lp(-1, -2, 0, 0, 0, 0));
+        }
 
         android.widget.LinearLayout crumbRow = new android.widget.LinearLayout(this);
         crumbRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);

@@ -22,6 +22,7 @@ public final class Term {
     static final List<T> SESS = new ArrayList<T>();
     static int seq = 0;
     static final int MAX = 24000;
+    static final int MAX_SESS = 32;
 
     public static synchronized List<T> list() {
         ArrayList<T> out = new ArrayList<T>();
@@ -38,6 +39,15 @@ public final class Term {
         t.name = name == null || name.trim().length() == 0 ? "终端 " + seq : name.trim();
         t.at = System.currentTimeMillis();
         SESS.add(t);
+        while (SESS.size() > MAX_SESS) {
+            T oldest = SESS.get(0);
+            long at = oldest.at;
+            int idx = 0;
+            for (int i = 1; i < SESS.size(); i++) {
+                if (SESS.get(i).at < at) { at = SESS.get(i).at; idx = i; }
+            }
+            SESS.remove(idx);
+        }
         append(t, "蜥蜴 AI 终端 · " + t.name + "（会话 " + t.id + "）\n命令在本机直接执行，输出在下面。输入 exit 关闭本会话。\n\n");
         return t;
     }
@@ -131,7 +141,9 @@ public final class Term {
             return "cd 要带目录";
         }
         String q = dir.replace("'", "'\\''");
-        Exec.R r = Exec.run("cd '" + q + "' && pwd", 8, "");
+        String base = t.cwd;
+        String chain = (base.length() > 0 ? "cd '" + base.replace("'", "'\\''") + "' && " : "") + "cd '" + q + "' && pwd";
+        Exec.R r = Exec.run(chain, 8, "");
         String pwd = r == null ? "" : (r.out == null ? "" : r.out.trim());
         if (r == null || r.code != 0 || pwd.length() == 0) {
             append(t, "$ cd " + dir + "\n");

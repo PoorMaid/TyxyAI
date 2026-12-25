@@ -2021,6 +2021,15 @@ public class Tools {
                 } else if (gd.equals("asset") || gd.equals("uploadasset")) {
                     r = com.tyxy.agent.core.Git.uploadAsset(Agent.UI, attr(c.attrs, "repo"),
                             attr(c.attrs, "path"), attr(c.attrs, "tag"), attr(c.attrs, "asset"), attr(c.attrs, "msg"));
+                } else if (gd.equals("delfile") || gd.equals("delcontent") || gd.equals("rmfile")) {
+                    r = com.tyxy.agent.core.Git.deleteFile(Agent.UI, attr(c.attrs, "repo"),
+                            attr(c.attrs, "path"), attr(c.attrs, "msg"));
+                } else if (gd.equals("delasset") || gd.equals("rmasset")) {
+                    r = com.tyxy.agent.core.Git.deleteAsset(Agent.UI, attr(c.attrs, "repo"),
+                            attr(c.attrs, "tag"), attr(c.attrs, "asset"));
+                } else if (gd.equals("delrelease") || gd.equals("rmrelease")) {
+                    r = com.tyxy.agent.core.Git.deleteRelease(Agent.UI, attr(c.attrs, "repo"),
+                            attr(c.attrs, "tag"));
                 } else if (gd.equals("importzip") || gd.equals("credential") || gd.equals("loginzip")) {
                     r = com.tyxy.agent.core.Git.importZip(Agent.UI, attr(c.attrs, "path"));
                 } else if (gd.equals("workflows") || gd.equals("wf")) {
@@ -4042,15 +4051,24 @@ public class Tools {
         android.content.Context ctx = Agent.UI;
         com.tyxy.agent.core.WebPack.Opts o = new com.tyxy.agent.core.WebPack.Opts();
         o.sourceDir = attr(c.attrs, "dir");
+        o.webUrl = attr(c.attrs, "url");
         o.label = attr(c.attrs, "name");
         o.pkg = attr(c.attrs, "pkg");
         o.vn = attr(c.attrs, "vn");
         o.entry = attr(c.attrs, "entry");
         o.icon = attr(c.attrs, "icon");
         o.outName = attr(c.attrs, "out");
+        o.ksPath = attr(c.attrs, "ks");
+        o.ksPass = attr(c.attrs, "kspass");
+        o.ksAlias = attr(c.attrs, "ksalias");
+        o.splashPath = attr(c.attrs, "splash");
+        o.bgPath = attr(c.attrs, "bg");
+        o.bgmPath = attr(c.attrs, "bgm");
         o.showTitle = !"off".equals(attr(c.attrs, "title"));
         o.saveData = !"off".equals(attr(c.attrs, "data"));
         o.dlAllowed = !"off".equals(attr(c.attrs, "dl"));
+        o.urlBar = !"off".equals(attr(c.attrs, "urlbar"));
+        o.lockHost = "on".equals(attr(c.attrs, "lock"));
         String vcs = attr(c.attrs, "vc");
         if (vcs.length() > 0) {
             try {
@@ -4059,8 +4077,8 @@ public class Tools {
                 o.vc = 1;
             }
         }
-        if (o.sourceDir.length() == 0) {
-            return wrap("webapp", "error", "缺少 dir=网页目录（整个 HTML 工程目录，含 index.html）");
+        if (o.sourceDir.length() == 0 && o.webUrl.length() == 0) {
+            return wrap("webapp", "error", "缺少 dir=本地网页目录 或 url=远程网址，二选一");
         }
         try {
             String path = com.tyxy.agent.core.WebPack.pack(ctx, o);
@@ -4765,7 +4783,7 @@ public class Tools {
             return "脚本集管理（站点档案和注入脚本分开存，一个站绑一个集，集内多个脚本文件 + config.json）";
         }
         if (c.name.equals("webapp")) {
-            return "把整个 HTML 工程目录打包成可安装 APK：dir=目录，name=应用名，pkg=包名(形如 com.example.app)，vc=版本码(整数)，vn=版本名，entry=首页(默认 index.html)，icon=图标路径，out=产物文件名，title/data/dl=off 可关标题栏/持久化/下载。签名在运行时生成，包名/版本/应用名/图标均可配。";
+            return "把本地 HTML 工程目录或远程网址打包成可安装 APK：dir=本地目录 或 url=远程网址(二选一)，name=应用名，pkg=包名(形如 com.example.app)，vc=版本码(整数)，vn=版本名，entry=首页(本地包默认 index.html)，icon=图标路径，out=产物文件名，title/data/dl=off 可关标题栏/持久化/下载，urlbar=off 关地址栏，lock=on 锁定域名不跳转；splash=启动图(png)，bg=背景图(png)或背景页(html)，bgm=背景音乐(mp3)；ks=自有签名库路径，kspass=库密码，ksalias=别名(缺省取首个密钥)。未提供签名库时运行时生成自签密钥。";
         }
         if (c.name.equals("ext")) {
             String d5 = attr(c.attrs, "do").trim().toLowerCase();
@@ -5380,9 +5398,9 @@ public class Tools {
         }
         if (c.name.equals("gh")) {
             String gd = attr(c.attrs, "do");
-            String map = "login/repos/new/upload/releases/asset/importzip/workflows/dispatch/runs";
+            String map = "login/repos/new/upload/releases/asset/delfile/delasset/delrelease/importzip/workflows/dispatch/runs";
             return "GitHub：do=" + (gd.length() > 0 ? gd : "status")
-                    + "（登录/列仓/新建私有仓/传文件/Release/传资产/导入凭证包/列工作流/触发云端编译/看运行记录）"
+                    + "（登录/列仓/新建私有仓/传文件/列 Release/传资产/删仓库文件/删 Release 资产/删 Release/导入凭证包/列工作流/触发云端编译/看运行记录）"
                     + (attr(c.attrs, "repo").length() > 0 ? " 仓=" + attr(c.attrs, "repo") : "");
         }
         if (c.name.equals("flowgraph")) {

@@ -4149,11 +4149,12 @@ public class MainActivity extends Activity {
     String siteSetTag(String host) {
         try {
             String sid = com.tyxy.agent.core.ScriptPool.bindOf(this, host);
-            com.tyxy.agent.core.ScriptPool.Meta sm = com.tyxy.agent.core.ScriptPool.meta(this, sid);
-            if (sm == null || sm.base) {
-                return "";
+            if (com.tyxy.agent.core.ScriptPool.BASE.equals(sid)) {
+                return "　〔基础脚本〕";
             }
-            return "　〔" + sm.name + "〕";
+            com.tyxy.agent.core.ScriptPool.Meta sm = com.tyxy.agent.core.ScriptPool.meta(this, sid);
+            String nm = sm == null || sm.name.length() == 0 ? sid : sm.name;
+            return "　〔" + nm + "〕";
         } catch (Throwable t) {
             return "";
         }
@@ -8163,6 +8164,18 @@ public class MainActivity extends Activity {
                 new String[]{"查看"}, new Runnable[]{new Runnable() {
             public void run() { ghReleaseDlg(); }
         }}, new boolean[]{false}));
+        cs.add(new Sheet.Card("删除仓库文件", "按仓内路径删除仓库里的文件",
+                new String[]{"删文件"}, new Runnable[]{new Runnable() {
+            public void run() { ghDelFileDlg(); }
+        }}, new boolean[]{false}));
+        cs.add(new Sheet.Card("删除 Release 资产", "删除某个 Release 下的指定附件",
+                new String[]{"删资产"}, new Runnable[]{new Runnable() {
+            public void run() { ghDelAssetDlg(); }
+        }}, new boolean[]{false}));
+        cs.add(new Sheet.Card("删除整个 Release", "按标签删除整个 Release 及其附件",
+                new String[]{"删 Release"}, new Runnable[]{new Runnable() {
+            public void run() { ghDelReleaseDlg(); }
+        }}, new boolean[]{false}));
         cs.add(new Sheet.Card("云端工作流", "查看仓库 Actions 工作流与运行记录",
                 new String[]{"工作流", "运行记录"}, new Runnable[]{new Runnable() {
             public void run() { ghWorkflowsDlg(); }
@@ -8369,6 +8382,108 @@ public class MainActivity extends Activity {
                         ghRun(new GhTask() {
                             String run() {
                                 return com.tyxy.agent.core.Git.releases(MainActivity.this, repo);
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void ghDelFileDlg() {
+        android.widget.LinearLayout v = new android.widget.LinearLayout(this);
+        v.setOrientation(android.widget.LinearLayout.VERTICAL);
+        v.setPadding(40, 20, 40, 20);
+        final EditText etRepo = new EditText(this);
+        etRepo.setHint("仓库 owner/仓名（可只填仓名）");
+        etRepo.setText("");
+        etRepo.setTextSize(13);
+        final EditText etPath = new EditText(this);
+        etPath.setHint("仓内文件路径，如 源码/README.md");
+        etPath.setText("");
+        etPath.setTextSize(13);
+        v.addView(etRepo, Style.lp(-1, -2, 0, 0, 0, 0));
+        v.addView(etPath, Style.lp(-1, -2, 0, Style.dp(this, 8), 0, 0));
+        new AlertDialog.Builder(this)
+                .setTitle("删除仓库文件")
+                .setView(v)
+                .setPositiveButton("删除", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d2, int w2) {
+                        final String repo = etRepo.getText().toString();
+                        final String path = etPath.getText().toString();
+                        ghRun(new GhTask() {
+                            String run() {
+                                return com.tyxy.agent.core.Git.deleteFile(MainActivity.this, repo, path, "蜥蜴 AI 删除");
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void ghDelAssetDlg() {
+        android.widget.LinearLayout v = new android.widget.LinearLayout(this);
+        v.setOrientation(android.widget.LinearLayout.VERTICAL);
+        v.setPadding(40, 20, 40, 20);
+        final EditText etRepo = new EditText(this);
+        etRepo.setHint("仓库 owner/仓名（可只填仓名）");
+        etRepo.setText("");
+        etRepo.setTextSize(13);
+        final EditText etTag = new EditText(this);
+        etTag.setHint("Release 标签，如 v1.123");
+        etTag.setText("");
+        etTag.setTextSize(13);
+        final EditText etAsset = new EditText(this);
+        etAsset.setHint("资产文件名，如 TyxyAI-v1.123.apk");
+        etAsset.setText("");
+        etAsset.setTextSize(13);
+        v.addView(etRepo, Style.lp(-1, -2, 0, 0, 0, 0));
+        v.addView(etTag, Style.lp(-1, -2, 0, Style.dp(this, 8), 0, 0));
+        v.addView(etAsset, Style.lp(-1, -2, 0, Style.dp(this, 8), 0, 0));
+        new AlertDialog.Builder(this)
+                .setTitle("删除 Release 资产")
+                .setView(v)
+                .setPositiveButton("删除", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d2, int w2) {
+                        final String repo = etRepo.getText().toString();
+                        final String tag = etTag.getText().toString();
+                        final String asset = etAsset.getText().toString();
+                        ghRun(new GhTask() {
+                            String run() {
+                                return com.tyxy.agent.core.Git.deleteAsset(MainActivity.this, repo, tag, asset);
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void ghDelReleaseDlg() {
+        android.widget.LinearLayout v = new android.widget.LinearLayout(this);
+        v.setOrientation(android.widget.LinearLayout.VERTICAL);
+        v.setPadding(40, 20, 40, 20);
+        final EditText etRepo = new EditText(this);
+        etRepo.setHint("仓库 owner/仓名（可只填仓名）");
+        etRepo.setText("");
+        etRepo.setTextSize(13);
+        final EditText etTag = new EditText(this);
+        etTag.setHint("Release 标签，如 v1.123");
+        etTag.setText("");
+        etTag.setTextSize(13);
+        v.addView(etRepo, Style.lp(-1, -2, 0, 0, 0, 0));
+        v.addView(etTag, Style.lp(-1, -2, 0, Style.dp(this, 8), 0, 0));
+        new AlertDialog.Builder(this)
+                .setTitle("删除整个 Release")
+                .setView(v)
+                .setPositiveButton("删除", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d2, int w2) {
+                        final String repo = etRepo.getText().toString();
+                        final String tag = etTag.getText().toString();
+                        ghRun(new GhTask() {
+                            String run() {
+                                return com.tyxy.agent.core.Git.deleteRelease(MainActivity.this, repo, tag);
                             }
                         });
                     }
@@ -12275,9 +12390,14 @@ public class MainActivity extends Activity {
                         act(18);
                     }
                 }),
-                snav("文件管理", "本机 / SD 卡 / U 盘浏览、编辑、解压、复制剪切、哈希与分享", new Runnable() {
+                snav("文件管理", "本机 / SD 卡 / U 盘浏览、编辑、解压、复制剪切、哈希与分享　·　存储：" + (Perm.allFiles(this) ? "已授权" : "仅应用内"), new Runnable() {
                     public void run() {
                         act(40);
+                    }
+                }),
+                snav("网页应用打包", "HTML 目录 / 远程网址 → APK；可改图标、应用名、版本、包名、签名库与素材", new Runnable() {
+                    public void run() {
+                        act(41);
                     }
                 }),
                 snav("存储清理", "现在占 " + Clean.size(this), new Runnable() {

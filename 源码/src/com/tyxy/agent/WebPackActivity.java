@@ -32,13 +32,19 @@ public class WebPackActivity extends Activity {
 
     private static final int REQ_DIR = 101;
     private static final int REQ_ICON = 102;
+    private static final int REQ_KS = 103;
+    private static final int REQ_SPLASH = 104;
+    private static final int REQ_BG = 105;
+    private static final int REQ_BGM = 106;
 
     private static final int[] ICON_COLORS = {
             0xFF3DDC97, 0xFF4C8DFF, 0xFFA06BFF, 0xFFFF8A4C
     };
 
-    private EditText nameEdit, pkgEdit, vcEdit, vnEdit, entryEdit;
+    private EditText nameEdit, pkgEdit, vcEdit, vnEdit, entryEdit, urlEdit, ksPassEdit, ksAliasEdit;
     private TextView dirPath;
+    private TextView ksPathView;
+    private TextView splashView, bgView, bgmView;
     private TextView status;
     private LinearLayout iconRow;
     private LinearLayout productList;
@@ -47,7 +53,11 @@ public class WebPackActivity extends Activity {
     private String sourceDir = "";
     private int iconChoice = 0;
     private File importedIcon;
-    private TextView titleBtn, dataBtn, dlBtn;
+    private File importedKs;
+    private File importedSplash;
+    private File importedBg;
+    private File importedBgm;
+    private TextView titleBtn, dataBtn, dlBtn, urlBarBtn, lockBtn;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -90,6 +100,9 @@ public class WebPackActivity extends Activity {
         dirRow.addView(dirPath, Style.lpw(-1, -2, 0, 0, 0, 0, 1f));
         card.addView(dirRow);
 
+        card.addView(Style.label(this, "远程网址（与本地目录二选一，留空则用本地目录）", 13f, Style.TXT));
+        urlEdit = edit(card, "https://", "");
+
         nameEdit = edit(card, "应用名", "WebApp");
         pkgEdit = edit(card, "包名", "com.tyxy.webapp.app");
         LinearLayout verRow = new LinearLayout(this);
@@ -123,10 +136,39 @@ public class WebPackActivity extends Activity {
         titleBtn = toggleBtn("标题栏", true);
         dataBtn = toggleBtn("数据持久化", true);
         dlBtn = toggleBtn("允许下载", true);
-        for (TextView t : new TextView[]{titleBtn, dataBtn, dlBtn}) {
+        urlBarBtn = toggleBtn("地址栏", true);
+        lockBtn = toggleBtn("锁定域名", false);
+        for (TextView t : new TextView[]{titleBtn, dataBtn, dlBtn, urlBarBtn, lockBtn}) {
             optRow.addView(t, Style.lpw(-2, -2, 0, 0, 8, 0, 0f));
         }
         card.addView(optRow);
+
+        card.addView(Style.label(this, "签名库（可选，留空则运行时生成自签密钥）", 13f, Style.TXT));
+        LinearLayout ksRow = new LinearLayout(this);
+        ksRow.setOrientation(LinearLayout.HORIZONTAL);
+        ksRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView pickKs = Style.button(this, "选择签名库", false);
+        pickKs.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent i = new Intent(WebPackActivity.this, FileManActivity.class);
+                i.putExtra("pick", "file");
+                i.putExtra("filter", "p12,pfx,jks,bks,keystore");
+                startActivityForResult(i, REQ_KS);
+            }
+        });
+        ksPathView = Style.label(this, "未选择", 12f, Style.SUB);
+        ksPathView.setSingleLine(false);
+        ksRow.addView(pickKs, Style.lpw(-2, -2, 0, 0, 10, 0, 0f));
+        ksRow.addView(ksPathView, Style.lpw(-1, -2, 0, 0, 0, 0, 1f));
+        card.addView(ksRow);
+        ksPassEdit = edit(card, "库密码（可空）", "");
+        ksAliasEdit = edit(card, "别名（可空，取首个密钥）", "");
+
+        card.addView(Style.label(this, "启动图 / 背景 / 背景音乐（均可空）", 13f, Style.TXT));
+        splashView = materialRow(card, "启动图", REQ_SPLASH, "png,jpg,jpeg,webp");
+        bgView = materialRow(card, "背景(图/网页)", REQ_BG, "png,jpg,jpeg,webp,html");
+        bgmView = materialRow(card, "背景音乐", REQ_BGM, "mp3,m4a,ogg");
 
         packBtn = Style.button(this, "开始打包", true);
         packBtn.setOnClickListener(new View.OnClickListener() {
@@ -147,6 +189,28 @@ public class WebPackActivity extends Activity {
         refreshProducts();
     }
 
+    private TextView materialRow(LinearLayout parent, String title, final int req, final String filter) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView btn = Style.button(this, title, false);
+        btn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent i = new Intent(WebPackActivity.this, FileManActivity.class);
+                i.putExtra("pick", "file");
+                i.putExtra("filter", filter);
+                startActivityForResult(i, req);
+            }
+        });
+        TextView view = Style.label(this, "未选择", 12f, Style.SUB);
+        view.setSingleLine(false);
+        row.addView(btn, Style.lpw(-2, -2, 0, 0, 10, 0, 0f));
+        row.addView(view, Style.lpw(-1, -2, 0, 0, 0, 0, 1f));
+        parent.addView(row, Style.lpw(-1, -2, 0, 8, 0, 0, 0f));
+        return view;
+    }
+
     private EditText edit(LinearLayout parent, String label, String hint) {
         parent.addView(Style.label(this, label, 13f, Style.TXT));
         EditText e = new EditText(this);
@@ -158,8 +222,7 @@ public class WebPackActivity extends Activity {
         return e;
     }
 
-    private TextView toggleBtn(String label, boolean on) {
-        TextView b = Style.button(this, label + "：" + (on ? "开" : "关"), false);
+    private TextView toggleBtn(String label, boolean on) {        TextView b = Style.button(this, label + "：" + (on ? "开" : "关"), false);
         b.setTag(on);
         b.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -217,12 +280,14 @@ public class WebPackActivity extends Activity {
     }
 
     private void startPack() {
-        if (sourceDir.length() == 0) {
-            toast("先选择网页目录");
+        String url = urlEdit.getText().toString().trim();
+        if (sourceDir.length() == 0 && url.length() == 0) {
+            toast("本地目录与远程网址至少填一个");
             return;
         }
         WebPack.Opts o = new WebPack.Opts();
         o.sourceDir = sourceDir;
+        o.webUrl = url;
         o.label = nameEdit.getText().toString();
         o.pkg = pkgEdit.getText().toString();
         o.vn = vnEdit.getText().toString();
@@ -231,6 +296,16 @@ public class WebPackActivity extends Activity {
         o.showTitle = (Boolean) titleBtn.getTag();
         o.saveData = (Boolean) dataBtn.getTag();
         o.dlAllowed = (Boolean) dlBtn.getTag();
+        o.urlBar = (Boolean) urlBarBtn.getTag();
+        o.lockHost = (Boolean) lockBtn.getTag();
+        if (importedKs != null && importedKs.isFile()) {
+            o.ksPath = importedKs.getAbsolutePath();
+            o.ksPass = ksPassEdit.getText().toString();
+            o.ksAlias = ksAliasEdit.getText().toString();
+        }
+        if (importedSplash != null && importedSplash.isFile()) o.splashPath = importedSplash.getAbsolutePath();
+        if (importedBg != null && importedBg.isFile()) o.bgPath = importedBg.getAbsolutePath();
+        if (importedBgm != null && importedBgm.isFile()) o.bgmPath = importedBgm.getAbsolutePath();
         String vcs = vcEdit.getText().toString().trim();
         try {
             o.vc = Integer.parseInt(vcs);
@@ -388,6 +463,35 @@ public class WebPackActivity extends Activity {
             } catch (Throwable t) {
                 toast("图标导入失败：" + t);
             }
+            return;
+        }
+        if (req == REQ_KS) {
+            File src = new File(path);
+            if (src.isFile()) {
+                importedKs = src;
+                ksPathView.setText(path);
+                toast("签名库已选择");
+            } else {
+                toast("所选文件不可用");
+            }
+            return;
+        }
+        if (req == REQ_SPLASH) {
+            File src = new File(path);
+            if (src.isFile()) { importedSplash = src; splashView.setText(path); toast("启动图已选择"); }
+            else toast("所选文件不可用");
+            return;
+        }
+        if (req == REQ_BG) {
+            File src = new File(path);
+            if (src.isFile()) { importedBg = src; bgView.setText(path); toast("背景已选择"); }
+            else toast("所选文件不可用");
+            return;
+        }
+        if (req == REQ_BGM) {
+            File src = new File(path);
+            if (src.isFile()) { importedBgm = src; bgmView.setText(path); toast("背景音乐已选择"); }
+            else toast("所选文件不可用");
         }
     }
 }

@@ -24,6 +24,9 @@ public final class ScriptPool {
     public static final String BASE = "base";
     public static final String SITE_PREFIX = "site_";
 
+    private static final Map<String, Meta> META_CACHE = new HashMap<String, Meta>();
+    private static List<Meta> BUILTIN_CACHE = null;
+
     public static boolean isBuiltinId(String id) {
         if (id == null) {
             return false;
@@ -134,20 +137,106 @@ public final class ScriptPool {
         return new File(new File(rootDir(c), id), part);
     }
 
-    private static void clearParts(Context c, String id) {
-        String[] parts = {"agent", "webcore"};
-        for (int i = 0; i < parts.length; i++) {
-            File d = partDir(c, id, parts[i]);
-            if (!d.exists()) {
-                continue;
-            }
-            File[] fs = d.listFiles();
+    private static void delDir(File f) {
+        if (f == null) return;
+        if (f.isDirectory()) {
+            File[] fs = f.listFiles();
             if (fs != null) {
-                for (int j = 0; j < fs.length; j++) {
-                    if (fs[j].isFile() && fs[j].getName().endsWith(".js")) {
-                        fs[j].delete();
-                    }
-                }
+                for (int i = 0; i < fs.length; i++) delDir(fs[i]);
+            }
+        }
+        f.delete();
+    }
+
+    private static int countJs(File d) {
+        if (d == null || !d.isDirectory()) return 0;
+        File[] fs = d.listFiles();
+        int n = 0;
+        if (fs != null) {
+            for (int i = 0; i < fs.length; i++) {
+                if (fs[i].isFile() && fs[i].getName().endsWith(".js")) n++;
+            }
+        }
+        return n;
+    }
+
+    static void commitParts(Context c, String id, Map<String, Map<String, byte[]>> parts) throws Throwable {
+        File dir = new File(rootDir(c), id);
+        if (!dir.exists()) dir.mkdirs();
+        File tmp = new File(rootDir(c), id + ".tmp");
+        delDir(tmp);
+        tmp.mkdirs();
+        int total = 0;
+        for (Map.Entry<String, Map<String, byte[]>> pe : parts.entrySet()) {
+            String part = pe.getKey();
+            if (!"agent".equals(part) && !"webcore".equals(part)) continue;
+            File pd = new File(tmp, part);
+            pd.mkdirs();
+            for (Map.Entry<String, byte[]> fe : pe.getValue().entrySet()) {
+                String fn = safePartFile(fe.getKey());
+                if (fn.length() == 0) continue;
+                FileOutputStream fo = new FileOutputStream(new File(pd, fn));
+                fo.write(fe.getValue());
+                fo.flush();
+                fo.close();
+                total++;
+            }
+        }
+        if (total == 0) throw new Exception("更新包没有可写入的脚本片段");
+
+        File oldA = new File(dir, "agent.old");
+        File oldW = new File(dir, "webcore.old");
+        File oldLegA = new File(dir, "agent.old.js");
+        File oldLegW = new File(dir, "webcore.old.js");
+        delDir(oldA);
+        delDir(oldW);
+        oldLegA.delete();
+        oldLegW.delete();
+
+        File curA = new File(dir, "agent");
+        File curW = new File(dir, "webcore");
+        File curLegA = new File(dir, "agent.js");
+        File curLegW = new File(dir, "webcore.js");
+        if (curA.exists()) curA.renameTo(oldA);
+        if (curW.exists()) curW.renameTo(oldW);
+        if (curLegA.exists()) curLegA.renameTo(oldLegA);
+        if (curLegW.exists()) curLegW.renameTo(oldLegW);
+
+        File newA = new File(dir, "agent");
+        File newW = new File(dir, "webcore");
+        boolean ok = false;
+        try {
+            File tA = new File(tmp, "agent");
+            File tW = new File(tmp, "webcore");
+            if (tA.exists()) {
+                if (newA.exists()) delDir(newA);
+                tA.renameTo(newA);
+            } else if (oldA.exists()) {
+                oldA.renameTo(curA);
+            }
+            if (tW.exists()) {
+                if (newW.exists()) delDir(newW);
+                tW.renameTo(newW);
+            } else if (oldW.exists()) {
+                oldW.renameTo(curW);
+            }
+            if (countJs(newA) + countJs(newW) == 0) throw new Exception("更新后片段为空，已保留旧件");
+            ok = true;
+        } finally {
+            if (!ok) {
+                delDir(newA);
+                delDir(newW);
+                if (oldA.exists()) oldA.renameTo(curA);
+                if (oldW.exists()) oldW.renameTo(curW);
+                if (oldLegA.exists()) oldLegA.renameTo(curLegA);
+                if (oldLegW.exists()) oldLegW.renameTo(curLegW);
+            } else {
+                if (!newA.exists()) delDir(oldA);
+                if (!newW.exists()) delDir(oldW);
+                if (oldLegA.exists()) oldLegA.renameTo(curLegA);
+                if (oldLegW.exists()) oldLegW.renameTo(curLegW);
+                delDir(tmp);
+                META_CACHE.remove(id);
             }
         }
     }
@@ -339,6 +428,7 @@ public final class ScriptPool {
             if (old.exists()) {
                 old.delete();
             }
+            META_CACHE.put(m.id, m);
         } catch (Throwable t) {
         }
     }
@@ -559,6 +649,7 @@ public final class ScriptPool {
             }
         }
         d.delete();
+        META_CACHE.remove(id);
         try {
             JSONObject o = new JSONObject(com.tyxy.agent.Cfg.scriptBindJson(c));
             JSONArray keys = o.names();
@@ -725,8 +816,8 @@ public final class ScriptPool {
             if (rv.length() > 0 && rv.equals(local.version)) {
                 return "已是最新 v" + rv + "，不用覆盖。";
             }
+            Map<String, Map<String, byte[]>> parts = new HashMap<String, Map<String, byte[]>>();
             int wrote = 0;
-            clearParts(c, id);
             for (int i = 0; i < entries.size(); i++) {
                 ZipEntry e = entries.get(i);
                 String nm = e.getName();
@@ -747,9 +838,17 @@ public final class ScriptPool {
                 }
                 in.close();
                 String part = nm.toLowerCase(Locale.ROOT).contains("webcore") ? "webcore" : "agent";
-                writePartFile(c, id, part, fn, new String(bo.toByteArray(), "UTF-8"));
+                String fn2 = safePartFile(fn);
+                if (fn2.length() == 0) continue;
+                Map<String, byte[]> g = parts.get(part);
+                if (g == null) {
+                    g = new HashMap<String, byte[]>();
+                    parts.put(part, g);
+                }
+                g.put(fn2, bo.toByteArray());
                 wrote++;
             }
+            commitParts(c, id, parts);
             if (remoteCfg != null) {
                 local.version = remoteCfg.optString("version", local.version);
                 if (remoteCfg.has("name")) {
@@ -883,7 +982,7 @@ public final class ScriptPool {
 
     static String applyOfficialPack(Context c, File zip) {
         ZipFile zf = null;
-        int added = 0, updated = 0, protectedSet = 0;
+        int added = 0, updated = 0, protectedSet = 0, failed = 0;
         StringBuilder detail = new StringBuilder();
         try {
             zf = new ZipFile(zip);
@@ -916,6 +1015,7 @@ public final class ScriptPool {
                 g.put(rel, data);
             }
             for (Map.Entry<String, Map<String, byte[]>> g : groups.entrySet()) {
+              try {
                 String setId = g.getKey();
                 Map<String, byte[]> files = g.getValue();
                 JSONObject cfg = null;
@@ -978,7 +1078,7 @@ public final class ScriptPool {
                 if (!dir.exists()) {
                     dir.mkdirs();
                 }
-                clearParts(c, setId);
+                Map<String, Map<String, byte[]>> parts = new HashMap<String, Map<String, byte[]>>();
                 for (Map.Entry<String, byte[]> fe : files.entrySet()) {
                     String rel = fe.getKey();
                     String low = rel.toLowerCase(Locale.ROOT);
@@ -992,8 +1092,14 @@ public final class ScriptPool {
                     if (fn.length() == 0) {
                         continue;
                     }
-                    writePartFile(c, setId, part, fn, new String(fe.getValue(), "UTF-8"));
+                    Map<String, byte[]> pg = parts.get(part);
+                    if (pg == null) {
+                        pg = new HashMap<String, byte[]>();
+                        parts.put(part, pg);
+                    }
+                    pg.put(fn, fe.getValue());
                 }
+                commitParts(c, setId, parts);
                 if (!isBase) {
                     saveMeta(c, m);
                 }
@@ -1004,6 +1110,10 @@ public final class ScriptPool {
                     updated++;
                     detail.append("· 更新 ").append(rname).append(rver.length() > 0 ? " v" + rver : "").append("\n");
                 }
+              } catch (Throwable tOne) {
+                failed++;
+                detail.append("· 失败 ").append(g.getKey()).append("：").append(tOne).append("\n");
+              }
             }
         } catch (Throwable t) {
             return "解析官方脚本包失败：" + t;
@@ -1015,7 +1125,7 @@ public final class ScriptPool {
                 }
             }
         }
-        return "官方脚本包：新增 " + added + "，更新 " + updated + "，保留自建 " + protectedSet + "。\n" + detail.toString();
+        return "官方脚本包：新增 " + added + "，更新 " + updated + "，保留自建 " + protectedSet + "，失败 " + failed + "。\n" + detail.toString();
     }
 
     static boolean safeSetId(String raw) {
@@ -1084,6 +1194,9 @@ public final class ScriptPool {
     }
 
     static List<Meta> builtinMeta(Context c) {
+        if (BUILTIN_CACHE != null) {
+            return BUILTIN_CACHE;
+        }
         List<Meta> out = new ArrayList<Meta>();
         com.tyxy.agent.Site[] all = com.tyxy.agent.Site.all();
         for (int i = 0; i < all.length; i++) {
@@ -1124,6 +1237,7 @@ public final class ScriptPool {
             }
             out.add(m);
         }
+        BUILTIN_CACHE = out;
         return out;
     }
 
@@ -1144,6 +1258,10 @@ public final class ScriptPool {
                 }
             }
             return null;
+        }
+        Meta cached = META_CACHE.get(id);
+        if (cached != null) {
+            return cached;
         }
         File mf = new File(new File(rootDir(c), id), "config.json");
         if (!mf.exists()) {
@@ -1185,6 +1303,7 @@ public final class ScriptPool {
             m.official = o.optBoolean("official", false);
         } catch (Throwable t) {
         }
+        META_CACHE.put(id, m);
         return m;
     }
 

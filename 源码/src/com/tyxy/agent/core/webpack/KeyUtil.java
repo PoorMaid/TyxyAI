@@ -163,6 +163,37 @@ public class KeyUtil {
         throw last;
     }
 
+    public static KeyStore load(byte[] data, char[] pass, String wantAlias) throws Exception {
+        if (data == null || data.length == 0) {
+            throw new Exception("empty keystore");
+        }
+        String[] ts = { "PKCS12", "JKS", "BKS" };
+        Exception last = null;
+        for (int i = 0; i < ts.length; i++) {
+            try {
+                KeyStore ks = KeyStore.getInstance(ts[i]);
+                ks.load(new ByteArrayInputStream(data), pass);
+                java.util.Enumeration<String> ea = ks.aliases();
+                String first = "";
+                while (ea.hasMoreElements()) {
+                    String x = ea.nextElement();
+                    if (!ks.isKeyEntry(x)) continue;
+                    if (wantAlias != null && wantAlias.trim().length() > 0 && wantAlias.trim().equals(x)) {
+                        return ks;
+                    }
+                    if (first.length() == 0) first = x;
+                }
+                if (first.length() > 0) {
+                    return ks;
+                }
+                throw new Exception("keystore 里没有可用密钥");
+            } catch (Exception e) {
+                last = e;
+            }
+        }
+        throw last != null ? last : new Exception("无法识别签名库");
+    }
+
     static byte[] cat(byte[]... p) {
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         for (int i = 0; i < p.length; i++) for (int k = 0; k < p[i].length; k++) o.write(p[i][k] & 0xff);

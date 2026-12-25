@@ -449,6 +449,102 @@ public final class Git {
         return "资产上传失败：" + errMsg(r);
     }
 
+    public static String deleteFile(Context c, String repo, String path, String message) {
+        if (repo == null || repo.trim().length() == 0 || path == null || path.trim().length() == 0) {
+            return "要 repo=\"owner/仓名\" 和 path=\"文件路径\"";
+        }
+        String[] rp = splitRepo(c, repo);
+        String p = path.trim();
+        String sha = existingSha(c, rp[0], rp[1], p);
+        if (sha.length() == 0) {
+            return "仓库里没这个文件：" + p;
+        }
+        JSONObject body = new JSONObject();
+        try {
+            body.put("message", message == null || message.trim().length() == 0 ? "delete " + p : message.trim());
+            body.put("sha", sha);
+        } catch (Throwable t) {
+            return "参数出错：" + t;
+        }
+        NetKit.Res r = api(c, "DELETE", "/repos/" + rp[0] + "/" + rp[1] + "/contents/" + enc(p), body.toString());
+        if (r.code == 200 || r.code == 204) {
+            return "已删除 " + rp[0] + "/" + rp[1] + ":" + p;
+        }
+        return "删除失败：" + errMsg(r);
+    }
+
+    static long findRelease(Context c, String owner, String repo, String tag) {
+        NetKit.Res list = api(c, "GET", "/repos/" + owner + "/" + repo + "/releases", null);
+        if (list.code != 200) {
+            return -1;
+        }
+        try {
+            JSONArray a = new JSONArray(list.body);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                if (tag != null && tag.trim().equals(o.optString("tag_name", ""))) {
+                    return o.optLong("id", -1);
+                }
+            }
+        } catch (Throwable t) {
+        }
+        return -1;
+    }
+
+    public static String deleteAsset(Context c, String repo, String tag, String assetName) {
+        if (assetName == null || assetName.trim().length() == 0) {
+            return "要 asset=资产文件名";
+        }
+        String[] rp = splitRepo(c, repo);
+        long rid = findRelease(c, rp[0], rp[1], tag);
+        if (rid < 0) {
+            return "没找到 Release：" + (tag == null ? "" : tag);
+        }
+        NetKit.Res list = api(c, "GET", "/repos/" + rp[0] + "/" + rp[1] + "/releases/" + rid, null);
+        if (list.code != 200) {
+            return "读 Release 失败：" + errMsg(list);
+        }
+        long aid = -1;
+        String want = assetName.trim();
+        try {
+            JSONArray assets = new JSONObject(list.body).optJSONArray("assets");
+            if (assets != null) {
+                for (int i = 0; i < assets.length(); i++) {
+                    JSONObject a = assets.getJSONObject(i);
+                    if (want.equals(a.optString("name", ""))) {
+                        aid = a.optLong("id", -1);
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable t) {
+        }
+        if (aid < 0) {
+            return "Release 里没这个资产：" + want;
+        }
+        NetKit.Res r = api(c, "DELETE", "/repos/" + rp[0] + "/" + rp[1] + "/releases/assets/" + aid, null);
+        if (r.code == 204 || r.code == 200) {
+            return "已删除资产 " + want;
+        }
+        return "删除资产失败：" + errMsg(r);
+    }
+
+    public static String deleteRelease(Context c, String repo, String tag) {
+        if (tag == null || tag.trim().length() == 0) {
+            return "要 tag=Release 标签";
+        }
+        String[] rp = splitRepo(c, repo);
+        long rid = findRelease(c, rp[0], rp[1], tag.trim());
+        if (rid < 0) {
+            return "没找到 Release：" + tag.trim();
+        }
+        NetKit.Res r = api(c, "DELETE", "/repos/" + rp[0] + "/" + rp[1] + "/releases/" + rid, null);
+        if (r.code == 204 || r.code == 200) {
+            return "已删除 Release " + tag.trim();
+        }
+        return "删除 Release 失败：" + errMsg(r);
+    }
+
     static final class Rel {
         long id = -1;
         NetKit.Res res;

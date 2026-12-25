@@ -72,6 +72,8 @@ public class PackCore {
     public static byte[] build(byte[] tpl, Map<String, byte[]> www, String entry, byte[] icon,
                                String pkg, String label, int vc, String vn, boolean showTitle,
                                boolean saveData, boolean dlAllowed,
+                               String webUrl, boolean urlBar, boolean lockHost,
+                               byte[] splash, byte[] bg, boolean bgHtml, byte[] bgm,
                                KeyStore ks, String alias, char[] pass) throws Exception {
 
         ZipBuild z = new ZipBuild();
@@ -105,22 +107,39 @@ public class PackCore {
 
         z.add("res/drawable/icon.png", icon, true, 0);
 
-        if (www != null) {
-            for (Map.Entry<String, byte[]> e : www.entrySet()) {
-                z.add("assets/www/" + e.getKey(), e.getValue());
+        boolean web = webUrl != null && webUrl.trim().length() > 0;
+        if (!web) {
+            if (www != null) {
+                for (Map.Entry<String, byte[]> e : www.entrySet()) {
+                    z.add("assets/www/" + e.getKey(), e.getValue());
+                }
+                String en2 = entry;
+                if (en2 == null || en2.length() == 0 || !www.containsKey(en2)) en2 = "index.html";
+                z.add("assets/entry.txt", Axml.utf8(en2), true, 0);
             }
-            String en2 = entry;
-            if (en2 == null || en2.length() == 0 || !www.containsKey(en2)) en2 = "index.html";
-            z.add("assets/entry.txt", Axml.utf8(en2), true, 0);
         }
 
         String ui = (showTitle ? "1" : "0") + "\n" + (label == null ? "" : label) + "\n";
         z.add("assets/ui.txt", Axml.utf8(ui), true, 0);
-        z.add("assets/web.txt", Axml.utf8("0\n\n0\n0\n"), true, 0);
-        z.add("assets/mode.txt", Axml.utf8("file\n"), true, 0);
+        String wcfg = (web ? "1" : "0") + "\n" + (web ? webUrl.trim() : "") + "\n"
+                + (urlBar ? "1" : "0") + "\n" + (lockHost ? "1" : "0") + "\n";
+        z.add("assets/web.txt", Axml.utf8(wcfg), true, 0);
+        z.add("assets/mode.txt", Axml.utf8(web ? "web\n" : "file\n"), true, 0);
         z.add("assets/data.txt", Axml.utf8(saveData ? "1\n" : "0\n"), true, 0);
         z.add("assets/dl.txt", Axml.utf8(dlAllowed ? "1\n" : "0\n"), true, 0);
-        z.add("assets/bg.txt", Axml.utf8("0\n"), true, 0);
+
+        if (splash != null && splash.length > 0) {
+            z.add("assets/splash.png", splash, true, 0);
+        }
+        if (bg != null && bg.length > 0) {
+            z.add("assets/bg.txt", Axml.utf8("1\n"), true, 0);
+            z.add(bgHtml ? "assets/bg.html" : "assets/bg.png", bg, true, 0);
+        } else {
+            z.add("assets/bg.txt", Axml.utf8("0\n"), true, 0);
+        }
+        if (bgm != null && bgm.length > 0) {
+            z.add("assets/bgm.mp3", bgm, true, 0);
+        }
 
         String al = alias;
         if (al == null || al.length() == 0) {
