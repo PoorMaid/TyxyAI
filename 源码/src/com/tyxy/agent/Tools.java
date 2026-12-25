@@ -845,6 +845,20 @@ public class Tools {
         return "";
     }
 
+    static String firstAttr(String attrs) {
+        if (attrs == null || attrs.length() == 0) {
+            return "";
+        }
+        Matcher m = ATTR.matcher(attrs);
+        while (m.find()) {
+            String v = m.group(2) != null ? m.group(2) : (m.group(3) != null ? m.group(3) : (m.group(4) != null ? m.group(4) : ""));
+            if (v != null && v.trim().length() > 0) {
+                return v.trim();
+            }
+        }
+        return "";
+    }
+
     static boolean onOff(String v) {
         if (v == null) {
             return false;
@@ -3721,7 +3735,16 @@ public class Tools {
                 if (q.length() == 0) q = attr(c.attrs, "title");
                 if (q.length() == 0) q = attr(c.attrs, "ask");
                 if (q.length() == 0) q = attr(c.attrs, "body");
+                if (q.length() == 0) q = attr(c.attrs, "prompt");
+                if (q.length() == 0) q = attr(c.attrs, "message");
+                if (q.length() == 0) q = attr(c.attrs, "content");
+                if (q.length() == 0) q = attr(c.attrs, "desc");
+                if (q.length() == 0) q = attr(c.attrs, "ask_q");
+                if (q.length() == 0) q = attr(c.attrs, "question_text");
                 if (q.length() == 0) q = c.body.trim();
+                if (q.length() == 0) {
+                    q = firstAttr(c.attrs);
+                }
                 if (q.length() == 0) {
                     return wrap("ask", "error", "没写要问什么");
                 }
@@ -3730,6 +3753,8 @@ public class Tools {
                 if (op.length() == 0) op = attr(c.attrs, "choose");
                 if (op.length() == 0) op = attr(c.attrs, "choices");
                 if (op.length() == 0) op = attr(c.attrs, "items");
+                if (op.length() == 0) op = attr(c.attrs, "answers");
+                if (op.length() == 0) op = attr(c.attrs, "answer");
                 String ans;
                 if (op.length() > 0) {
                     String[] parts = op.split("\\|");
@@ -5386,7 +5411,11 @@ public class Tools {
             if (q2.length() == 0) q2 = attr(c.attrs, "title");
             if (q2.length() == 0) q2 = attr(c.attrs, "ask");
             if (q2.length() == 0) q2 = attr(c.attrs, "body");
+            if (q2.length() == 0) q2 = attr(c.attrs, "prompt");
+            if (q2.length() == 0) q2 = attr(c.attrs, "message");
+            if (q2.length() == 0) q2 = attr(c.attrs, "content");
             if (q2.length() == 0) q2 = c.body.trim();
+            if (q2.length() == 0) q2 = firstAttr(c.attrs);
             return "问用户：" + (q2.length() > 40 ? q2.substring(0, 40) + "…" : q2);
         }
         if (c.name.equals("loc")) {

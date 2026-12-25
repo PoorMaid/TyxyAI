@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -40,6 +41,7 @@ public class FileManActivity extends Activity {
 
     String cur;
     String key = "";
+    final ArrayList<String> favs = new ArrayList<String>();
     boolean multi = false;
     final HashSet<String> checked = new HashSet<String>();
     final ArrayList<String> clip = new ArrayList<String>();
@@ -97,6 +99,7 @@ public class FileManActivity extends Activity {
         } else {
             cur = start.getAbsolutePath();
         }
+        loadFavs();
         build();
         load();
     }
@@ -113,6 +116,10 @@ public class FileManActivity extends Activity {
         crumbRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         crumb = Style.label(this, "", 11.5f, Style.SUB);
         crumb.setPadding(Style.dp(this, 16), Style.dp(this, 4), 0, Style.dp(this, 6));
+        crumb.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View x) { navDlg(); }
+        });
+        Style.press(crumb);
         crumbRow.addView(crumb, Style.lpw(-1, -2, 0, 0, 0, 0, 1f));
         TextView nb = Style.button(this, "新建", false);
         nb.setTextSize(12f);
@@ -120,6 +127,13 @@ public class FileManActivity extends Activity {
         nb.setOnClickListener(new View.OnClickListener() {
             public void onClick(View x) { newHere(); }
         });
+        TextView nav = Style.button(this, "目录", false);
+        nav.setTextSize(12f);
+        Style.press(nav);
+        nav.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View x) { navDlg(); }
+        });
+        crumbRow.addView(nav, Style.lp(-2, -2, 0, 0, Style.dp(this, 12), 0));
         crumbRow.addView(nb, Style.lp(-2, -2, 0, 0, Style.dp(this, 12), 0));
         page.addView(crumbRow, Style.lp(-1, -2, 0, 0, 0, 0));
 
@@ -188,6 +202,99 @@ public class FileManActivity extends Activity {
             }
         }
         return out;
+    }
+
+    SharedPreferences sp() {
+        return getSharedPreferences("cfg", MODE_PRIVATE);
+    }
+
+    void loadFavs() {
+        favs.clear();
+        String v = sp().getString("fmFavs", "");
+        if (v != null && v.length() > 0) {
+            String[] ps = v.split(",");
+            for (String p : ps) {
+                if (p.trim().length() > 0 && !favs.contains(p.trim())) favs.add(p.trim());
+            }
+        }
+    }
+
+    void saveFavs() {
+        StringBuilder sb = new StringBuilder();
+        for (String p : favs) {
+            if (sb.length() > 0) sb.append(",");
+            sb.append(p);
+        }
+        sp().edit().putString("fmFavs", sb.toString()).apply();
+    }
+
+    boolean isFav(String path) {
+        return favs.contains(path);
+    }
+
+    void toggleFav(String path) {
+        if (isFav(path)) favs.remove(path);
+        else favs.add(path);
+        saveFavs();
+    }
+
+    void goDir(String path) {
+        if (path == null) return;
+        File f = new File(path);
+        if (!f.isDirectory()) { toast("不是目录：" + path); return; }
+        cur = f.getAbsolutePath();
+        key = "";
+        if (search != null) search.setText("");
+        load();
+    }
+
+    void navDlg() {
+        final ArrayList<String> paths = new ArrayList<String>();
+        final ArrayList<String> labels = new ArrayList<String>();
+        List<File> rs = roots();
+        for (File r : rs) {
+            paths.add(r.getAbsolutePath());
+            labels.add("📂 " + r.getName());
+        }
+        for (String f : favs) {
+            if (!paths.contains(f)) {
+                paths.add(f);
+                labels.add("⭐ " + f);
+            }
+        }
+        paths.add("__manual__");
+        labels.add("✏️ 手动输入路径");
+        paths.add("__favcur__");
+        labels.add(isFav(cur) ? "⭐ 取消收藏当前目录" : "☆ 收藏当前目录");
+        new AlertDialog.Builder(this)
+            .setTitle("跳转目录")
+            .setItems(labels.toArray(new String[0]), new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    String sel = paths.get(w);
+                    if ("__manual__".equals(sel)) { manualPath(); return; }
+                    if ("__favcur__".equals(sel)) { toggleFav(cur); load(); return; }
+                    goDir(sel);
+                }
+            })
+            .setNegativeButton("关闭", null)
+            .show();
+    }
+
+    void manualPath() {
+        final EditText ed = new EditText(this);
+        ed.setText(cur);
+        ed.setSingleLine(true);
+        new AlertDialog.Builder(this)
+            .setTitle("输入目录路径")
+            .setView(ed)
+            .setPositiveButton("前往", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    String p = ed.getText().toString().trim();
+                    goDir(p);
+                }
+            })
+            .setNegativeButton("取消", null)
+            .show();
     }
 
     void load() {
