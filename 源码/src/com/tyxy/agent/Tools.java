@@ -859,6 +859,60 @@ public class Tools {
         return "";
     }
 
+    static String cleanOption(String s) {
+        if (s == null) {
+            return "";
+        }
+        String x = s.trim();
+        x = x.replaceAll("^['\"`]+|['\"`]+$", "");
+        int eq = x.indexOf('=');
+        if (eq > 0 && eq < 12) {
+            x = x.substring(eq + 1);
+        }
+        int colon = x.indexOf(':');
+        if (colon > 0 && colon < 12) {
+            x = x.substring(colon + 1);
+        }
+        x = x.trim().replaceAll("^['\"`]+|['\"`]+$", "");
+        return x;
+    }
+
+    static java.util.ArrayList<String> parseOptions(String raw) {
+        java.util.ArrayList<String> out = new java.util.ArrayList<String>();
+        if (raw == null) {
+            return out;
+        }
+        String t = raw.trim();
+        if (t.length() == 0) {
+            return out;
+        }
+        t = t.replaceAll("[\\[\\]{}]", " ");
+        String[] segs = t.split("\\||,|、|；|;|\\n|\\r");
+        for (String s : segs) {
+            String one = cleanOption(s);
+            if (one.length() > 0 && !out.contains(one)) {
+                out.add(one);
+            }
+        }
+        if (out.size() <= 1) {
+            String[] sp = t.split("\\s+");
+            java.util.ArrayList<String> space = new java.util.ArrayList<String>();
+            for (String s : sp) {
+                String one = cleanOption(s);
+                if (one.length() > 0 && one.length() <= 20 && !space.contains(one)) {
+                    space.add(one);
+                }
+            }
+            if (space.size() >= 2) {
+                out = space;
+            }
+        }
+        while (out.size() > 6) {
+            out.remove(out.size() - 1);
+        }
+        return out;
+    }
+
     static boolean onOff(String v) {
         if (v == null) {
             return false;
@@ -3729,6 +3783,9 @@ public class Tools {
                 if (Agent.UI == null) {
                     return wrap("ask", "error", "没有界面，问不了");
                 }
+                if (Agent.UI != null) {
+                    Agent.UI.appendLog("ask 原始 attrs=" + c.attrs + " body=" + (c.body == null ? "" : c.body.trim()));
+                }
                 String q = attr(c.attrs, "q");
                 if (q.length() == 0) q = attr(c.attrs, "text");
                 if (q.length() == 0) q = attr(c.attrs, "question");
@@ -3741,13 +3798,8 @@ public class Tools {
                 if (q.length() == 0) q = attr(c.attrs, "desc");
                 if (q.length() == 0) q = attr(c.attrs, "ask_q");
                 if (q.length() == 0) q = attr(c.attrs, "question_text");
-                if (q.length() == 0) q = c.body.trim();
-                if (q.length() == 0) {
-                    q = firstAttr(c.attrs);
-                }
-                if (q.length() == 0) {
-                    return wrap("ask", "error", "没写要问什么");
-                }
+                if (q.length() == 0) q = attr(c.attrs, "label");
+                if (q.length() == 0) q = attr(c.attrs, "subject");
                 String op = attr(c.attrs, "opts");
                 if (op.length() == 0) op = attr(c.attrs, "options");
                 if (op.length() == 0) op = attr(c.attrs, "choose");
@@ -3755,21 +3807,34 @@ public class Tools {
                 if (op.length() == 0) op = attr(c.attrs, "items");
                 if (op.length() == 0) op = attr(c.attrs, "answers");
                 if (op.length() == 0) op = attr(c.attrs, "answer");
-                String ans;
-                if (op.length() > 0) {
-                    String[] parts = op.split("\\|");
-                    java.util.ArrayList<String> keep = new java.util.ArrayList<String>();
-                    for (int i = 0; i < parts.length && keep.size() < 4; i++) {
-                        String one = parts[i].trim();
-                        if (one.length() > 0) {
-                            keep.add(one);
+                if (op.length() == 0) op = attr(c.attrs, "buttons");
+                if (op.length() == 0) op = attr(c.attrs, "prompts");
+                if (op.length() == 0) op = attr(c.attrs, "menu");
+                if (op.length() == 0) op = attr(c.attrs, "actions");
+                String bodyText = c.body == null ? "" : c.body.trim();
+                java.util.ArrayList<String> keep = parseOptions(op);
+                if (keep.size() == 0) {
+                    if (bodyText.length() > 0) {
+                        int nl = bodyText.indexOf('\n');
+                        if (nl > 0) {
+                            if (q.length() == 0) {
+                                q = bodyText.substring(0, nl).trim();
+                            }
+                            keep = parseOptions(bodyText.substring(nl + 1));
+                        } else {
+                            keep = parseOptions(bodyText);
                         }
                     }
-                    if (keep.size() >= 2) {
-                        ans = Agent.UI.askOpts(q, keep.toArray(new String[0]));
-                    } else {
-                        ans = Agent.UI.askBlocking(q);
-                    }
+                }
+                if (q.length() == 0) {
+                    q = firstAttr(c.attrs);
+                }
+                if (q.length() == 0) {
+                    return wrap("ask", "error", "没写要问什么");
+                }
+                String ans;
+                if (keep.size() >= 2) {
+                    ans = Agent.UI.askOpts(q, keep.toArray(new String[0]));
                 } else {
                     ans = Agent.UI.askBlocking(q);
                 }
@@ -5402,9 +5467,16 @@ public class Tools {
         }
         if (c.name.equals("ask")) {
             String o2 = attr(c.attrs, "opts");
-            if (o2.length() > 0) {
-                return "问用户选一个：" + o2;
-            }
+            if (o2.length() == 0) o2 = attr(c.attrs, "options");
+            if (o2.length() == 0) o2 = attr(c.attrs, "choose");
+            if (o2.length() == 0) o2 = attr(c.attrs, "choices");
+            if (o2.length() == 0) o2 = attr(c.attrs, "items");
+            if (o2.length() == 0) o2 = attr(c.attrs, "answers");
+            if (o2.length() == 0) o2 = attr(c.attrs, "buttons");
+            if (o2.length() == 0) o2 = attr(c.attrs, "prompts");
+            if (o2.length() == 0) o2 = attr(c.attrs, "menu");
+            if (o2.length() == 0) o2 = attr(c.attrs, "actions");
+            java.util.ArrayList<String> opt2 = parseOptions(o2);
             String q2 = attr(c.attrs, "q");
             if (q2.length() == 0) q2 = attr(c.attrs, "text");
             if (q2.length() == 0) q2 = attr(c.attrs, "question");
@@ -5416,7 +5488,11 @@ public class Tools {
             if (q2.length() == 0) q2 = attr(c.attrs, "content");
             if (q2.length() == 0) q2 = c.body.trim();
             if (q2.length() == 0) q2 = firstAttr(c.attrs);
-            return "问用户：" + (q2.length() > 40 ? q2.substring(0, 40) + "…" : q2);
+            String show = "问用户：" + (q2.length() > 40 ? q2.substring(0, 40) + "…" : q2);
+            if (opt2.size() >= 2) {
+                show += "；选项：" + java.util.Arrays.toString(opt2.toArray(new String[0]));
+            }
+            return show;
         }
         if (c.name.equals("loc")) {
             return "读最近一次定位坐标";
