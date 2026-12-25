@@ -12498,7 +12498,7 @@ public class MainActivity extends Activity {
                 {0, 1, 2, 3, 31},
                 {4, 5, 6, 7, 21, 32, 33},
                 {8, 9, 10, 11, 12, 13, 22, 23, 26, 28},
-                {14, 15, 16, 17, 18, 24, 25, 27},
+                {14, 15, 16, 17, 18, 24, 25, 27, 41},
                 {19, 20}
         };
         String[] titles = new String[]{"对话与记忆", "权限与环境", "运行与诊断", "界面与页面", "数据与清理"};
@@ -13353,6 +13353,8 @@ public class MainActivity extends Activity {
             return "应用管理（本机应用 / 已装应用操作）";
         } else if (id == 40) {
             return "文件管理（本机 / SD 卡 / U 盘浏览与操作）";
+        } else if (id == 41) {
+            return "网页应用打包（HTML 目录 → APK）";
         } else if (id == 19) {
             return "存储清理（现在 " + Clean.size(this) + "）";
         } else if (id == 20) {
@@ -13472,6 +13474,8 @@ public class MainActivity extends Activity {
             startActivity(new android.content.Intent(MainActivity.this, AppsActivity.class));
         } else if (id == 40) {
             startActivity(new android.content.Intent(MainActivity.this, FileManActivity.class));
+        } else if (id == 41) {
+            startActivity(new android.content.Intent(MainActivity.this, WebPackActivity.class));
         } else if (id == 19) {
             String r = Clean.sweep(MainActivity.this);
             chatAdd("系统", "存储清理完成：" + ("clean".equals(r) ? "没有需要清的" : r)

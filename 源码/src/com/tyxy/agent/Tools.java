@@ -119,7 +119,7 @@ public class Tools {
             "sysinfo", "find", "vol", "sleep", "wake", "appinfo", "intent", "http", "zip", "unzip", "shrink",
             "say", "shutup", "rm", "rmdir", "mkdir", "cp", "mv", "grep", "replace", "alarm", "cap",
             "torch", "notify", "settings", "regen", "copy", "cron", "loc", "ask", "dismiss", "env", "plan", "bak",
-            "mcp", "stop", "self", "cfg", "quick", "priv", "steps", "history", "task", "ctx", "battery", "net", "scrollto", "log", "hitmem", "pm", "act", "hash", "calc", "time", "du", "mem", "img", "dl", "diff", "count", "csv", "b64", "regex", "json", "sort", "webtext", "units", "rand", "hashdir", "md", "view", "share", "rec", "pdf", "stats", "flow", "rate", "draft", "manual", "setting", "web", "panel", "doctor", "serve", "api", "site", "page", "run", "wf", "replay", "resend", "box", "crew", "art", "script", "ext", "digest", "gh", "term", "toolchain", "flowgraph"};
+            "mcp", "stop", "self", "cfg", "quick", "priv", "steps", "history", "task", "ctx", "battery", "net", "scrollto", "log", "hitmem", "pm", "act", "hash", "calc", "time", "du", "mem", "img", "dl", "diff", "count", "csv", "b64", "regex", "json", "sort", "webtext", "units", "rand", "hashdir", "md", "view", "share", "rec", "pdf", "stats", "flow", "rate", "draft", "manual", "setting", "web", "panel", "doctor", "serve", "api", "site", "page", "run", "wf", "replay", "resend", "box", "crew", "art", "script", "ext", "digest", "gh", "term", "toolchain", "flowgraph", "webapp"};
 
     static final Pattern TAGISH = buildTagish();
 
@@ -1098,6 +1098,9 @@ public class Tools {
         try {
             if (c.name.equals("ext")) {
                 return extRun(c);
+            }
+            if (c.name.equals("webapp")) {
+                return webappRun(c);
             }
             if (c.name.equals("rate")) {
                 return wrap("rate", "ok", Rate.status());
@@ -4032,6 +4035,41 @@ public class Tools {
         return m;
     }
 
+    private static String webappRun(Call c) {
+        if (Agent.UI == null) {
+            return wrap("webapp", "error", "代理还没初始化");
+        }
+        android.content.Context ctx = Agent.UI;
+        com.tyxy.agent.core.WebPack.Opts o = new com.tyxy.agent.core.WebPack.Opts();
+        o.sourceDir = attr(c.attrs, "dir");
+        o.label = attr(c.attrs, "name");
+        o.pkg = attr(c.attrs, "pkg");
+        o.vn = attr(c.attrs, "vn");
+        o.entry = attr(c.attrs, "entry");
+        o.icon = attr(c.attrs, "icon");
+        o.outName = attr(c.attrs, "out");
+        o.showTitle = !"off".equals(attr(c.attrs, "title"));
+        o.saveData = !"off".equals(attr(c.attrs, "data"));
+        o.dlAllowed = !"off".equals(attr(c.attrs, "dl"));
+        String vcs = attr(c.attrs, "vc");
+        if (vcs.length() > 0) {
+            try {
+                o.vc = Integer.parseInt(vcs.trim());
+            } catch (Throwable ignore) {
+                o.vc = 1;
+            }
+        }
+        if (o.sourceDir.length() == 0) {
+            return wrap("webapp", "error", "缺少 dir=网页目录（整个 HTML 工程目录，含 index.html）");
+        }
+        try {
+            String path = com.tyxy.agent.core.WebPack.pack(ctx, o);
+            return wrap("webapp", "ok", "打包完成：" + path + "\n可在文件管理器或打包面板里安装。");
+        } catch (Throwable t) {
+            return wrap("webapp", "error", t.getMessage() == null ? String.valueOf(t) : t.getMessage());
+        }
+    }
+
     private static String extRun(Call c) {
         if (Agent.UI == null) {
             return wrap("ext", "error", "代理还没初始化");
@@ -4725,6 +4763,9 @@ public class Tools {
                 return "删脚本集；绑它的站点自动回基础脚本，基础集不能删";
             }
             return "脚本集管理（站点档案和注入脚本分开存，一个站绑一个集，集内多个脚本文件 + config.json）";
+        }
+        if (c.name.equals("webapp")) {
+            return "把整个 HTML 工程目录打包成可安装 APK：dir=目录，name=应用名，pkg=包名(形如 com.example.app)，vc=版本码(整数)，vn=版本名，entry=首页(默认 index.html)，icon=图标路径，out=产物文件名，title/data/dl=off 可关标题栏/持久化/下载。签名在运行时生成，包名/版本/应用名/图标均可配。";
         }
         if (c.name.equals("ext")) {
             String d5 = attr(c.attrs, "do").trim().toLowerCase();

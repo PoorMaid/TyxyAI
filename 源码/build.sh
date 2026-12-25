@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 ROOT=$(cd "$(dirname "$0")" && pwd)
-VER=${VER:-1.120}
+VER=${VER:-1.122}
 NAME="蜥蜴AI-v$VER.apk"
 PKG=com.tyxy.agent
 
@@ -38,9 +38,9 @@ mkdir -p "$OUT" "$ROOT/cls"
 "$BT/aapt2" compile --dir "$ROOT/res" -o "$OUT/res.zip"
 "$BT/aapt2" link -o "$OUT/raw.apk" -I "$AJ" --manifest "$ROOT/AndroidManifest.xml" -R "$OUT/res.zip" --auto-add-overlay
 
+SRC_LIST=$(find "$ROOT/src" -name "*.java" | tr '\n' ' ')
 java -jar "$ECJ" -source 1.8 -target 1.8 -cp "$AJ:$ROOT/libs/shizuku-api.jar:$ROOT/libs/shizuku-provider.jar:$ROOT/libs/shizuku-aidl.jar:$ROOT/libs/shizuku-shared.jar:$ROOT/libs/dhizuku-api-j8.jar" -nowarn -d "$ROOT/cls" \
-  "$ROOT"/src/com/tyxy/agent/*.java \
-  "$ROOT"/src/com/tyxy/agent/*/*.java
+  $SRC_LIST
 
 python3 - "$ROOT/cls" "$OUT/cls.jar" <<'PY'
 import os, sys, zipfile
