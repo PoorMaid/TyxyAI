@@ -5021,7 +5021,7 @@ public class MainActivity extends Activity {
                         .append("｜对话 ").append(m.agentLines).append(" 行 · 浏览 ").append(m.webcoreLines).append(" 行")
                         .append(m.bound > 0 ? " · 绑 " + m.bound + " 站" : "");
                 if (m.base) {
-                    b.append("（内置基础，只读）");
+                    b.append("（内置基础，随官方包更新）");
                 }
                 if (m.desc.length() > 0) {
                     b.append("\n  说明：").append(m.desc);

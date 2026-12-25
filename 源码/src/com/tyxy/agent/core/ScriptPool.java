@@ -104,6 +104,24 @@ public final class ScriptPool {
         return new File(new File(rootDir(c), id), part);
     }
 
+    private static void clearParts(Context c, String id) {
+        String[] parts = {"agent", "webcore"};
+        for (int i = 0; i < parts.length; i++) {
+            File d = partDir(c, id, parts[i]);
+            if (!d.exists()) {
+                continue;
+            }
+            File[] fs = d.listFiles();
+            if (fs != null) {
+                for (int j = 0; j < fs.length; j++) {
+                    if (fs[j].isFile() && fs[j].getName().endsWith(".js")) {
+                        fs[j].delete();
+                    }
+                }
+            }
+        }
+    }
+
     static String safePartFile(String raw) {
         if (raw == null) {
             return "";
@@ -123,7 +141,7 @@ public final class ScriptPool {
 
     public static List<String> listParts(Context c, String id, String part) {
         List<String> out = new ArrayList<String>();
-        if (c == null || id == null || BASE.equals(id) || !exists(c, id)) {
+        if (c == null || id == null || !exists(c, id)) {
             return out;
         }
         File d = partDir(c, id, part);
@@ -188,12 +206,9 @@ public final class ScriptPool {
     }
 
     private static String readMerged(Context c, String id, String part, String asset) {
-        if (BASE.equals(id) || !exists(c, id)) {
-            return readAsset(c, asset);
-        }
+        boolean isBase = BASE.equals(id);
         File d = partDir(c, id, part);
         File[] fs = d.listFiles();
-        boolean hasDir = d.exists();
         if (fs != null) {
             java.util.Arrays.sort(fs, new java.util.Comparator<File>() {
                 public int compare(File a, File b) {
@@ -214,6 +229,9 @@ public final class ScriptPool {
             if (any) {
                 return b.toString();
             }
+        }
+        if (isBase) {
+            return readAsset(c, asset);
         }
         String legacy = readLegacy(c, id, part);
         return legacy.length() == 0 ? readAsset(c, asset) : legacy;
@@ -421,11 +439,14 @@ public final class ScriptPool {
     }
 
     public static boolean writePart(Context c, String id, String part, String text) {
+        if (BASE.equals(id)) {
+            return false;
+        }
         return writePartFile(c, id, part, "01-custom.js", text);
     }
 
     public static boolean writePartFile(Context c, String id, String part, String file, String text) {
-        if (c == null || !exists(c, id) || BASE.equals(id)) {
+        if (c == null || !exists(c, id)) {
             return false;
         }
         if (!"agent".equals(part) && !"webcore".equals(part)) {
@@ -672,6 +693,7 @@ public final class ScriptPool {
                 return "已是最新 v" + rv + "，不用覆盖。";
             }
             int wrote = 0;
+            clearParts(c, id);
             for (int i = 0; i < entries.size(); i++) {
                 ZipEntry e = entries.get(i);
                 String nm = e.getName();
@@ -897,16 +919,13 @@ public final class ScriptPool {
                     }
                 }
                 Meta local = meta(c, setId);
-                if (BASE.equals(setId)) {
-                    detail.append("· ").append(rname).append("：内置基础集，跳过\n");
-                    continue;
-                }
-                if (local != null && !local.official) {
+                boolean isBase = BASE.equals(setId);
+                if (!isBase && local != null && !local.official) {
                     protectedSet++;
                     detail.append("· ").append(rname).append("：本地为自建集，保留不动\n");
                     continue;
                 }
-                if (local != null && local.official && rver.length() > 0 && rver.equals(local.version)) {
+                if (!isBase && local != null && local.official && rver.length() > 0 && rver.equals(local.version)) {
                     detail.append("· ").append(rname).append("：已是最新 v").append(rver).append("\n");
                     continue;
                 }
@@ -920,11 +939,13 @@ public final class ScriptPool {
                 m.upUrl = rurl;
                 m.sites = rsites;
                 m.official = true;
+                m.base = isBase;
                 m.at = System.currentTimeMillis();
                 File dir = new File(rootDir(c), setId);
                 if (!dir.exists()) {
                     dir.mkdirs();
                 }
+                clearParts(c, setId);
                 for (Map.Entry<String, byte[]> fe : files.entrySet()) {
                     String rel = fe.getKey();
                     String low = rel.toLowerCase(Locale.ROOT);
@@ -940,7 +961,9 @@ public final class ScriptPool {
                     }
                     writePartFile(c, setId, part, fn, new String(fe.getValue(), "UTF-8"));
                 }
-                saveMeta(c, m);
+                if (!isBase) {
+                    saveMeta(c, m);
+                }
                 if (isNew) {
                     added++;
                     detail.append("· 新增 ").append(rname).append(rver.length() > 0 ? " v" + rver : "").append("\n");
@@ -998,8 +1021,8 @@ public final class ScriptPool {
         b.desc = "随安装包下发的对话页与浏览页脚本，删不掉；任何站点没单独绑池时就用它";
         b.at = 0L;
         b.base = true;
-        b.agentLines = lines(readAsset(c, "agent.js"));
-        b.webcoreLines = lines(readAsset(c, "webcore.js"));
+        b.agentLines = lines(readAgent(c, BASE));
+        b.webcoreLines = lines(readWebcore(c, BASE));
         out.add(b);
         File d = rootDir(c);
         File[] fs = d.listFiles();
