@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 ROOT=$(cd "$(dirname "$0")" && pwd)
-VER=${VER:-1.112}
+VER=${VER:-1.113}
 NAME="蜥蜴AI-v$VER.apk"
 PKG=com.tyxy.agent
 
