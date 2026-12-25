@@ -12,8 +12,10 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -34,6 +36,7 @@ public final class ScriptPool {
         public int webcoreLines = 0;
         public int bound = 0;
         public boolean base = false;
+        public boolean official = false;
     }
 
     private static byte[] baseAgent;
@@ -277,6 +280,7 @@ public final class ScriptPool {
                 }
             }
             o.put("sites", arr);
+            o.put("official", m.official);
             o.put("at", m.at);
             File dir = new File(rootDir(c), m.id);
             File old = new File(dir, "meta.json");
@@ -786,6 +790,202 @@ public final class ScriptPool {
         return "全部更新完成：成功 " + ok + "，未更新 " + skip + "\n" + b.toString();
     }
 
+    public static List<String> officialSources() {
+        List<String> out = new ArrayList<String>();
+        String base = "https://github.com/PoorMaid/TyxyAI/releases/latest/download/scripts.zip";
+        out.add(base);
+        out.add("https://gh-proxy.com/" + base);
+        out.add("https://ghproxy.net/" + base);
+        return out;
+    }
+
+    public static String refreshOfficial(Context c) {
+        List<String> srcs = officialSources();
+        byte[] bytes = null;
+        for (int i = 0; i < srcs.size(); i++) {
+            bytes = downloadBytes(srcs.get(i), 2);
+            if (bytes != null && bytes.length > 4 && bytes[0] == 0x50 && bytes[1] == 0x4b) {
+                break;
+            }
+            bytes = null;
+        }
+        if (bytes == null) {
+            return "官方脚本包下载失败：直连与镜像均未连通，请检查网络后重试。";
+        }
+        File tmp = new File(c.getFilesDir(), "official_scripts.zip");
+        try {
+            FileOutputStream fo = new FileOutputStream(tmp);
+            fo.write(bytes);
+            fo.flush();
+            fo.close();
+        } catch (Throwable t) {
+            return "写入临时脚本包失败：" + t;
+        }
+        String r = applyOfficialPack(c, tmp);
+        tmp.delete();
+        return r;
+    }
+
+    static String applyOfficialPack(Context c, File zip) {
+        ZipFile zf = null;
+        int added = 0, updated = 0, protectedSet = 0;
+        StringBuilder detail = new StringBuilder();
+        try {
+            zf = new ZipFile(zip);
+            Map<String, Map<String, byte[]>> groups = new HashMap<String, Map<String, byte[]>>();
+            java.util.Enumeration<? extends ZipEntry> en = zf.entries();
+            while (en.hasMoreElements()) {
+                ZipEntry e = en.nextElement();
+                if (e.isDirectory()) {
+                    continue;
+                }
+                String nm = e.getName();
+                int slash = nm.indexOf('/');
+                if (slash < 0) {
+                    continue;
+                }
+                String setId = nm.substring(0, slash).trim();
+                String rel = nm.substring(slash + 1);
+                if (setId.length() == 0 || rel.length() == 0 || !safeSetId(setId)) {
+                    continue;
+                }
+                byte[] data = readEntryAll(zf, e);
+                if (data == null) {
+                    continue;
+                }
+                Map<String, byte[]> g = groups.get(setId);
+                if (g == null) {
+                    g = new HashMap<String, byte[]>();
+                    groups.put(setId, g);
+                }
+                g.put(rel, data);
+            }
+            for (Map.Entry<String, Map<String, byte[]>> g : groups.entrySet()) {
+                String setId = g.getKey();
+                Map<String, byte[]> files = g.getValue();
+                JSONObject cfg = null;
+                for (Map.Entry<String, byte[]> fe : files.entrySet()) {
+                    String low = fe.getKey().toLowerCase(Locale.ROOT);
+                    if (low.endsWith("config.json") || low.endsWith("meta.json")) {
+                        try {
+                            cfg = new JSONObject(new String(fe.getValue(), "UTF-8"));
+                        } catch (Throwable t) {
+                            cfg = null;
+                        }
+                        break;
+                    }
+                }
+                String cfgId = cfg != null ? cfg.optString("id", "").trim() : "";
+                if (cfgId.length() > 0 && safeSetId(cfgId)) {
+                    setId = cfgId;
+                }
+                String rname = cfg != null ? cfg.optString("name", setId) : setId;
+                String rdesc = cfg != null ? cfg.optString("desc", "") : "";
+                String rver = cfg != null ? cfg.optString("version", "") : "";
+                String rauth = cfg != null ? cfg.optString("author", "") : "";
+                String rurl = cfg != null ? cfg.optString("upUrl", "") : "";
+                List<String> rsites = new ArrayList<String>();
+                if (cfg != null) {
+                    JSONArray sa = cfg.optJSONArray("sites");
+                    if (sa != null) {
+                        for (int i = 0; i < sa.length(); i++) {
+                            String s = sa.optString(i, "").trim();
+                            if (s.length() > 0) {
+                                rsites.add(s);
+                            }
+                        }
+                    }
+                }
+                Meta local = meta(c, setId);
+                if (BASE.equals(setId)) {
+                    detail.append("· ").append(rname).append("：内置基础集，跳过\n");
+                    continue;
+                }
+                if (local != null && !local.official) {
+                    protectedSet++;
+                    detail.append("· ").append(rname).append("：本地为自建集，保留不动\n");
+                    continue;
+                }
+                if (local != null && local.official && rver.length() > 0 && rver.equals(local.version)) {
+                    detail.append("· ").append(rname).append("：已是最新 v").append(rver).append("\n");
+                    continue;
+                }
+                boolean isNew = local == null;
+                Meta m = local != null ? local : new Meta();
+                m.id = setId;
+                m.name = rname;
+                m.desc = rdesc;
+                m.version = rver;
+                m.author = rauth;
+                m.upUrl = rurl;
+                m.sites = rsites;
+                m.official = true;
+                m.at = System.currentTimeMillis();
+                File dir = new File(rootDir(c), setId);
+                if (!dir.exists()) {
+                    dir.mkdirs();
+                }
+                for (Map.Entry<String, byte[]> fe : files.entrySet()) {
+                    String rel = fe.getKey();
+                    String low = rel.toLowerCase(Locale.ROOT);
+                    if (low.endsWith("config.json") || low.endsWith("meta.json")) {
+                        continue;
+                    }
+                    String part = low.contains("webcore") ? "webcore" : "agent";
+                    int s2 = rel.lastIndexOf('/');
+                    String fn = s2 >= 0 ? rel.substring(s2 + 1) : rel;
+                    fn = safePartFile(fn);
+                    if (fn.length() == 0) {
+                        continue;
+                    }
+                    writePartFile(c, setId, part, fn, new String(fe.getValue(), "UTF-8"));
+                }
+                saveMeta(c, m);
+                if (isNew) {
+                    added++;
+                    detail.append("· 新增 ").append(rname).append(rver.length() > 0 ? " v" + rver : "").append("\n");
+                } else {
+                    updated++;
+                    detail.append("· 更新 ").append(rname).append(rver.length() > 0 ? " v" + rver : "").append("\n");
+                }
+            }
+        } catch (Throwable t) {
+            return "解析官方脚本包失败：" + t;
+        } finally {
+            if (zf != null) {
+                try {
+                    zf.close();
+                } catch (Throwable t) {
+                }
+            }
+        }
+        return "官方脚本包：新增 " + added + "，更新 " + updated + "，保留自建 " + protectedSet + "。\n" + detail.toString();
+    }
+
+    static boolean safeSetId(String raw) {
+        if (raw == null) {
+            return false;
+        }
+        String r = raw.trim().toLowerCase(Locale.ROOT);
+        return r.matches("[a-z0-9_-]{2,40}");
+    }
+
+    static byte[] readEntryAll(ZipFile zf, ZipEntry e) {
+        try {
+            InputStream in = zf.getInputStream(e);
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] b = new byte[4096];
+            int n;
+            while ((n = in.read(b)) > 0) {
+                bo.write(b, 0, n);
+            }
+            in.close();
+            return bo.toByteArray();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
 
     public static List<Meta> list(Context c) {
         List<Meta> out = new ArrayList<Meta>();
@@ -869,6 +1069,7 @@ public final class ScriptPool {
                 }
             }
             m.at = o.optLong("at", 0L);
+            m.official = o.optBoolean("official", false);
         } catch (Throwable t) {
         }
         m.agentLines = lines(readPart(c, id, "agent", "agent.js"));

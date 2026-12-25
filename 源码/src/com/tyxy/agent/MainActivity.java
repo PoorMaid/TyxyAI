@@ -5005,6 +5005,12 @@ public class MainActivity extends Activity {
             d = "list";
         }
         d = d.trim().toLowerCase();
+        if (d.equals("official") || d.equals("fetchofficial") || d.equals("fetch")) {
+            return com.tyxy.agent.core.ScriptPool.refreshOfficial(this);
+        }
+        if (d.equals("updateall") || d.equals("update-all") || d.equals("refreshall")) {
+            return com.tyxy.agent.core.ScriptPool.updateAll(this);
+        }
         if (d.equals("list")) {
             java.util.List<com.tyxy.agent.core.ScriptPool.Meta> l = com.tyxy.agent.core.ScriptPool.list(this);
             StringBuilder b = new StringBuilder();
@@ -5161,10 +5167,7 @@ public class MainActivity extends Activity {
             com.tyxy.agent.core.ScriptPool.setMeta(this, pid, name, desc, version, author, upUrl, sites);
             return "已存集元信息：" + pid;
         }
-        if (d.equals("updateall") || d.equals("update-all") || d.equals("refreshall")) {
-            return com.tyxy.agent.core.ScriptPool.updateAll(this);
-        }
-        return "script 动作不认识：" + d + "（list/new/rename/desc/del/listparts/read/write/append/delpart/bind/bound/bindall/unbind/update/meta/updateall）";
+        return "script 动作不认识：" + d + "（list/new/rename/desc/del/listparts/read/write/append/delpart/bind/bound/bindall/unbind/update/meta/official/updateall）";
     }
 
     String partOf(String p) {
@@ -5368,7 +5371,7 @@ public class MainActivity extends Activity {
         final java.util.List<Sheet.Card> cards = new java.util.ArrayList<Sheet.Card>();
         cards.add(new Sheet.Card("脚本集 · " + l.size() + " 个",
                 "站点和脚本集分开存：一个站点绑一个集，集可被多个站共用；集被删掉，绑定它的站点自动回基础脚本。",
-                new String[]{"全部更新", "新建脚本集"},
+                new String[]{"全部更新", "拉取官方集", "新建脚本集"},
                 new Runnable[]{
                         new Runnable() { public void run() {
                             com.tyxy.agent.core.Pool.bg(new Runnable() {
@@ -5380,9 +5383,22 @@ public class MainActivity extends Activity {
                                 }
                             }, "tyxy-pool-updateall");
                         } },
+                        new Runnable() { public void run() {
+                            com.tyxy.agent.core.Pool.bg(new Runnable() {
+                                public void run() {
+                                    final String r = com.tyxy.agent.core.ScriptPool.refreshOfficial(MainActivity.this);
+                                    runOnUiThread(new Runnable() {
+                                        public void run() {
+                                            Sheet.info(MainActivity.this, "拉取官方脚本集", r);
+                                            scriptPoolDlg();
+                                        }
+                                    });
+                                }
+                            }, "tyxy-pool-official");
+                        } },
                         new Runnable() { public void run() { scriptPoolNew(); } }
                 },
-                new boolean[]{false, true}));
+                new boolean[]{false, false, true}));
         for (int i = 0; i < l.size(); i++) {
             final com.tyxy.agent.core.ScriptPool.Meta m = l.get(i);
             StringBuilder sitesTag = new StringBuilder();
@@ -5484,7 +5500,8 @@ public class MainActivity extends Activity {
             for (int k = 0; k < prim.size(); k++) {
                 pa[k] = prim.get(k);
             }
-            Sheet.Card c = new Sheet.Card(m.name + (m.base ? "（内置）" : ""), sub,
+            String tag = m.base ? "（内置）" : (m.official ? "（官方）" : "（自建）");
+            Sheet.Card c = new Sheet.Card(m.name + tag, sub,
                     names.toArray(new String[0]), acts.toArray(new Runnable[0]), pa);
             c.open = new Runnable() {
                 public void run() { scriptPoolItemDlg(m.id); }
