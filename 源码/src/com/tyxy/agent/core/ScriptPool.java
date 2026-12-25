@@ -821,7 +821,7 @@ public final class ScriptPool {
         int ok = 0, skip = 0;
         for (int i = 0; i < l.size(); i++) {
             Meta m = l.get(i);
-            if (m.base || m.upUrl == null || m.upUrl.trim().length() == 0) {
+            if (m.base || m.builtin || m.upUrl == null || m.upUrl.trim().length() == 0) {
                 continue;
             }
             String r = updateFromUrl(c, m.id);
