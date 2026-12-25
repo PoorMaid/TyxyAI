@@ -190,6 +190,7 @@ public class MainActivity extends Activity {
     TextView ball;
     FrameLayout ballLayer;
     FrameLayout stepLayer;
+    FrameLayout canvasLayer;
     TextView stepPill;
     View stepScrim;
     FrameLayout.LayoutParams drawerLp;
@@ -5384,9 +5385,24 @@ public class MainActivity extends Activity {
                 new boolean[]{false, true}));
         for (int i = 0; i < l.size(); i++) {
             final com.tyxy.agent.core.ScriptPool.Meta m = l.get(i);
+            StringBuilder sitesTag = new StringBuilder();
+            if (m.sites != null) {
+                for (int si = 0; si < m.sites.size(); si++) {
+                    String ss = m.sites.get(si);
+                    if (ss == null || ss.trim().length() == 0) {
+                        continue;
+                    }
+                    if (sitesTag.length() > 0) {
+                        sitesTag.append("、");
+                    }
+                    sitesTag.append(ss.trim());
+                }
+            }
             String sub = "对话 " + m.agentLines + " 行 · 浏览 " + m.webcoreLines + " 行"
                     + (m.bound > 0 ? " · 绑 " + m.bound + " 站" : "")
                     + (m.version.length() > 0 ? " · v" + m.version : "")
+                    + (m.author.length() > 0 ? " · 作者 " + m.author : "")
+                    + (sitesTag.length() > 0 ? " · 适用：" + sitesTag : "")
                     + (m.desc.length() > 0 ? "\n" + m.desc : "");
             java.util.ArrayList<String> names = new java.util.ArrayList<String>();
             java.util.ArrayList<Runnable> acts = new java.util.ArrayList<Runnable>();
@@ -5403,6 +5419,31 @@ public class MainActivity extends Activity {
                     injectWebJs();
                 }
             });
+            if (!m.base) {
+                names.add("挂载全部适用站");
+                prim.add(false);
+                acts.add(new Runnable() {
+                    public void run() {
+                        final String pid = m.id;
+                        final String pname = m.name;
+                        com.tyxy.agent.core.Pool.bg(new Runnable() {
+                            public void run() {
+                                final String r = com.tyxy.agent.core.ScriptPool.bindAll(MainActivity.this, pid);
+                                runOnUiThread(new Runnable() {
+                                    public void run() {
+                                        Sheet.info(MainActivity.this, "挂载「" + pname + "」", r);
+                                        if (Agent.I != null) {
+                                            inject(true);
+                                        }
+                                        injectWebJs();
+                                        scriptPoolDlg();
+                                    }
+                                });
+                            }
+                        }, "tyxy-pool-bindall");
+                    }
+                });
+            }
             if (!m.base) {
                 names.add("更新");
                 prim.add(false);
@@ -7750,11 +7791,11 @@ public class MainActivity extends Activity {
 
     void flowGraphItemDlg(final String name) {
         final com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(this, name);
-        String[] items = {"查看节点和连线", "加节点", "加连线", "跑这张图", "删除图"};
+        String[] items = {"打开画布", "加节点", "加连线", "跑这张图", "删除图"};
         Sheet.list(this, name, g.describe(), items, -1, new Sheet.Cb() {
             public void on(int i) {
                 if (i == 0) {
-                    Sheet.info(MainActivity.this, name, g.describe());
+                    flowCanvasDlg(name);
                 } else if (i == 1) {
                     flowNodeDlg(name);
                 } else if (i == 2) {
@@ -7862,8 +7903,192 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    void ghDlg() {
-        final String st = com.tyxy.agent.core.Git.status(this);
+    void flowCanvasDlg(final String name) {
+        final com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(this, name);
+        final FrameLayout layer = new FrameLayout(this);
+        layer.setBackgroundColor(BG);
+        ScrollView sv = new ScrollView(this);
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        final com.tyxy.agent.core.FlowCanvasView cv = new com.tyxy.agent.core.FlowCanvasView(this, g, new com.tyxy.agent.core.FlowCanvasView.Listener() {
+            public void onTap(com.tyxy.agent.core.FlowGraph.Node n) {
+                flowNodeActDlg(name, n);
+            }
+            public void onBlank(float lx, float ly) {
+                flowNodeForm(name, null, lx, ly);
+            }
+            public void onMoved() {
+                g.save(MainActivity.this);
+            }
+        });
+        hs.addView(cv);
+        sv.addView(hs);
+        FrameLayout.LayoutParams svlp = new FrameLayout.LayoutParams(-1, -1);
+        svlp.topMargin = dp(48);
+        layer.addView(sv, svlp);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setPadding(dp(12), dp(10), dp(12), dp(10));
+        bar.addView(barBtn("← 返回", false, new Runnable() {
+            public void run() { closeCanvas(); }
+        }));
+        bar.addView(barBtn("＋ 节点", true, new Runnable() {
+            public void run() { flowNodeDlg(name); }
+        }));
+        bar.addView(barBtn("＋ 连线", false, new Runnable() {
+            public void run() { flowEdgeDlg(name); }
+        }));
+        bar.addView(barBtn("跑图", false, new Runnable() {
+            public void run() { flowRunGraph(name); }
+        }));
+        layer.addView(bar, new FrameLayout.LayoutParams(-1, -2));
+        root.addView(layer, new FrameLayout.LayoutParams(-1, -1));
+        canvasLayer = layer;
+    }
+
+    void closeCanvas() {
+        if (canvasLayer != null) {
+            root.removeView(canvasLayer);
+            canvasLayer = null;
+        }
+    }
+
+    TextView barBtn(String text, boolean primary, final Runnable r) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(13);
+        t.setTextColor(primary ? BG : TXT);
+        t.setPadding(dp(14), dp(9), dp(14), dp(9));
+        t.setClickable(true);
+        t.setBackgroundColor(primary ? ACC : CARD);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.rightMargin = dp(8);
+        t.setLayoutParams(lp);
+        t.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { r.run(); }
+        });
+        return t;
+    }
+
+    void flowRunGraph(final String gn) {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
+            public void run() {
+                final com.tyxy.agent.core.FlowGraph gg = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, gn);
+                Tools.Call cc = new Tools.Call();
+                cc.name = "flow";
+                cc.attrs = "";
+                cc.body = gg.toText();
+                final String r = Flow.run(MainActivity.this, cc);
+                runOnUiThread(new Runnable() {
+                    public void run() { Sheet.info(MainActivity.this, "跑图 · " + gn, r); }
+                });
+            }
+        }, "tyxy-flowgraph");
+    }
+
+    void flowNodeActDlg(final String name, final com.tyxy.agent.core.FlowGraph.Node n) {
+        String[] items = {"查看内容", "编辑节点", "改状态", "删除节点"};
+        Sheet.list(this, n.id + " · " + (n.title.length() > 0 ? n.title : n.kind),
+                items, -1, new Sheet.Cb() {
+                    public void on(int i) {
+                        if (i == 0) {
+                            Sheet.info(MainActivity.this, n.id,
+                                    "类型：" + n.kind + "\n状态：" + n.stateText()
+                                            + (n.arg.length() > 0 ? "\n参数：" + n.arg : "")
+                                            + (n.body.length() > 0 ? "\n\n" + n.body : ""));
+                        } else if (i == 1) {
+                            flowNodeForm(name, n, -1, -1);
+                        } else if (i == 2) {
+                            flowStateDlg(name, n);
+                        } else if (i == 3) {
+                            Sheet.confirm(MainActivity.this, "删除节点",
+                                    "删掉「" + n.id + "」，相关连线一并清掉，不能恢复。", "删",
+                                    new Sheet.Go() {
+                                        public void run() {
+                                            com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, name);
+                                            toastMsg(g.delNode(n.id));
+                                            g.save(MainActivity.this);
+                                            flowCanvasDlg(name);
+                                        }
+                                    });
+                        }
+                    }
+                });
+    }
+
+    void flowStateDlg(final String name, final com.tyxy.agent.core.FlowGraph.Node n) {
+        String[] states = {"idle", "working", "done", "paused", "fail"};
+        String[] labels = {"待命", "进行中", "已完成", "已暂停", "失败"};
+        Sheet.list(this, "改状态 · " + n.id, labels, -1, new Sheet.Cb() {
+            public void on(int i) {
+                com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, name);
+                com.tyxy.agent.core.FlowGraph.Node nn = g.node(n.id);
+                if (nn != null) {
+                    nn.state = states[i];
+                    g.save(MainActivity.this);
+                    flowCanvasDlg(name);
+                }
+            }
+        });
+    }
+
+    void flowNodeForm(final String name, final com.tyxy.agent.core.FlowGraph.Node preset, final double nx, final double ny) {
+        android.widget.LinearLayout v = new android.widget.LinearLayout(this);
+        v.setOrientation(android.widget.LinearLayout.VERTICAL);
+        v.setPadding(40, 20, 40, 20);
+        final EditText eid = new EditText(this);
+        eid.setHint("节点编号（留空自动）");
+        final EditText et = new EditText(this);
+        et.setHint("标题");
+        final EditText ek = new EditText(this);
+        ek.setHint("类型：note / exec / link / app / path / settings");
+        final EditText ea = new EditText(this);
+        ea.setHint("参数：命令 / 链接 / 包名 / 路径");
+        final EditText es = new EditText(this);
+        es.setHint("状态：idle / working / done / paused / fail");
+        final EditText eb = new EditText(this);
+        eb.setHint("内容（这一步要做什么）");
+        eb.setMinLines(2);
+        if (preset != null) {
+            eid.setText(preset.id);
+            eid.setEnabled(false);
+            et.setText(preset.title);
+            ek.setText(preset.kind);
+            ea.setText(preset.arg);
+            es.setText(preset.state);
+            eb.setText(preset.body);
+        }
+        v.addView(eid);
+        v.addView(et);
+        v.addView(ek);
+        v.addView(ea);
+        v.addView(es);
+        v.addView(eb);
+        new AlertDialog.Builder(this)
+                .setTitle(preset == null ? "新建节点" : "编辑节点 " + preset.id)
+                .setView(v)
+                .setPositiveButton("保存", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, name);
+                        String r;
+                        if (preset == null) {
+                            r = g.addNode(eid.getText().toString(), et.getText().toString(),
+                                    eb.getText().toString(), ek.getText().toString(),
+                                    ea.getText().toString(), es.getText().toString(), nx, ny);
+                        } else {
+                            g.updNode(preset.id, et.getText().toString(), eb.getText().toString(),
+                                    ek.getText().toString(), ea.getText().toString(), es.getText().toString());
+                            r = "已改节点 " + preset.id;
+                        }
+                        g.save(MainActivity.this);
+                        toastMsg(r);
+                        flowCanvasDlg(name);
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void ghDlg() {        final String st = com.tyxy.agent.core.Git.status(this);
         java.util.List<Sheet.Card> cs = new java.util.ArrayList<Sheet.Card>();
         cs.add(new Sheet.Card("账号状态", st));
         cs.add(new Sheet.Card("凭证", ""));

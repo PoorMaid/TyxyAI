@@ -218,6 +218,10 @@ public final class FlowGraph {
     }
 
     public String addNode(String id, String title, String body, String kind, String arg, String state) {
+        return addNode(id, title, body, kind, arg, state, -1, -1);
+    }
+
+    public String addNode(String id, String title, String body, String kind, String arg, String state, double nx, double ny) {
         String nid = id == null || id.trim().length() == 0 ? "n" + Integer.toString(nodes.size() + 1) : id.trim();
         if (node(nid) != null) {
             return "编号「" + nid + "」已存在";
@@ -229,8 +233,8 @@ public final class FlowGraph {
         n.kind = kind == null || kind.trim().length() == 0 ? "note" : kind.trim().toLowerCase(Locale.ROOT);
         n.arg = arg == null ? "" : arg.trim();
         n.state = state == null || state.trim().length() == 0 ? "idle" : state.trim().toLowerCase(Locale.ROOT);
-        n.x = nodes.size() * 120.0;
-        n.y = 0;
+        n.x = nx >= 0 ? nx : nodes.size() * 120.0;
+        n.y = ny >= 0 ? ny : 0;
         nodes.add(n);
         return "已加节点 " + nid;
     }

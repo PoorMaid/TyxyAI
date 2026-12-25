@@ -353,39 +353,18 @@ public final class ScriptPool {
         if (m == null || m.sites == null) {
             return out;
         }
-        com.tyxy.agent.Site[] all = com.tyxy.agent.Site.all();
         for (int i = 0; i < m.sites.size(); i++) {
             String want = m.sites.get(i) == null ? "" : m.sites.get(i).trim().toLowerCase(Locale.ROOT);
             if (want.length() == 0) {
                 continue;
             }
             String host = com.tyxy.agent.Site.host(want.startsWith("http") ? want : "https://" + want);
-            boolean hit = false;
-            for (int k = 0; k < all.length; k++) {
-                com.tyxy.agent.Site s = all[k];
-                if (com.tyxy.agent.Site.host(s.home).equals(host) || sameAlt(host, s.alt)) {
-                    hit = true;
-                    break;
-                }
+            if (host.length() == 0 || out.contains(host)) {
+                continue;
             }
-            if (!hit && !out.contains(host)) {
-                out.add(host);
-            }
+            out.add(host);
         }
         return out;
-    }
-
-    static boolean sameAlt(String host, String[] alt) {
-        if (alt == null) {
-            return false;
-        }
-        for (int i = 0; i < alt.length; i++) {
-            String a = com.tyxy.agent.Site.host(alt[i]);
-            if (host.equals(a) || host.endsWith("." + a) || a.endsWith("." + host)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     public static String bindAll(Context c, String id) {
@@ -398,11 +377,16 @@ public final class ScriptPool {
             return "这个集没登记适用站点，先在说明里写站点域名。";
         }
         StringBuilder bound = new StringBuilder();
+        StringBuilder skip = new StringBuilder();
         int n = 0;
         for (int i = 0; i < hosts.size(); i++) {
             String h = hosts.get(i);
             String prev = bindOf(c, h);
             if (!BASE.equals(prev) && !prev.equals(id)) {
+                if (skip.length() > 0) {
+                    skip.append(", ");
+                }
+                skip.append(h);
                 continue;
             }
             bind(c, h, id);
@@ -412,7 +396,11 @@ public final class ScriptPool {
             bound.append(h);
             n++;
         }
-        return "已挂载 " + n + " 站：" + bound.toString();
+        String r = "已挂载 " + n + " 站：" + bound.toString();
+        if (skip.length() > 0) {
+            r += "\n被其他脚本集占用，未改：" + skip.toString();
+        }
+        return r;
     }
 
     public static String unbind(Context c, String host) {
