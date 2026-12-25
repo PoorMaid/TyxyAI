@@ -5017,6 +5017,7 @@ public class MainActivity extends Activity {
             b.append("脚本集 · ").append(l.size()).append(" 个\n");
             for (int i = 0; i < l.size(); i++) {
                 com.tyxy.agent.core.ScriptPool.Meta m = l.get(i);
+                com.tyxy.agent.core.ScriptPool.fillLines(this, m);
                 b.append("· ").append(m.id).append("｜").append(m.name)
                         .append("｜对话 ").append(m.agentLines).append(" 行 · 浏览 ").append(m.webcoreLines).append(" 行")
                         .append(m.bound > 0 ? " · 绑 " + m.bound + " 站" : "");
@@ -5040,23 +5041,24 @@ public class MainActivity extends Activity {
         }
         String pid = com.tyxy.agent.core.ScriptPool.safeId(id);
         boolean base = com.tyxy.agent.core.ScriptPool.BASE.equals(pid);
+        boolean builtin = com.tyxy.agent.core.ScriptPool.isBuiltinId(pid);
         if (d.equals("rename")) {
-            if (base) {
-                return "基础集改不了名";
+            if (base || builtin) {
+                return base ? "基础集改不了名" : "站点专用集改不了名";
             }
             com.tyxy.agent.core.ScriptPool.rename(this, pid, name);
             return "已改名：" + pid;
         }
         if (d.equals("desc") || d.equals("setdesc")) {
-            if (base) {
-                return "基础集只读";
+            if (base || builtin) {
+                return base ? "基础集只读" : "站点专用集只读";
             }
             com.tyxy.agent.core.ScriptPool.setDesc(this, pid, desc);
             return "说明已存：" + pid;
         }
         if (d.equals("del") || d.equals("remove")) {
-            if (base) {
-                return "基础集不能删";
+            if (base || builtin) {
+                return base ? "基础集不能删" : "站点专用集不能删";
             }
             com.tyxy.agent.core.ScriptPool.remove(this, pid);
             return "已删 " + pid + "；绑它的站点已回基础脚本";
@@ -5114,8 +5116,8 @@ public class MainActivity extends Activity {
             return b.toString();
         }
         if (d.equals("delpart") || d.equals("removepart")) {
-            if (base) {
-                return "基础集只读";
+            if (base || builtin) {
+                return "只读集，不能删片段";
             }
             if (file == null || file.trim().length() == 0) {
                 return "删片段要带 file=\"片段名.js\"；先 <script do=\"listparts\"/>";
@@ -5124,8 +5126,8 @@ public class MainActivity extends Activity {
             return ok ? "已删片段 " + file.trim() : "删失败（片段不存在或为旧平铺文件）";
         }
         if (d.equals("write") || d.equals("append")) {
-            if (base) {
-                return "基础集只读，要改先 <script do=\"new\"/> 建一个自己的集";
+            if (base || builtin) {
+                return base ? "基础集只读，要改先 <script do=\"new\"/> 建一个自己的集" : "站点专用集只读，要改先 <script do=\"new\"/> 建一个自己的集";
             }
             String fn = file != null && file.trim().length() > 0 ? file.trim() : "01-custom.js";
             boolean ok = d.equals("write")
@@ -5414,7 +5416,7 @@ public class MainActivity extends Activity {
                     sitesTag.append(ss.trim());
                 }
             }
-            String sub = "对话 " + m.agentLines + " 行 · 浏览 " + m.webcoreLines + " 行"
+            String sub = (m.agentLines > 0 ? "对话 " + m.agentLines + " 行 · 浏览 " + m.webcoreLines + " 行" : "通用站点档案")
                     + (m.bound > 0 ? " · 绑 " + m.bound + " 站" : "")
                     + (m.version.length() > 0 ? " · v" + m.version : "")
                     + (m.author.length() > 0 ? " · 作者 " + m.author : "")
@@ -5460,7 +5462,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-            if (!m.base) {
+            if (!m.base && !m.builtin) {
                 names.add("更新");
                 prim.add(false);
                 acts.add(new Runnable() {
@@ -5500,7 +5502,7 @@ public class MainActivity extends Activity {
             for (int k = 0; k < prim.size(); k++) {
                 pa[k] = prim.get(k);
             }
-            String tag = m.base ? "（内置）" : (m.official ? "（官方）" : "（自建）");
+            String tag = m.base ? "（内置兜底）" : (m.builtin ? "（站点专用）" : (m.official ? "（官方）" : "（自建）"));
             Sheet.Card c = new Sheet.Card(m.name + tag, sub,
                     names.toArray(new String[0]), acts.toArray(new Runnable[0]), pa);
             c.open = new Runnable() {
@@ -5520,16 +5522,17 @@ public class MainActivity extends Activity {
         String curHost = Site.host(wv == null ? "" : wv.getUrl());
         String curPool = com.tyxy.agent.core.ScriptPool.bindOf(this, curHost);
         boolean base = com.tyxy.agent.core.ScriptPool.BASE.equals(id);
+        boolean builtin = com.tyxy.agent.core.ScriptPool.isBuiltinId(id);
         java.util.ArrayList<String> it = new java.util.ArrayList<String>();
         it.add("绑到当前站（" + Site.label(this) + "）"
                 + (id.equals(curPool) ? " · 已绑" : ""));
-        if (!base) {
+        if (!base && !builtin) {
             it.add("改名");
             it.add("改说明");
         }
         it.add("看对话脚本（前 120 行）");
         it.add("看浏览脚本（前 120 行）");
-        if (!base) {
+        if (!base && !builtin) {
             it.add("覆盖写对话脚本（粘贴整段）");
             it.add("覆盖写浏览脚本（粘贴整段）");
             it.add("追加一段到对话脚本");
@@ -5540,6 +5543,8 @@ public class MainActivity extends Activity {
         it.add("看绑定了哪些站");
         if (!base) {
             it.add("挂载到适用站点");
+        }
+        if (!base && !builtin) {
             it.add("按更新链接更新");
             it.add("登记/修改元信息");
             it.add("删除这个集（绑定站点自动回基础）");
@@ -5554,7 +5559,8 @@ public class MainActivity extends Activity {
                 metaLine += "\n更新链接：" + m.upUrl;
             }
         }
-        Sheet.list(this, m.name, "对话脚本 " + m.agentLines + " 行 · 浏览脚本 " + m.webcoreLines + " 行"
+        String lineHead = m.agentLines > 0 ? "对话脚本 " + m.agentLines + " 行 · 浏览脚本 " + m.webcoreLines + " 行" : "通用站点档案（脚本随基础下发）";
+        Sheet.list(this, m.name, lineHead
                 + (m.desc.length() > 0 ? "\n说明：" + m.desc : "") + metaLine, arr, -1, new Sheet.Cb() {
             public void on(int i) {
                 String v = arr[i];

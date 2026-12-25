@@ -22,6 +22,25 @@ import java.util.zip.ZipFile;
 public final class ScriptPool {
 
     public static final String BASE = "base";
+    public static final String SITE_PREFIX = "site_";
+
+    public static boolean isBuiltinId(String id) {
+        if (id == null) {
+            return false;
+        }
+        String r = id.trim();
+        if (!r.startsWith(SITE_PREFIX)) {
+            return false;
+        }
+        String code = r.substring(SITE_PREFIX.length());
+        com.tyxy.agent.Site[] all = com.tyxy.agent.Site.all();
+        for (int i = 0; i < all.length; i++) {
+            if (all[i].code.equals(code)) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     public static final class Meta {
         public String id = "";
@@ -37,6 +56,7 @@ public final class ScriptPool {
         public int bound = 0;
         public boolean base = false;
         public boolean official = false;
+        public boolean builtin = false;
     }
 
     private static byte[] baseAgent;
@@ -56,6 +76,9 @@ public final class ScriptPool {
             return false;
         }
         if (BASE.equals(id)) {
+            return true;
+        }
+        if (isBuiltinId(id)) {
             return true;
         }
         return new File(rootDir(c), id).isDirectory();
@@ -315,7 +338,7 @@ public final class ScriptPool {
 
     public static void rename(Context c, String id, String name) {
         Meta m = meta(c, id);
-        if (m == null || BASE.equals(id)) {
+        if (m == null || BASE.equals(id) || isBuiltinId(id)) {
             return;
         }
         String nm = name == null || name.trim().length() == 0 ? m.name : name.trim();
@@ -326,7 +349,7 @@ public final class ScriptPool {
 
     public static void setDesc(Context c, String id, String desc) {
         Meta m = meta(c, id);
-        if (m == null || BASE.equals(id)) {
+        if (m == null || BASE.equals(id) || isBuiltinId(id)) {
             return;
         }
         m.desc = desc == null ? "" : desc.trim();
@@ -337,7 +360,7 @@ public final class ScriptPool {
     public static void setMeta(Context c, String id, String name, String desc, String version,
             String author, String upUrl, String sitesCsv) {
         Meta m = meta(c, id);
-        if (m == null || BASE.equals(id)) {
+        if (m == null || BASE.equals(id) || isBuiltinId(id)) {
             return;
         }
         if (name != null && name.trim().length() > 0) {
@@ -449,6 +472,9 @@ public final class ScriptPool {
         if (c == null || !exists(c, id)) {
             return false;
         }
+        if (BASE.equals(id) || isBuiltinId(id)) {
+            return false;
+        }
         if (!"agent".equals(part) && !"webcore".equals(part)) {
             return false;
         }
@@ -515,7 +541,7 @@ public final class ScriptPool {
     }
 
     public static synchronized void remove(Context c, String id) {
-        if (c == null || id == null || BASE.equals(id) || !exists(c, id)) {
+        if (c == null || id == null || BASE.equals(id) || isBuiltinId(id) || !exists(c, id)) {
             return;
         }
         File d = new File(rootDir(c), id);
@@ -1015,15 +1041,8 @@ public final class ScriptPool {
         if (c == null) {
             return out;
         }
-        Meta b = new Meta();
-        b.id = BASE;
-        b.name = "基础脚本（内置）";
-        b.desc = "随安装包下发的对话页与浏览页脚本，删不掉；任何站点没单独绑池时就用它";
-        b.at = 0L;
-        b.base = true;
-        b.agentLines = lines(readAgent(c, BASE));
-        b.webcoreLines = lines(readWebcore(c, BASE));
-        out.add(b);
+        out.add(baseMeta(c));
+        out.addAll(builtinMeta(c));
         File d = rootDir(c);
         File[] fs = d.listFiles();
         if (fs != null) {
@@ -1040,10 +1059,46 @@ public final class ScriptPool {
         try {
             JSONObject o = bindObj(c);
             for (int i = 0; i < out.size(); i++) {
-                String id = out.get(i).id;
-                out.get(i).bound = boundHosts(c, id).size();
+                out.get(i).bound = boundHosts(c, out.get(i).id).size();
             }
         } catch (Throwable t) {
+        }
+        return out;
+    }
+
+    static Meta baseMeta(Context c) {
+        Meta b = new Meta();
+        b.id = BASE;
+        b.name = "基础脚本（通用兜底）";
+        b.desc = "随安装包下发的通用对话页与浏览页脚本，删不掉；任何站点没单独绑集时就用它";
+        b.at = 0L;
+        b.base = true;
+        return b;
+    }
+
+    static List<Meta> builtinMeta(Context c) {
+        List<Meta> out = new ArrayList<Meta>();
+        com.tyxy.agent.Site[] all = com.tyxy.agent.Site.all();
+        for (int i = 0; i < all.length; i++) {
+            com.tyxy.agent.Site s = all[i];
+            Meta m = new Meta();
+            m.id = SITE_PREFIX + s.code;
+            m.name = s.name + " 专用集";
+            m.desc = "内置站点档案集：按本站输入框、发送键、回复结构适配，脚本随通用基础下发，只读";
+            m.builtin = true;
+            m.at = 0L;
+            m.sites = new ArrayList<String>();
+            String h0 = com.tyxy.agent.Site.host(s.home);
+            if (h0.length() > 0) {
+                m.sites.add(h0);
+            }
+            for (int j = 0; j < s.alt.length; j++) {
+                String a = com.tyxy.agent.Site.host("https://" + s.alt[j]);
+                if (a.length() > 0 && !m.sites.contains(a)) {
+                    m.sites.add(a);
+                }
+            }
+            out.add(m);
         }
         return out;
     }
@@ -1053,7 +1108,18 @@ public final class ScriptPool {
             return null;
         }
         if (BASE.equals(id)) {
-            return list(c).get(0);
+            Meta b = baseMeta(c);
+            b.bound = boundHosts(c, BASE).size();
+            return b;
+        }
+        if (isBuiltinId(id)) {
+            List<Meta> bs = builtinMeta(c);
+            for (int i = 0; i < bs.size(); i++) {
+                if (bs.get(i).id.equals(id)) {
+                    return bs.get(i);
+                }
+            }
+            return null;
         }
         File mf = new File(new File(rootDir(c), id), "config.json");
         if (!mf.exists()) {
@@ -1095,9 +1161,20 @@ public final class ScriptPool {
             m.official = o.optBoolean("official", false);
         } catch (Throwable t) {
         }
-        m.agentLines = lines(readPart(c, id, "agent", "agent.js"));
-        m.webcoreLines = lines(readPart(c, id, "webcore", "webcore.js"));
         return m;
+    }
+
+    public static void fillLines(Context c, Meta m) {
+        if (m == null) {
+            return;
+        }
+        if (m.builtin) {
+            m.agentLines = lines(readAgent(c, BASE));
+            m.webcoreLines = lines(readWebcore(c, BASE));
+            return;
+        }
+        m.agentLines = lines(readPart(c, m.id, "agent", "agent.js"));
+        m.webcoreLines = lines(readPart(c, m.id, "webcore", "webcore.js"));
     }
 
     private static int lines(String s) {
@@ -1120,6 +1197,9 @@ public final class ScriptPool {
         String r = raw.trim().toLowerCase(Locale.ROOT);
         if (r.length() == 0 || BASE.equals(r)) {
             return BASE;
+        }
+        if (isBuiltinId(r)) {
+            return r;
         }
         if (!r.matches("[a-z0-9]{4,40}")) {
             return BASE;
