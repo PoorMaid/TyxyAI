@@ -874,6 +874,8 @@ public class Tools {
             x = x.substring(colon + 1);
         }
         x = x.trim().replaceAll("^['\"`]+|['\"`]+$", "");
+        x = x.replaceAll("^(\\d{1,2}[.、)）:]|[（(]\\d{1,2}[)）]|[①②③④⑤⑥⑦⑧⑨⑩]|[-*·•–—])\\s*", "");
+        x = x.trim().replaceAll("^['\"`]+|['\"`]+$", "");
         return x;
     }
 
@@ -887,7 +889,7 @@ public class Tools {
             return out;
         }
         t = t.replaceAll("[\\[\\]{}]", " ");
-        String[] segs = t.split("\\||,|、|；|;|\\n|\\r");
+        String[] segs = t.split("\\||,|、|；|;|·|•|\\n|\\r");
         for (String s : segs) {
             String one = cleanOption(s);
             if (one.length() > 0 && !out.contains(one)) {

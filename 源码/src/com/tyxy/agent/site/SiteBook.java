@@ -353,6 +353,18 @@ public final class SiteBook {
         return extra(h);
     }
 
+    public static P byKey(String key) {
+        if (key == null || key.length() == 0) {
+            return null;
+        }
+        for (int i = 0; i < ALL.length; i++) {
+            if (ALL[i].key.equals(key)) {
+                return ALL[i];
+            }
+        }
+        return null;
+    }
+
     public static int count() {
         return ALL.length;
     }

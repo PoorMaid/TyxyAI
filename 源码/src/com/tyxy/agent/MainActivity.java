@@ -5416,7 +5416,17 @@ public class MainActivity extends Activity {
                     sitesTag.append(ss.trim());
                 }
             }
-            String sub = (m.agentLines > 0 ? "对话 " + m.agentLines + " 行 · 浏览 " + m.webcoreLines + " 行" : "通用站点档案")
+            String head;
+            if (m.builtin) {
+                head = (m.probed ? "实测档案" : "待校准档案") + " · 单条≤" + m.max + "字"
+                        + " · 附件" + (m.files <= 0 ? "无" : "≤" + m.files)
+                        + " · 回复区" + m.aiCount + "组 · 用户气泡" + m.userCount + "组";
+            } else if (m.agentLines > 0) {
+                head = "对话 " + m.agentLines + " 行 · 浏览 " + m.webcoreLines + " 行";
+            } else {
+                head = "通用脚本";
+            }
+            String sub = head
                     + (m.bound > 0 ? " · 绑 " + m.bound + " 站" : "")
                     + (m.version.length() > 0 ? " · v" + m.version : "")
                     + (m.author.length() > 0 ? " · 作者 " + m.author : "")
@@ -5551,7 +5561,14 @@ public class MainActivity extends Activity {
         }
         String[] arr = it.toArray(new String[0]);
         String metaLine = "";
-        if (m.version.length() > 0 || m.author.length() > 0 || m.sites.size() > 0 || m.upUrl.length() > 0) {
+        if (m.builtin) {
+            metaLine = "\n档案：" + (m.probed ? "本机实测" : "按结构编写，首次用点校准")
+                    + " · 单条 ≤" + m.max + " 字"
+                    + " · 附件 " + (m.files <= 0 ? "不支持" : "≤" + m.files + " 个")
+                    + " · 回复区 " + m.aiCount + " 组候选 · 用户气泡 " + m.userCount + " 组候选"
+                    + (m.wait > 0 ? " · 发送确认窗口 " + m.wait + "ms" : "")
+                    + "\n适用站：" + (m.sites.size() > 0 ? String.join("、", m.sites) : "未登记");
+        } else if (m.version.length() > 0 || m.author.length() > 0 || m.sites.size() > 0 || m.upUrl.length() > 0) {
             metaLine = "\n版本 " + (m.version.length() > 0 ? m.version : "—")
                     + " · 作者 " + (m.author.length() > 0 ? m.author : "—")
                     + "\n适用站：" + (m.sites.size() > 0 ? String.join("、", m.sites) : "未登记");
@@ -5559,7 +5576,8 @@ public class MainActivity extends Activity {
                 metaLine += "\n更新链接：" + m.upUrl;
             }
         }
-        String lineHead = m.agentLines > 0 ? "对话脚本 " + m.agentLines + " 行 · 浏览脚本 " + m.webcoreLines + " 行" : "通用站点档案（脚本随基础下发）";
+        String lineHead = m.builtin ? "站点专用档案集（只读）"
+                : (m.agentLines > 0 ? "对话脚本 " + m.agentLines + " 行 · 浏览脚本 " + m.webcoreLines + " 行" : "通用脚本");
         Sheet.list(this, m.name, lineHead
                 + (m.desc.length() > 0 ? "\n说明：" + m.desc : "") + metaLine, arr, -1, new Sheet.Cb() {
             public void on(int i) {

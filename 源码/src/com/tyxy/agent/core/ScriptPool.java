@@ -57,6 +57,13 @@ public final class ScriptPool {
         public boolean base = false;
         public boolean official = false;
         public boolean builtin = false;
+        public String bookKey = "";
+        public int max = 0;
+        public int files = 0;
+        public int wait = 0;
+        public boolean probed = false;
+        public int aiCount = 0;
+        public int userCount = 0;
     }
 
     private static byte[] baseAgent;
@@ -1084,7 +1091,6 @@ public final class ScriptPool {
             Meta m = new Meta();
             m.id = SITE_PREFIX + s.code;
             m.name = s.name + " 专用集";
-            m.desc = "内置站点档案集：按本站输入框、发送键、回复结构适配，脚本随通用基础下发，只读";
             m.builtin = true;
             m.at = 0L;
             m.sites = new ArrayList<String>();
@@ -1097,6 +1103,24 @@ public final class ScriptPool {
                 if (a.length() > 0 && !m.sites.contains(a)) {
                     m.sites.add(a);
                 }
+            }
+            com.tyxy.agent.site.SiteBook.P p = com.tyxy.agent.site.SiteBook.byKey(s.code);
+            if (p != null) {
+                m.bookKey = p.key;
+                m.max = p.max;
+                m.files = p.files;
+                m.wait = p.wait;
+                m.probed = p.probed;
+                m.aiCount = p.ai == null ? 0 : p.ai.length;
+                m.userCount = p.user == null ? 0 : p.user.length;
+                StringBuilder d = new StringBuilder();
+                d.append(p.probed ? "本机实测档案" : "按该站结构编写，首次用点校准");
+                d.append(" · 单条 ≤").append(p.max).append(" 字");
+                d.append(" · 附件 ").append(p.files <= 0 ? "不支持" : "≤" + p.files + " 个");
+                d.append(" · 回复区 ").append(m.aiCount).append(" 组候选 · 用户气泡 ").append(m.userCount).append(" 组候选");
+                m.desc = d.toString();
+            } else {
+                m.desc = "内置站点档案集：按本站输入框、发送键、回复结构适配，只读";
             }
             out.add(m);
         }
