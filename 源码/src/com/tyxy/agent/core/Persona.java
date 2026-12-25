@@ -98,6 +98,67 @@ public final class Persona {
         this.as = r.nextInt(900000) + 100000;
     }
 
+    Persona(org.json.JSONObject o) {
+        this.seed = o.optLong("seed", 20240101L);
+        this.desk = o.optBoolean("desk", false);
+        this.model = o.optString("model", "");
+        this.android = o.optString("android", this.desk ? "10" : "12");
+        this.chrome = o.optInt("chrome", 120);
+        this.uap = o.optString("uap", this.desk ? "Windows" : "Android");
+        this.uapv = o.optString("uapv", this.desk ? "15.0.0" : this.android + ".0.0");
+        this.sw = o.optInt("sw", this.desk ? 1920 : 393);
+        this.sh = o.optInt("sh", this.desk ? 1080 : 873);
+        this.dpr = (float) o.optDouble("dpr", this.desk ? 1.0 : 2.75);
+        this.cores = o.optInt("cores", 8);
+        this.mem = o.optInt("mem", 8);
+        this.plat = o.optString("plat", this.desk ? "Win32" : "Linux armv8l");
+        this.touch = o.optInt("touch", this.desk ? 0 : 5);
+        this.mobile = o.optBoolean("mobile", !this.desk);
+        this.cs = o.optInt("cs", 123456);
+        this.gs = o.optInt("gs", 234567);
+        this.as = o.optInt("as", 345678);
+        String ua0 = o.optString("ua", "");
+        if (ua0.length() == 0) {
+            ua0 = this.desk
+                    ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + this.chrome + ".0.0.0 Safari/537.36"
+                    : "Mozilla/5.0 (Linux; Android " + this.android + "; " + this.model + ") AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + this.chrome + ".0.0.0 Mobile Safari/537.36";
+        }
+        this.ua = ua0;
+        String gp = o.optString("gpu", "");
+        if (gp.length() == 0) {
+            gp = this.desk ? DeskGpu.of((int) this.seed) : Gpu.of((int) this.seed);
+        }
+        this.gpu = gp;
+    }
+
+    public org.json.JSONObject toJson() {
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            o.put("seed", seed);
+            o.put("desk", desk);
+            o.put("model", model);
+            o.put("android", android);
+            o.put("chrome", chrome);
+            o.put("ua", ua);
+            o.put("sw", sw);
+            o.put("sh", sh);
+            o.put("dpr", (double) dpr);
+            o.put("cores", cores);
+            o.put("mem", mem);
+            o.put("plat", plat);
+            o.put("touch", touch);
+            o.put("mobile", mobile);
+            o.put("uap", uap);
+            o.put("uapv", uapv);
+            o.put("gpu", gpu);
+            o.put("cs", cs);
+            o.put("gs", gs);
+            o.put("as", as);
+        } catch (Throwable t) {
+        }
+        return o;
+    }
+
     public static Persona make(long seed) {
         return new Persona(seed, false);
     }

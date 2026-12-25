@@ -257,8 +257,13 @@ public class Rate {
         return gateSend(false);
     }
 
+    public static volatile boolean skipAll = false;
+
     public static String gateSend(boolean manual) {
         limitKind = "";
+        if (skipAll) {
+            return "";
+        }
         long now = System.currentTimeMillis();
         if (manual) {
             if (stopFlag) {

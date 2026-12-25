@@ -56,16 +56,20 @@ public class Fs {
                 if (f.isDirectory()) {
                     return "error: 这是目录，先指定一个文件";
                 }
-                FileInputStream in = new FileInputStream(f);
-                byte[] buf = new byte[65536];
-                int n;
-                long total = 0;
-                while ((n = in.read(buf)) > 0) {
-                    md.update(buf, 0, n);
-                    total += n;
+                FileInputStream in = null;
+                try {
+                    in = new FileInputStream(f);
+                    byte[] buf = new byte[65536];
+                    int n;
+                    long total = 0;
+                    while ((n = in.read(buf)) > 0) {
+                        md.update(buf, 0, n);
+                        total += n;
+                    }
+                    return a + " " + hex(md.digest()) + "  " + total + " 字节";
+                } finally {
+                    if (in != null) try { in.close(); } catch (Throwable x) { }
                 }
-                in.close();
-                return a + " " + hex(md.digest()) + "  " + total + " 字节";
             }
             if (text == null) {
                 return "error: 要 path=\"文件路径\" 或 text=\"字符串\"";
@@ -190,17 +194,22 @@ public class Fs {
             if (p != null && !p.exists()) {
                 p.mkdirs();
             }
-            FileInputStream in = new FileInputStream(a);
-            FileOutputStream out = new FileOutputStream(b);
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                out.write(buf, 0, n);
-                size[0] += n;
+            FileInputStream in = null;
+            FileOutputStream out = null;
+            try {
+                in = new FileInputStream(a);
+                out = new FileOutputStream(b);
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    size[0] += n;
+                }
+                return true;
+            } finally {
+                if (out != null) try { out.close(); } catch (Throwable x) { }
+                if (in != null) try { in.close(); } catch (Throwable x) { }
             }
-            in.close();
-            out.close();
-            return true;
         } catch (Throwable t) {
             return false;
         }

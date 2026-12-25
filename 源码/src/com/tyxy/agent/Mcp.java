@@ -1,5 +1,7 @@
 package com.tyxy.agent;
 
+import com.tyxy.agent.core.Pool;
+
 import android.content.Context;
 import android.content.SharedPreferences;
 
@@ -1432,7 +1434,7 @@ public class Mcp {
         if (t > 0 && System.currentTimeMillis() - t < 21600000L) {
             return "fresh";
         }
-        new Thread(new Runnable() {
+        Pool.bg(new Runnable() {
             public void run() {
                 try {
                     refresh(c);

@@ -3,16 +3,15 @@
 安卓上的自动化 AI 助手。把网页版大模型当大脑，手机当手脚：跑命令、读写文件、看屏幕点屏幕、截图、装应用、定时任务、查定位、启停服务。网页只负责想，执行全在本机。
 
 - 包名：`com.tyxy.agent`
-- 当前版本：v1.84
+- 当前版本：v1.112
 - 作者：田园蜥蜴工作室
 - 与「田园协议修改器」同一作者，两者独立：修改器是免 root 的框架容器，蜥蜴AI 是自动化客户端
 
-## 1.84 更新
+## 1.112 更新
 
-1. **电脑环境（桌面身份）**：每个空间可选手机身份或桌面身份。桌面形态下 UA / UA-CH / platform / 触点数 / 核数内存 / 屏幕 dpr / GPU 串 / viewport 整套换成桌面，并补了一层「触摸 → hover/mouseover/mousemove」的桥，解决桌面站菜单靠悬停展开、手机 WebView 点不开的问题。命令：`<page do="desk"/>`、`<page do="phone"/>`、`<page do="form"/>`；界面上在站点菜单最后一项。
-2. **「这一页能点什么」通用兜底**：读不到站点预置功能时，扫页面可见按钮（按可见区域、尺寸、可见性过滤、去重取前 14 个）铺到胶囊条，任何站点都有能力条。
-3. **形态与空间绑定**：切空间连形态一起切，不会留下「身份换了、视口还是旧的」。
-4. 教程补「电脑环境」一节：什么时候开、什么时候关、怎么切。
+- 线程收口：一次性后台任务统一进 Pool 线程池；文件解压/复制/哈希等读写流改 try-finally，资源泄漏修复；大文件哈希后台计算。
+- 文件管理器补目录穿越校验、回滚只删本次新建目录；ask 问答补 body/title 属性；搜索栏恢复可见。
+- 关于页「开源仓库」跳转指向本仓库。
 
 历史更新与完整功能说明见 `介绍.txt`，完整手册见 `完整手册-README.md`。
 
@@ -42,7 +41,7 @@
   res/                     图标、无障碍配置、字符串
   libs/                    shizuku / dhizuku 接口 jar
   src/com/tyxy/agent/      主程序约 100 个类
-  src/com/tyxy/agent/core/ Box Finger House LongText PageHeal Persona Session SiteStat Tasks
+  src/com/tyxy/agent/core/ Api Art Box Crew EnvKit Ext Finger FlowGraph Git House LongText PageHeal Persona Pool ScriptPool Session SiteStat Tasks Term Wv
   src/com/tyxy/agent/site/ SiteBook
   开发指南.md              接手必读：数据流、分层约定、判据
 ```

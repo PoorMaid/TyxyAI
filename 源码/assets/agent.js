@@ -25,10 +25,55 @@
 
     var PRESET = [
         {
+            m: 'agent123.codenews.cc',
+            n: 'Agent123',
+            input: ['#user-input', 'textarea.input-box'],
+            send: ['button.send-btn', '.send-btn'],
+            box: '',
+            mode: 'button.trigger-btn',
+            model: 'button.model-btn',
+            attach: '#select_datasets',
+            reply: '.ai-content',
+            tog: [{n: '普通对话', k: '普通对话'}, {n: '简单搜索', k: '简单搜索'}, {n: '联网搜索', k: '联网搜索'}, {n: '深度调研', k: '深度调研'}],
+            newChat: 'button.new-chat',
+            item: '.session-item',
+            feat: ['普通对话', '简单搜索', '联网搜索', '深度调研', '知识库']
+        },
+        {
+            m: 'codenews.cc',
+            n: 'CodeNews',
+            input: ['#textbox', 'textarea[placeholder*="回车发送"]', 'textarea'],
+            send: ['#__tyxy_enter_only__'],
+            box: '',
+            mode: '',
+            model: 'select#qa_type',
+            attach: '#fileupload_btn',
+            reply: '[class*="response"]',
+            tog: [{n: '联网&深度调研', k: 'deepresearch'}, {n: '免费模型', k: '免费'}],
+            newChat: '',
+            item: '',
+            feat: ['联网&深度调研', '免费模型', '文件上传']
+        },
+        {
+            m: 'homiwork.com',
+            n: 'Homi',
+            input: ['#message-input', 'textarea.comp-ta'],
+            send: ['#send-message-button', 'button.btn-generate'],
+            box: '',
+            mode: '',
+            model: '',
+            attach: 'button[aria-label="附加照片"]',
+            reply: '.markdown-content',
+            tog: [{n: '标准', k: '标准'}, {n: '高·深度回答', k: '高'}],
+            newChat: '',
+            item: '',
+            feat: ['标准', '高·深度回答', '附加照片']
+        },
+        {
             m: 'gpt.me',
             n: 'GPT.me',
             input: ['#cg-input', 'textarea#cg-input'],
-            send: ['#cg-send', 'button#cg-send', 'button[aria-label="发送"]'],
+            send: ['button.cg-send', 'button#cg-send', '#cg-send', 'button[aria-label="发送"]'],
             box: '#cg-input',
             mode: '#cg-think',
             model: '#cg-model',
@@ -57,7 +102,7 @@
         {
             m: 'chagpt.ai',
             n: 'ChaGPT',
-            input: ['textarea', 'div[contenteditable="true"]'],
+            input: ['#chat-input', 'textarea#chat-input', 'div[contenteditable="true"]'],
             send: ['button[aria-label="发送"]', 'button[type="submit"]'],
             box: '',
             mode: '',
@@ -72,7 +117,7 @@
         {
             m: 'doubao.com',
             n: '豆包',
-            input: ['[data-testid="chat_input_input"] [contenteditable="true"]', 'div.tiptap.ProseMirror'],
+            input: ['textarea[data-testid="chat_input_input"]', '[data-testid="chat_input_input"] [contenteditable="true"]', 'div.tiptap.ProseMirror'],
             send: ['[data-testid="chat_input_send_button"]', '[data-testid="chat_input"] button[aria-label="发送"]', 'button[aria-label="发送"]', '[data-testid="chat_input"] [class*="send"]'],
             box: '[data-testid="chat_input"]',
             mode: '[data-testid="chat_input_action_mode"]',
@@ -87,8 +132,8 @@
         {
             m: 'yuanbao.tencent.com',
             n: '腾讯元宝',
-            input: ['div.ql-editor[contenteditable="true"]', 'div.ql-editor'],
-            send: ['#yuanbao-send-btn', 'div[aria-label="发送"]', '[class*="SendButton_sendButton"]'],
+            input: ['.ql-editor', 'div.ql-editor[contenteditable="true"]', 'div[contenteditable="true"]'],
+            send: ['div[aria-label="发送"]', 'button[aria-label="发送"]', '[class*="SendButton_sendButton"]'],
             box: '',
             mode: '',
             model: '[aria-label="切换模型"]',
@@ -103,7 +148,7 @@
             m: 'deepseek.com',
             n: 'DeepSeek',
             input: ['textarea#chat-input', 'textarea[placeholder]'],
-            send: ['div[role="button"][aria-disabled="false"]', '[class*="ds-icon-button"]'],
+            send: ['[class*="send-btn"]', 'div[role="button"][aria-disabled="false"]', '._7436101', 'div[role="button"]'],
             box: '',
             mode: '',
             model: '',
@@ -116,8 +161,8 @@
         {
             m: 'kimi.com',
             n: 'Kimi',
-            input: ['#chat-input-editor', '.chat-input-editor[contenteditable="true"]', '[contenteditable="true"]'],
-            send: ['[class*="send-button"]', '[class*="sendButton"]', '[class*="send"]'],
+            input: ['#chat-input-editor', 'div.chat-input-editor', '.chat-input-editor[contenteditable="true"]', '[contenteditable="true"]'],
+            send: ['div.send-button', '[class*="send-button"]', '[class*="sendButton"]', '[class*="send"]'],
             box: '',
             mode: '',
             model: '',
@@ -130,7 +175,7 @@
         {
             m: 'moonshot.cn',
             n: 'Kimi',
-            input: ['.chat-input-editor[contenteditable="true"]', '[contenteditable="true"]'],
+            input: ['.chat-input-editor', 'div.chat-input-editor[contenteditable="true"]', '[contenteditable="true"]'],
             send: ['[class*="send"]'],
             box: '',
             mode: '',
@@ -143,7 +188,7 @@
         {
             m: 'tongyi.aliyun.com',
             n: '通义',
-            input: ['textarea[placeholder]', 'textarea'],
+            input: ['textarea[placeholder]', 'div[contenteditable="true"]'],
             send: ['[class*="operateBtn"]', '[class*="send"]'],
             box: '',
             mode: '',
@@ -157,7 +202,7 @@
         {
             m: 'tongyi.com',
             n: '通义',
-            input: ['textarea[placeholder]', 'textarea'],
+            input: ['textarea[placeholder]', 'div[contenteditable="true"]'],
             send: ['[class*="operateBtn"]', '[class*="send"]'],
             box: '',
             mode: '',
@@ -170,7 +215,7 @@
         {
             m: 'qianwen.com',
             n: '千问',
-            input: ['div[contenteditable="true"]', 'textarea'],
+            input: ['[data-placeholder*="向千问提问"]', 'div[contenteditable="true"]', 'textarea'],
             send: ['[class*="send"]', 'button[aria-label*="发送"]'],
             box: '',
             mode: '',
@@ -185,7 +230,7 @@
             m: 'chatglm.cn',
             n: '智谱清言',
             input: ['textarea.el-textarea__inner', 'textarea[placeholder]', 'textarea'],
-            send: ['button.send-button', '[aria-label="发送"]', '[class*="send-button"]'],
+            send: ['button.send-button', '[aria-label="发送"]', '[class*="send-button"]', 'div[class*="send"]'],
             box: '',
             mode: '.mode-switch__item',
             model: 'button.think-mode-button',
@@ -292,7 +337,7 @@
         {
             m: 'qwen.ai',
             n: '千问',
-            input: ['textarea.chat-input', 'textarea[placeholder]', 'div[contenteditable="true"]'],
+            input: ['textarea.message-input-textarea', 'textarea.chat-input', 'textarea[placeholder]'],
             send: ['[class*="send"]', 'button[aria-label*="发送"]', 'button[aria-label*="Send"]'],
             box: '',
             mode: '',
@@ -305,7 +350,7 @@
         {
             m: 'hunyuan.tencent.com',
             n: '腾讯混元',
-            input: ['textarea', 'div[contenteditable="true"]'],
+            input: ['.ql-editor', 'textarea[placeholder]', 'div[contenteditable="true"]'],
             send: ['[class*="send"]', 'button[aria-label*="发送"]'],
             box: '',
             mode: '',
@@ -318,7 +363,7 @@
         {
             m: 'n.cn',
             n: '纳米AI',
-            input: ['textarea', 'div[contenteditable="true"]'],
+            input: ['[class*="chat-input"]', 'textarea[placeholder]', 'div[contenteditable="true"]'],
             send: ['[class*="send"]', 'button[aria-label*="发送"]'],
             box: '',
             mode: '',
@@ -331,7 +376,7 @@
         {
             m: 'tiangong.cn',
             n: '天工',
-            input: ['.tiptap.ProseMirror', 'div.ProseMirror[contenteditable="true"]', 'textarea', 'div[contenteditable="true"]'],
+            input: ['.tiptap.ProseMirror', 'div.tiptap[contenteditable="true"]', 'div.ProseMirror[contenteditable="true"]'],
             send: ['[class*="send"]', 'button[aria-label*="发送"]'],
             box: '',
             mode: '',
@@ -344,7 +389,7 @@
         {
             m: 'minimax.cn',
             n: 'MiniMax',
-            input: ['textarea', 'div[contenteditable="true"]'],
+            input: ['div[data-testid="message-textarea"]', 'div.tiptap.ProseMirror', 'div[contenteditable="true"]'],
             send: ['[class*="send"]', 'button[aria-label*="发送"]'],
             box: '',
             mode: '',
@@ -357,7 +402,7 @@
         {
             m: 'minimaxi.com',
             n: 'MiniMax',
-            input: ['textarea', 'div[contenteditable="true"]'],
+            input: ['div[data-testid="message-textarea"]', 'div.tiptap.ProseMirror', 'div[contenteditable="true"]'],
             send: ['[class*="send"]', 'button[aria-label*="发送"]'],
             box: '',
             mode: '',
@@ -370,7 +415,7 @@
         {
             m: 'stepfun.com',
             n: '跃问',
-            input: ['textarea', 'div[contenteditable="true"]'],
+            input: ['textarea[placeholder]', 'div[contenteditable="true"]'],
             send: ['[class*="send"]', 'button[aria-label*="发送"]'],
             box: '',
             mode: '',
@@ -383,7 +428,7 @@
         {
             m: 'zhida.zhihu.com',
             n: '知乎直答',
-            input: ['textarea', 'div[contenteditable="true"]'],
+            input: ['textarea[placeholder]', 'div[contenteditable="true"]'],
             send: ['[class*="send"]', 'button[aria-label*="发送"]'],
             box: '',
             mode: '',
@@ -396,7 +441,7 @@
         {
             m: 'quark.sm.cn',
             n: '夸克',
-            input: ['textarea', 'div[contenteditable="true"]', 'input[type="text"]'],
+            input: ['input[type="search"]', 'textarea', 'input'],
             send: ['[class*="send"]', '[class*="search-btn"]'],
             box: '',
             mode: '',
@@ -409,7 +454,7 @@
         {
             m: 'xfyun.cn',
             n: '讯飞星火',
-            input: ['textarea', 'div[contenteditable="true"]'],
+            input: ['textarea[placeholder]', 'div[contenteditable="true"]'],
             send: ['[class*="send"]', 'button[aria-label*="发送"]'],
             box: '',
             mode: '',
@@ -422,7 +467,7 @@
         {
             m: 'sensetime.com',
             n: '商量',
-            input: ['textarea', 'div[contenteditable="true"]'],
+            input: ['textarea[placeholder]', 'div[contenteditable="true"]'],
             send: ['[class*="send"]', 'button[aria-label*="发送"]'],
             box: '',
             mode: '',
@@ -533,6 +578,9 @@
         if (r.bottom < -80 || r.top > innerHeight + 6000) {
             return false;
         }
+        if (kind === 'send' && isStopBtn(e)) {
+            return false;
+        }
         return true;
     }
 
@@ -633,6 +681,9 @@
 
     function learn(kind, el) {
         if (!el) {
+            return;
+        }
+        if (kind === 'send' && isStopBtn(el)) {
             return;
         }
         var s = sigOf(el);
@@ -968,6 +1019,12 @@
         return e || document.body;
     }
 
+    function isStopBtn(n) {
+        if (!n) return false;
+        var lab = flat((n.getAttribute('aria-label') || '') + ' ' + (n.innerText || '') + ' ' + (n.className || ''));
+        return /停止|stop|中断|regenerat|重新生成|stop generation/i.test(lab);
+    }
+
     function sendBtn0() {
         var hit = pick('send');
         if (hit) {
@@ -980,6 +1037,9 @@
         for (var i = 0; i < c.length; i++) {
             var n = c[i];
             if (n.offsetParent === null) {
+                continue;
+            }
+            if (isStopBtn(n)) {
                 continue;
             }
             if (n.querySelector('img')) {
@@ -999,7 +1059,7 @@
         }
         var p = root.querySelectorAll('[role="button"].ds-button--primary');
         for (var j = p.length - 1; j >= 0; j--) {
-            if (p[j].offsetParent !== null) {
+            if (p[j].offsetParent !== null && !isStopBtn(p[j])) {
                 return p[j];
             }
         }
@@ -1025,6 +1085,9 @@
             if (!host || host.offsetParent === null || host.disabled) {
                 continue;
             }
+            if (isStopBtn(host)) {
+                continue;
+            }
             var r = host.getBoundingClientRect();
             if (r.width < 14 || r.height < 14) {
                 continue;
@@ -1043,12 +1106,20 @@
             }
         }
         if (best) {
-            log('发送键兜底命中：' + flat((best.getAttribute('aria-label') || '') + ' ' + (best.className || '')).slice(0, 40));
+            var bk = 'fb|' + location.href + '|' + flat((best.getAttribute('aria-label') || '') + ' ' + (best.className || '')).slice(0, 40);
+            if (window.__tyxyBtnKey !== bk) {
+                window.__tyxyBtnKey = bk;
+                log('发送键兜底命中：' + flat((best.getAttribute('aria-label') || '') + ' ' + (best.className || '')).slice(0, 40));
+            }
             return best;
         }
         var ne = nearSend();
         if (ne) {
-            log('发送键按位置命中：输入框右侧那个小按钮');
+            var nk = 'nr|' + location.href + '|' + Math.round(ne.getBoundingClientRect().width) + 'x' + Math.round(ne.getBoundingClientRect().height);
+            if (window.__tyxyBtnKey !== nk) {
+                window.__tyxyBtnKey = nk;
+                log('发送键按位置命中：输入框右侧那个小按钮');
+            }
         }
         return ne;
     }
@@ -1065,6 +1136,9 @@
         for (var i = 0; i < pool.length; i++) {
             var n = pool[i];
             if (!n || n.disabled) {
+                continue;
+            }
+            if (isStopBtn(n)) {
                 continue;
             }
             var rn0 = null;
@@ -1870,6 +1944,126 @@
         } catch (e) {
         }
         return 'failed';
+    }
+
+    var JUNK_WORDS = ['仅限必要项', '只接受必要项', '仅必要', '全部接受', '全部同意', '接受全部', '接受并关闭',
+        '同意并继续', '我同意', '不同意', '取消', '关闭', '跳过', '以后再说', '稍后再说', '稍后', '知道了',
+        '明白了', '好的', '好', '不用了', '不需要', '我再看看', '×', '✕', '✖',
+        'Accept all', 'Reject all', 'Accept', 'Reject', 'Close', 'Skip', 'Cancel', 'Got it', 'Dismiss',
+        'No thanks', 'Later', 'Decline', 'OK', 'Okay'];
+
+    var JUNK_BAD = /删除|支付|付款|购买|下单|订阅|退出登录|注销|清空|重置|发送验证码|确认支付|开会员|升级|充值/;
+
+    var OVERLAY_HINT = /cookie|consent|gdpr|privacy|notice|banner|guide|tour|onboard|welcome|sticker|emoji|ads|advert|promo|mask|backdrop/i;
+
+    function inOverlay(n) {
+        var p = n;
+        for (var d = 0; d < 9 && p; d++) {
+            try {
+                var st = window.getComputedStyle(p);
+                if (st.position === 'fixed' || st.position === 'absolute') {
+                    var z = parseInt(st.zIndex, 10);
+                    if (!isNaN(z) && z >= 5) {
+                        return true;
+                    }
+                }
+            } catch (e) {
+            }
+            try {
+                var cls = String(p.className || '') + ' ' + String(p.id || '') + ' ' + String(p.getAttribute ? (p.getAttribute('role') || '') : '');
+                if (OVERLAY_HINT.test(cls)) {
+                    return true;
+                }
+            } catch (e2) {
+            }
+            p = p.parentElement;
+        }
+        return false;
+    }
+
+    function clearBlockers(limit, dry) {
+        var done = [];
+        var words = JUNK_WORDS.slice(0);
+        try {
+            var sj = window.__tyxySite && window.__tyxySite.junk;
+            if (sj && sj.length) {
+                words = words.concat(sj);
+            }
+        } catch (e0) {
+        }
+        try {
+            var uj = window.__tyxyJunk;
+            if (uj && uj.length) {
+                words = words.concat(uj);
+            }
+        } catch (e0j) {
+        }
+        var lim = limit > 0 ? limit : 3;
+        var cands = document.querySelectorAll('button,[role="button"],[aria-label]');
+        for (var i = 0; i < cands.length && done.length < lim; i++) {
+            var e = cands[i];
+            if (!e || e.disabled || e.offsetParent === null) {
+                continue;
+            }
+            var r = null;
+            try {
+                r = e.getBoundingClientRect();
+            } catch (e1) {
+                continue;
+            }
+            if (!r || r.width < 8 || r.height < 8) {
+                continue;
+            }
+            var allTxt = flat((e.innerText || '') + ' ' + (e.getAttribute('aria-label') || '') + ' ' + (e.title || ''));
+            if (!allTxt) {
+                continue;
+            }
+            if (JUNK_BAD.test(allTxt)) {
+                continue;
+            }
+            var hit = '';
+            var candsT = [];
+            candsT.push(flat(e.innerText || ''));
+            candsT.push(flat(e.getAttribute('aria-label') || ''));
+            candsT.push(flat(e.title || ''));
+            for (var c0 = 0; c0 < candsT.length && !hit; c0++) {
+                var one0 = candsT[c0];
+                if (!one0 || one0.length > 12) {
+                    continue;
+                }
+                for (var k = 0; k < words.length; k++) {
+                    if (one0 === words[k]) {
+                        hit = one0;
+                        break;
+                    }
+                }
+            }
+            if (!hit) {
+                continue;
+            }
+            if (!inOverlay(e)) {
+                continue;
+            }
+            try {
+                if (blockedClick(e)) {
+                    continue;
+                }
+            } catch (e2) {
+            }
+            if (dry) {
+                done.push(hit);
+                continue;
+            }
+            try {
+                realClick(e);
+                done.push(hit);
+            } catch (e3) {
+            }
+        }
+        if (done.length && !dry) {
+            log('清掉挡路的浮层：' + done.join(' / '));
+        }
+        return done;
     }
 
     var nukeAt = 0;
@@ -2768,7 +2962,10 @@
             return false;
         }
         var cn = String(b.className || '');
-        if (cn.indexOf('disabled') >= 0) {
+        if (/(^|\s)disabled(\s|$)/.test(cn)) {
+            return false;
+        }
+        if (b.getAttribute('data-disabled') === 'true') {
             return false;
         }
         return true;
@@ -2914,6 +3111,39 @@
         return false;
     }
 
+    async function refill() {
+        var el = inputEl();
+        if (!el) {
+            return false;
+        }
+        var cur = flat(val(el));
+        try {
+            el.focus();
+            if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
+                setValue(el, '');
+                await sleep(140);
+                setValue(el, cur);
+            } else {
+                document.execCommand('insertText', false, ' ');
+                await sleep(70);
+                clearInput(el);
+                await sleep(90);
+                setValue(el, cur);
+            }
+        } catch (e) {
+        }
+        await sleep(180);
+        try {
+            el = inputEl();
+            if (el) {
+                el.dispatchEvent(new Event('input', {bubbles: true}));
+                el.dispatchEvent(new Event('change', {bubbles: true}));
+            }
+        } catch (e2) {
+        }
+        return usable(sendBtn());
+    }
+
     async function send() {
         if (aborted) {
             throw new Error('已中断');
@@ -2921,6 +3151,10 @@
         var bad1 = badPage();
         if (bad1) {
             throw new Error(bad1);
+        }
+        var ch0 = challenge();
+        if (ch0) {
+            throw new Error(ch0);
         }
         if (navigator.onLine === false) {
             throw new Error('设备没联网，先连上网络再发');
@@ -2962,8 +3196,42 @@
             await sleep(300);
             var blockLeft = modalEls().length > 0 && !sharePanel();
             if (blockLeft) {
+                try {
+                    clearBlockers(3);
+                } catch (eB0) {
+                }
+                await sleep(420);
+                blockLeft = modalEls().length > 0 && !sharePanel();
+            }
+            if (blockLeft) {
                 throw new Error('页面被弹层挡住了，自动关不掉。点右上「网页」手动点「取消」，或直接说 <dismiss/>');
             }
+        }
+        try {
+            var need0 = false;
+            try {
+                var el0 = inputEl();
+                if (el0 && !hitOK(el0)) {
+                    need0 = true;
+                }
+                if (!need0) {
+                    var sb0 = sendBtn0();
+                    if (sb0 && !hitOK(sb0)) {
+                        need0 = true;
+                    }
+                }
+            } catch (en0) {
+            }
+            if (!need0 && modalEls().length > 0) {
+                need0 = true;
+            }
+            if (need0) {
+                var cb0 = clearBlockers(3);
+                if (cb0.length > 0) {
+                    await sleep(420);
+                }
+            }
+        } catch (eb0) {
         }
         var ta0 = inputEl();
         if (!ta0) {
@@ -3003,6 +3271,7 @@
         var tried = [];
         var list = candidates();
         var fixed = false;
+        var kicked = false;
         for (var i = 0; i < list.length && i < 3; i++) {
             var b = list[i].el;
             var lab = flat((b.getAttribute('aria-label') || '') + ' ' + String(b.className || '') + ' ' + b.tagName);
@@ -3010,17 +3279,37 @@
             if (!hitOK(b)) {
                 if (!fixed) {
                     fixed = true;
-                    log('发送键被盖住了（' + (window.__tyxyCover || '?') + '），先修一遍网页再试');
+                    try {
+                        clearBlockers(2);
+                    } catch (ec0) {
+                    }
+                    log('发送键中心点被别的元素压着（' + (window.__tyxyCover || '?') + '），先修一遍网页，然后照点');
                     try {
                         repair();
                     } catch (e) {
                     }
-                    await sleep(480);
+                    await sleep(420);
+                    list = candidates();
+                    if (list[i] && list[i].el) {
+                        b = list[i].el;
+                    }
+                } else {
+                    log('发送键还压着（' + (window.__tyxyCover || '?') + '），照点：程序化点击不吃遮挡');
+                }
+            }
+            if (!usable(b)) {
+                if (!kicked) {
+                    kicked = true;
+                    log('发送键还是灰的（多半是输入没同步给页面），重灌一次再试');
+                    var nowOk = await refill();
+                    await sleep(420);
                     list = candidates();
                     i = -1;
+                    if (!nowOk) {
+                        log('重灌后发送键仍是灰的');
+                    }
                     continue;
                 }
-                log('候选 ' + i + ' 还是被盖住，跳过');
                 continue;
             }
             realClick(b);
@@ -3072,6 +3361,39 @@
                     }
                 }
             } catch (e) {
+            }
+        }
+        var cbN = 0;
+        try {
+            cbN = clearBlockers(2).length;
+        } catch (eCb) {
+            cbN = 0;
+        }
+        if (cbN > 0) {
+            await sleep(460);
+            var b2 = sendBtn();
+            if (b2 && usable(b2)) {
+                realClick(b2);
+                if (await waitDelivered(hay0, sample, 1800, chip0)) {
+                    window.__tyxyLastSend = {at: Date.now(), via: 'afterClear'};
+                    log('清掉' + cbN + '个挡路浮层后再点一次，发出去了');
+                    return true;
+                }
+            }
+            var ta3 = inputEl();
+            if (ta3) {
+                try {
+                    ta3.focus();
+                } catch (eF) {
+                }
+                key(ta3, 'keydown', 'Enter', 13, false);
+                key(ta3, 'keypress', 'Enter', 13, false);
+                key(ta3, 'keyup', 'Enter', 13, false);
+                if (await waitDelivered(hay0, sample, 1800, chip0)) {
+                    window.__tyxyLastSend = {at: Date.now(), via: 'afterClearEnter'};
+                    log('清掉' + cbN + '个挡路浮层后按回车，发出去了');
+                    return true;
+                }
             }
         }
         var blockWhy = blockText();
@@ -3676,7 +3998,12 @@
         if (!ta) {
             return '';
         }
-        log('没拿到回执，先当它没发出去：把同一段重新放进输入框再发一次');
+        log('没拿到回执，先当它没发出去：清一下挡路浮层，再把同一段重新放进输入框发一次');
+        try {
+            clearBlockers(2);
+        } catch (eBL) {
+        }
+        await sleep(280);
         try {
             clearInput(ta);
         } catch (e4) {
@@ -4983,6 +5310,160 @@
         return JSON.stringify(out);
     }
 
+    var FEAT_SAME = [['联网搜索', '联网', '智能搜索', '搜索', '联网搜索模式'], ['深度思考', '思考', 'R1', '深度思考模式']];
+
+    function featKey(s) {
+        var t = flat(String(s || ''));
+        if (!t) {
+            return '';
+        }
+        for (var i = 0; i < FEAT_SAME.length; i++) {
+            for (var j = 0; j < FEAT_SAME[i].length; j++) {
+                if (t === FEAT_SAME[i][j] || t.indexOf(FEAT_SAME[i][j]) >= 0) {
+                    return FEAT_SAME[i][0];
+                }
+            }
+        }
+        return t;
+    }
+
+    function featAlias(s) {
+        var t = flat(String(s || ''));
+        var k = featKey(t);
+        for (var i = 0; i < FEAT_SAME.length; i++) {
+            if (FEAT_SAME[i][0] === k) {
+                var out = [];
+                for (var j = 0; j < FEAT_SAME[i].length; j++) {
+                    out.push(FEAT_SAME[i][j]);
+                }
+                if (out.indexOf(t) < 0) {
+                    out.unshift(t);
+                }
+                return out;
+            }
+        }
+        return [t];
+    }
+
+    function challenge() {
+        try {
+            var t = String(document.title || '');
+            var b = document.body ? String(document.body.innerText || '').slice(0, 500) : '';
+            var hasInput = !!inputEl0();
+            if (/Just a moment|Attention Required|Verify you are human|Checking your browser/i.test(t)) {
+                return '这一站正在做人机验证（Cloudflare），等它自己过，最多 20 秒';
+            }
+            if (!hasInput && /正在进行安全验证|请稍候|Just a moment|安全服务防护/i.test(b)) {
+                return '这一站正在做人机验证（Cloudflare），等它自己过，最多 20 秒';
+            }
+            if (/请按住滑块|拖动到最右边|滑动验证/.test(b)) {
+                return '这一站要拖滑块验证（阿里云），得你自己拖一下，我拖会失败';
+            }
+            if (!hasInput && document.querySelector('#challenge-form,.cf-turnstile,iframe[src*="challenges.cloudflare.com"]')) {
+                return '这一站有人机验证正在核对，等几秒';
+            }
+        } catch (e) {
+        }
+        return '';
+    }
+
+    function featbarJson() {
+        var p = null;
+        try {
+            p = presetOf();
+        } catch (e) {
+        }
+        var out = [];
+        var seen = {};
+        var ts = [];
+        try {
+            ts = togs();
+        } catch (e2) {
+            ts = [];
+        }
+        for (var i = 0; i < ts.length; i++) {
+            var t = ts[i];
+            if (!t || !t.k) {
+                continue;
+            }
+            var fk = featKey(t.n || t.k);
+            if (!fk || seen[fk]) {
+                continue;
+            }
+            seen[fk] = 1;
+            out.push({n: t.n || t.k, k: t.k, on: t.on === true ? 1 : (t.on === false ? 0 : -1)});
+        }
+        if (p && p.feat) {
+            for (var j = 0; j < p.feat.length; j++) {
+                var k2 = p.feat[j];
+                if (!k2) {
+                    continue;
+                }
+                var fk2 = featKey(k2);
+                if (!fk2 || seen[fk2]) {
+                    continue;
+                }
+                seen[fk2] = 1;
+                var on2 = null;
+                try {
+                    on2 = togOn(k2);
+                } catch (e3) {
+                }
+                out.push({n: k2, k: k2, on: on2 === true ? 1 : (on2 === false ? 0 : -1)});
+            }
+        }
+        return JSON.stringify({site: p ? (p.n || '') : '', host: location.host, list: out});
+    }
+
+    function tapFeat(k) {
+        var raw = flat(String(k || ''));
+        if (!raw) {
+            return 'no: 要功能名';
+        }
+        var names = featAlias(raw);
+        for (var z = 0; z < names.length; z++) {
+            var r0 = tapFeatOne(names[z]);
+            if (r0.indexOf('ok') === 0) {
+                return r0;
+            }
+        }
+        return 'no: 页面上没找到「' + raw + '」这个开关（' + names.join(' / ') + '），可能这一站没这功能，或要先登录';
+    }
+
+    function tapFeatOne(key) {
+        var pool = [];
+        try {
+            pool = document.querySelectorAll('[aria-pressed],[role="switch"],[class*="toggle"],[class*="Toggle"],[class*="switch"],[class*="Switch"],[class*="chip"],[class*="Chip"],[class*="tab"],[class*="Tab"]');
+        } catch (e) {
+            pool = [];
+        }
+        for (var i = 0; i < pool.length; i++) {
+            var e1 = pool[i];
+            if (!e1.offsetParent) {
+                continue;
+            }
+            var r1 = e1.getBoundingClientRect();
+            if (r1.width < 8 || r1.height < 8) {
+                continue;
+            }
+            var t1 = flat((e1.innerText || '') + ' ' + (e1.getAttribute('aria-label') || '') + ' ' + (e1.getAttribute('title') || ''));
+            if (t1.indexOf(key) < 0) {
+                continue;
+            }
+            var now = swOn(e1);
+            var okc = realClick(e1);
+            if (okc) {
+                var after = null;
+                try {
+                    after = swOn(e1);
+                } catch (e2) {
+                }
+                return 'ok: 点了「' + flat(t1).slice(0, 16) + '」' + (now !== null && after !== null ? (now === after ? '（状态没变，可能已是当前）' : '，现在' + (after ? '开' : '关')) : '');
+            }
+        }
+        return clickText(key, 0, false);
+    }
+
     function clickText(t, nth, exact) {
         var k = flat(String(t || '')).toLowerCase();
         if (!k) {
@@ -5453,6 +5934,27 @@
                 return '[]';
             }
         },
+        challenge: function () {
+            try {
+                return challenge();
+            } catch (e) {
+                return '';
+            }
+        },
+        featbar: function () {
+            try {
+                return featbarJson();
+            } catch (e) {
+                return '{}';
+            }
+        },
+        tapFeat: function (k) {
+            try {
+                return tapFeat(k);
+            } catch (e) {
+                return 'no: ' + e;
+            }
+        },
         presetName: function () {
             try {
                 var p = presetOf();
@@ -5779,6 +6281,49 @@
             } catch (e) {
                 return 'failed ' + e;
             }
+        },
+        blockers: function (n) {
+            try {
+                var c = clearBlockers(n);
+                return JSON.stringify({ok: true, cleared: c.length, words: c});
+            } catch (e) {
+                return JSON.stringify({ok: false, err: String(e)});
+            }
+        },
+        blockList: function () {
+            try {
+                var c = clearBlockers(9, true);
+                return JSON.stringify({ok: true, count: c.length, words: c});
+            } catch (e) {
+                return JSON.stringify({ok: false, err: String(e)});
+            }
+        },
+        clearJunk: function () {
+            var act = [];
+            try {
+                var c = clearBlockers(3);
+                if (c.length > 0) {
+                    act.push('清掉挡路浮层 ' + c.length + ' 个（' + c.join(' / ') + '）');
+                }
+            } catch (e0) {
+            }
+            try {
+                var r = repair();
+                if (r) {
+                    act.push('修了遮罩/滚动');
+                }
+            } catch (e1) {
+            }
+            try {
+                if (window.Tyxy && window.Tyxy.clean) {
+                    var t = window.Tyxy.clean();
+                    if (t && t.indexOf('没有') < 0) {
+                        act.push(t);
+                    }
+                }
+            } catch (e2) {
+            }
+            return act.length ? act.join('；') : '没有可清的东西';
         }
     };
     window.__tyxy = 2;

@@ -648,6 +648,104 @@
         return n > 0 ? ('清掉了 ' + n + ' 个浮层') : '没有浮层';
     };
 
+    var JW = ['仅限必要项', '只接受必要项', '仅必要', '全部接受', '全部同意', '接受全部', '接受并关闭',
+        '同意并继续', '我同意', '不同意', '取消', '关闭', '跳过', '以后再说', '稍后再说', '稍后', '知道了',
+        '明白了', '好的', '好', '不用了', '不需要', '我再看看', '×', '✕', '✖',
+        'Accept all', 'Reject all', 'Accept', 'Reject', 'Close', 'Skip', 'Cancel', 'Got it', 'Dismiss',
+        'No thanks', 'Later', 'Decline', 'OK', 'Okay'];
+    var JB = /删除|支付|付款|购买|下单|订阅|退出登录|注销|清空|重置|发送验证码|确认支付|开会员|升级|充值/;
+    var OH = /cookie|consent|gdpr|privacy|notice|banner|guide|tour|onboard|welcome|sticker|emoji|ads|advert|promo|mask|backdrop/i;
+
+    function jOver(n) {
+        var p = n;
+        for (var d = 0; d < 9 && p; d++) {
+            try {
+                var st = gcs(p);
+                if (st && (st.position === 'fixed' || st.position === 'absolute')) {
+                    var z = parseInt(st.zIndex, 10);
+                    if (!isNaN(z) && z >= 5) {
+                        return true;
+                    }
+                }
+            } catch (e) {
+            }
+            try {
+                var cls = String(p.className || '') + ' ' + String(p.id || '');
+                if (OH.test(cls)) {
+                    return true;
+                }
+            } catch (e2) {
+            }
+            p = p.parentElement || p.parentNode;
+        }
+        return false;
+    }
+
+    T.blockers = function (limit, dry) {
+        var done = [];
+        var words = JW.slice(0);
+        try {
+            var uj = window.__tyxyJunk;
+            if (uj && uj.length) {
+                words = words.concat(uj);
+            }
+        } catch (e0) {
+        }
+        var lim = limit > 0 ? limit : 3;
+        var cands = document.querySelectorAll('button,[role="button"],[aria-label]');
+        for (var i = 0; i < cands.length && done.length < lim; i++) {
+            var e = cands[i];
+            if (!e || e.disabled || e.offsetParent === null) {
+                continue;
+            }
+            var r = null;
+            try {
+                r = e.getBoundingClientRect();
+            } catch (e1) {
+                continue;
+            }
+            if (!r || r.width < 8 || r.height < 8) {
+                continue;
+            }
+            var allTxt = String((e.innerText || '') + ' ' + (e.getAttribute('aria-label') || '') + ' ' + (e.title || '')).replace(/\s+/g, ' ').trim();
+            if (!allTxt || JB.test(allTxt)) {
+                continue;
+            }
+            var hit = '';
+            var arr = [String(e.innerText || ''), String(e.getAttribute('aria-label') || ''), String(e.title || '')];
+            for (var c = 0; c < arr.length && !hit; c++) {
+                var one = arr[c].replace(/\s+/g, ' ').trim();
+                if (!one || one.length > 12) {
+                    continue;
+                }
+                for (var k = 0; k < words.length; k++) {
+                    if (one === words[k]) {
+                        hit = one;
+                        break;
+                    }
+                }
+            }
+            if (!hit || !jOver(e)) {
+                continue;
+            }
+            if (dry) {
+                done.push(hit);
+                continue;
+            }
+            try {
+                e.click();
+                done.push(hit);
+            } catch (e3) {
+            }
+        }
+        return done;
+    };
+
+    T.blockList = function () {
+        var d = T.blockers(9, true) || [];
+        return JSON.stringify({ok: true, count: d.length, words: d});
+    };
+
     T.clearJunk = function () {
         var n = 0;
         try {
@@ -682,7 +780,15 @@
             } catch (e2) {
             }
         }
-        return n > 0 ? ('清掉了 ' + n + ' 处残留（页面滚动与点击已恢复）') : '没有残留';
+        var bl = [];
+        try {
+            bl = T.blockers(3) || [];
+        } catch (e3) {
+            bl = [];
+        }
+        var head = (bl.length > 0 ? ('清掉挡路浮层 ' + bl.length + ' 个（' + bl.join(' / ') + '）') : '');
+        var tail = (n > 0 ? ('清掉了 ' + n + ' 处残留（页面滚动与点击已恢复）') : '没有残留');
+        return head.length > 0 ? (head + '；' + tail) : tail;
     };
 
     T.probe = function () {

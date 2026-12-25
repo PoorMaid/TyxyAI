@@ -1,5 +1,7 @@
 package com.tyxy.agent;
 
+import com.tyxy.agent.core.Pool;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -232,7 +234,7 @@ public class Priv {
             return;
         }
         try {
-            new Thread(new Runnable() {
+            Pool.bg(new Runnable() {
                 public void run() {
                     try {
                         Thread.sleep(1500);
@@ -254,7 +256,7 @@ public class Priv {
                         }
                     }
                 }
-            }, "tyxy-boot").start();
+            }, "tyxy-boot");
         } catch (Throwable t) {
         }
     }
@@ -525,7 +527,7 @@ public class Priv {
     static long lastAskAt = 0;
 
     public static void szRequest(final Context c, final int waitSec, final Cb cb) {
-        new Thread(new Runnable() {
+        Pool.bg(new Runnable() {
             public void run() {
                 String r;
                 boolean ok = false;
@@ -635,7 +637,7 @@ public class Priv {
                     }
                 });
             }
-        }, "tyxy-sz").start();
+        }, "tyxy-sz");
     }
 
     public static volatile int DZ_OK = -1;
@@ -651,7 +653,7 @@ public class Priv {
         }
         DZ_KICK = now;
         try {
-            new Thread(new Runnable() {
+            Pool.bg(new Runnable() {
                 public void run() {
                     try {
                         dzInit(c);
@@ -665,7 +667,7 @@ public class Priv {
                         }
                     }
                 }
-            }, "tyxy-dzkick").start();
+            }, "tyxy-dzkick");
         } catch (Throwable t) {
         }
     }
@@ -914,7 +916,7 @@ public class Priv {
     }
 
     public static void dzRequest(final Context c, final int waitSec, final Cb cb) {
-        new Thread(new Runnable() {
+        Pool.bg(new Runnable() {
             public void run() {
                 String r;
                 boolean ok = false;
@@ -992,7 +994,7 @@ public class Priv {
                     }
                 });
             }
-        }, "tyxy-dz").start();
+        }, "tyxy-dz");
     }
 
     static final String[] ENV = {

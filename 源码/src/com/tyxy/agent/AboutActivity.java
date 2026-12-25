@@ -11,6 +11,30 @@ import android.widget.TextView;
 
 public class AboutActivity extends Activity {
 
+    private static final String REPO_URL = "https://github.com/PoorMaid/TyxyAI";
+    private static final String SITE_URL = "https://nobady.bbroot.com";
+    private static final String MAIL_ADDR = "tyxypoor@outlook.com";
+
+    void openUrl(Uri u) {
+        try {
+            Intent i = new Intent(AboutActivity.this, MainActivity.class);
+            i.putExtra("open_url", u.toString());
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            finish();
+        } catch (Throwable t) {
+        }
+    }
+
+    void openMail(String addr) {
+        try {
+            Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + addr
+                    + "?subject=" + Uri.encode("蜥蜴AI 反馈")));
+            startActivity(i);
+        } catch (Throwable t) {
+        }
+    }
+
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         LinearLayout root = Style.page(this);
@@ -77,7 +101,31 @@ public class AboutActivity extends Activity {
         Style.fadeUp(dis, 130);
 
         LinearLayout links = Style.card(this);
-        links.addView(Style.label(this, "相关", 13, Style.ACC2));
+        links.addView(Style.label(this, "联系与官方", 13, Style.ACC2));
+        TextView repo = Style.label(this, "开源仓库  ›", 12.5f, Style.ACC);
+        repo.setPadding(0, Style.dp(this, 9), 0, Style.dp(this, 9));
+        repo.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                openUrl(Uri.parse(REPO_URL));
+            }
+        });
+        links.addView(repo);
+        TextView site = Style.label(this, "官方网站  ›", 12.5f, Style.ACC);
+        site.setPadding(0, Style.dp(this, 9), 0, Style.dp(this, 9));
+        site.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                openUrl(Uri.parse(SITE_URL));
+            }
+        });
+        links.addView(site);
+        TextView mail = Style.label(this, "反馈邮箱  ›", 12.5f, Style.ACC);
+        mail.setPadding(0, Style.dp(this, 9), 0, Style.dp(this, 9));
+        mail.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                openMail(MAIL_ADDR);
+            }
+        });
+        links.addView(mail);
         TextView mod = Style.label(this, "应用管理  ›", 12.5f, Style.ACC);
         mod.setPadding(0, Style.dp(this, 9), 0, Style.dp(this, 9));
         mod.setOnClickListener(new View.OnClickListener() {
@@ -97,6 +145,9 @@ public class AboutActivity extends Activity {
             }
         });
         links.addView(care);
+        TextView tip = Style.label(this, "遇到问题可先在诊断面板导出诊断包，再通过反馈邮箱联系作者。", 10.5f, Style.SUB);
+        tip.setPadding(0, Style.dp(this, 6), 0, 0);
+        links.addView(tip);
         body.addView(links, Style.lp(-1, -2, 0, Style.dp(this, 12), 0, 0));
 
         TextView foot = Style.label(this, "感谢每一个把手机交给 AI 折腾的人。", 10.5f, Style.SUB);

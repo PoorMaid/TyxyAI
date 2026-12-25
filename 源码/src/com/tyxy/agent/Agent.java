@@ -45,8 +45,11 @@ public class Agent {
     Thread watchdog;
     final java.util.HashMap<String, Integer> sigs = new java.util.HashMap<String, Integer>();
     volatile boolean busy;
+    public volatile boolean innerMute;
+    public volatile boolean passive;
     volatile String pending;
     volatile String pendingFirst;
+    static final int BATCH = 6;
     long lastHandledAt;
     final Object sendLock = new Object();
     public volatile long manualAt;
@@ -99,7 +102,7 @@ public class Agent {
                     + "  flow: a script body, one line per node: ID: tool k=\"v\" | after=a,b if=b.ok repeat=3 until=a.has:OK retry=2 sleep=3000 onfail=c stop=1. Read ‹help topic=\"flow\"› once before the first chain.\n"
                     + "  rate: today/hour budget, cooldown, night silence. Check it before a long chain.\n"
                     + "  draft: what sits in the web input box (len, login page, generating). draft clear=\"1\" wipes a stale leftover that blocks sending.\n"
-                    + "Names: exec read write ls file fileread find grep replace cp mv rm mkdir unzip zip shrink flow rate draft | ui tap click longpress type swipe key scroll scrollto waitfor shot cap dismiss | open act intent apps appinfo pm | screen sysinfo env loc vol sleep wake torch say shutup notify battery net http | clip copy memo plan steps task ctx hitmem history log regen ask alarm cron bak cfg self quick mode auth priv stop mcp stats help.\n"
+                    + "Names: exec read write ls file fileread find grep replace cp mv rm mkdir unzip zip shrink flow rate draft | ui tap click longpress type swipe key scroll scrollto waitfor shot cap dismiss | open act intent apps appinfo pm | screen sysinfo env loc vol sleep wake torch say shutup notify battery net http | clip copy memo plan steps task ctx hitmem history log regen ask alarm cron bak cfg self quick mode auth priv stop mcp stats help | site page box crew art script ext.\n"
                     + "- Results are capped at 3000 chars: narrow the query instead of asking for everything.\n"
                     + "- If you sent several tags in one message, each result carries n=\"i/N\". They are separate results, not one blob; act on the one you need and ignore the rest.\n"
                     + "- Coordinates: shot images are downscaled; <tap>/<swipe> take REAL screen pixels. Aim by <shot marks=\"1\"/> (numbers match <ui/>) or <shot grid=\"200\"/>. Never batch UI taps.\n\n"
@@ -152,7 +155,7 @@ public class Agent {
                     + "## BUDGET\n"
                     + "<rate/> shows today/hour sent, remaining, cooldown and night silence. When the hour is nearly full say so once and stop; that is not a broken page.\n\n"
                     + "## CAPABILITIES\n"
-                    + "shell (exec) · file read/write/ls/find/grep/replace/cp/mv/rm/zip/unzip · UI tap/click/longpress/type/swipe/key/scroll/shot/ui/waitfor · apps/pm/appinfo/intent/act · screen/sysinfo/env/loc/vol/wake/torch · net/http · clip/notify/say/ask/plan/task/ctx/steps/history/log · memo/cfg/quick/self/priv/auth/stop · mcp/stats/flow/rate/draft/manual/setting/web/panel/doctor/help · site (multi-site switching, per-site calibration, relay) · page (a separate browser next to the chat page: open/read/click/type/js/overlay, AI-driven).\n"
+                    + "shell (exec) · file read/write/ls/find/grep/replace/cp/mv/rm/zip/unzip · UI tap/click/longpress/type/swipe/key/scroll/shot/ui/waitfor · apps/pm/appinfo/intent/act · screen/sysinfo/env/loc/vol/wake/torch · net/http · clip/notify/say/ask/plan/task/ctx/steps/history/log · memo/cfg/quick/self/priv/auth/stop · mcp/stats/flow/rate/draft/manual/setting/web/panel/doctor/help · site (multi-site switching, per-site calibration, relay) · page (a separate browser next to the chat page: open/read/click/type/js/overlay, AI-driven) · box (independent space) · crew (main brain dispatches sub workers) · art (image generation) · script (script pool bound to a site) · ext (custom tools and injected JS).\n"
                     + "App settings are yours to change: <setting/> lists every key with its value, <setting key=\"steps\" value=\"40\"/> changes one, <mcp refresh=\"1\"/> reconnects external MCP servers, <mcp health=\"1\"/> probes each of them, <mcp pw=\"口令\" server=\"名\"/> sets the password, <mcp login=\"/login?p=口令\" server=\"名\"/> really logs in and keeps the cookie.\n"
                     + "An MCP server answering HTTP 200 with an HTML login page is not broken: it wants a login. Use <mcp login=…> then <mcp refresh=\"名\"/>.\n\n"
                     + "## SAFETY\n"
@@ -245,9 +248,16 @@ public class Agent {
                 + m + "\n";
     }
 
+    public static android.content.Context ctx;
+
+    public boolean isBusy() {
+        return busy;
+    }
+
     public static void init(MainActivity a, WebView w) {
         UI = a;
         WV = w;
+        ctx = a;
         if (I == null) {
             I = new Agent();
         }
@@ -299,7 +309,9 @@ public class Agent {
         }
         cfg = Cfg.load(UI);
         Rate.resume();
+        innerMute = false;
         running = true;
+        passive = false;
         step = 0;
         nudges = 0;
         failStreak = 0;
@@ -356,14 +368,14 @@ public class Agent {
                     + "\n忘了某个标签怎么写就用 <help/> 看目录或 <help topic=\"rules\"/> 取细则，别猜。\n"
                     + "现在直接开始干活。";
         } else {
-            new Thread(new Runnable() {
+            com.tyxy.agent.core.Pool.bg(new Runnable() {
                 public void run() {
                     try {
                         Clean.sweep(UI);
                     } catch (Throwable t) {
                     }
                 }
-            }, "tyxy-clean").start();
+            }, "tyxy-clean");
             log(shortMode ? "—— 开始代理，先发简短开场（带长期记忆与环境） ——" : "—— 开始代理，先发完整说明书（带长期记忆） ——");
             Manual.mark(UI, curUrl);
             head = fullHead;
@@ -371,7 +383,7 @@ public class Agent {
             lastHeadKey = stable;
             lastPromptAt = System.currentTimeMillis();
         }
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 log("—— 这一轮是你主动发的，说明书直接发，不等节奏 ——");
                 boolean ok = sendBlock(head, true);
@@ -417,7 +429,7 @@ public class Agent {
                     }
                 }
             }
-        }, "tyxy-kick").start();
+        }, "tyxy-kick");
         armWatchdog();
     }
 
@@ -450,9 +462,34 @@ public class Agent {
         armWatchdog();
     }
 
+    public void quiet() {
+        innerMute = true;
+        running = false;
+        busy = false;
+        pending = null;
+        pendingFirst = null;
+        Rate.abort();
+        try {
+            com.tyxy.agent.core.Wv.js("window.Tyxy&&window.Tyxy.stopGen()");
+        } catch (Throwable t) {
+        }
+        try {
+            com.tyxy.agent.core.Wv.js("window.Tyxy&&window.Tyxy.abort()");
+        } catch (Throwable t) {
+        }
+        sweepDraft(lastSentText);
+        status("API 专用 · 软件内对话已停");
+        Evt.add("state", "quiet");
+        log("软件内对话已立即停止，代理服务保留");
+        if (UI != null) {
+            UI.chatAdd("系统", "软件内对话已立即停止，网页那边的生成也停了。代理服务留着，网页现在归 API 用。"
+                    + "\n要恢复软件内对话：≡ → 本地 API 接口 → 关掉「API 专用模式」。");
+        }
+    }
+
     public void stopGen() {
         try {
-            WV.evaluateJavascript("window.Tyxy&&window.Tyxy.stopGen()", null);
+            com.tyxy.agent.core.Wv.js("window.Tyxy&&window.Tyxy.stopGen()");
         } catch (Throwable t) {
         }
     }
@@ -482,7 +519,7 @@ public class Agent {
         }
         Rate.abort();
         try {
-            WV.evaluateJavascript("window.Tyxy&&window.Tyxy.abort()", null);
+            com.tyxy.agent.core.Wv.js("window.Tyxy&&window.Tyxy.abort()");
         } catch (Throwable t) {
         }
         sweepDraft(lastSentText);
@@ -551,7 +588,7 @@ public class Agent {
             if (lv == 2) {
                 log("救援 2/5：它可能卡在生成中，先点停止生成，再读一次");
                 try {
-                    WV.evaluateJavascript("window.Tyxy&&window.Tyxy.stopGen()", null);
+                    com.tyxy.agent.core.Wv.js("window.Tyxy&&window.Tyxy.stopGen()");
                 } catch (Throwable t) {
                 }
                 Rate.nap(1500);
@@ -561,7 +598,7 @@ public class Agent {
             if (lv == 3) {
                 log("救援 3/5：整页修复一次（停生成 / 关弹层 / 清输入框 / 重挂脚本）再发");
                 try {
-                    WV.evaluateJavascript("try{window.Tyxy&&window.Tyxy.repair&&window.Tyxy.repair()}catch(e){}", null);
+                    com.tyxy.agent.core.Wv.js("try{window.Tyxy&&window.Tyxy.repair&&window.Tyxy.repair()}catch(e){}");
                 } catch (Throwable t) {
                 }
                 Rate.nap(1200);
@@ -780,14 +817,14 @@ public class Agent {
                 return;
             }
         }
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 long t0 = System.currentTimeMillis();
                 Evt.add("send", "begin " + (text == null ? 0 : text.length()) + "字 手动");
                 boolean ok = sendBlock(text, true);
                 Evt.add("send", (ok ? "ok " : "fail ") + (System.currentTimeMillis() - t0) + "ms 手动");
             }
-        }, "tyxy-send").start();
+        }, "tyxy-send");
     }
 
     public static String unquote(String v) {
@@ -806,7 +843,7 @@ public class Agent {
 
     public void sendUser(final String text, final ArrayList<String> paths) {
         manualAt = System.currentTimeMillis();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 try {
                     if (paths != null) {
@@ -858,7 +895,7 @@ public class Agent {
                     log("发送失败：" + t);
                 }
             }
-        }).start();
+        });
     }
 
     public String lastReply() {
@@ -957,7 +994,7 @@ public class Agent {
     }
 
     public static com.tyxy.agent.site.SiteBook.P siteBook() {
-        String u = WV == null ? "" : WV.getUrl();
+        String u = com.tyxy.agent.core.Wv.url();
         return com.tyxy.agent.site.SiteBook.of(u);
     }
 
@@ -1027,7 +1064,7 @@ public class Agent {
 
     public String siteNow() {
         try {
-            String u = WV == null ? null : WV.getUrl();
+            String u = com.tyxy.agent.core.Wv.url();
             if (u == null || u.length() == 0) {
                 return "any";
             }
@@ -1247,7 +1284,7 @@ public class Agent {
                 anchorSave();
                 boolean searchPage = false;
                 try {
-                    searchPage = WV != null && Site.isSearch(WV.getUrl());
+                    searchPage = Site.isSearch(com.tyxy.agent.core.Wv.url());
                 } catch (Throwable t0) {
                     searchPage = false;
                 }
@@ -1431,9 +1468,23 @@ public class Agent {
                 String flag = ackFlag(ack);
 
                 if ("null".equals(flag) || ack.contains("running")) {
+                    Rate.nap(2600);
+                    ack = readAck();
+                    flag = ackFlag(ack);
+                    if (!("null".equals(flag) || ack.contains("running") || noAck(ack))) {
+                        log("多等两秒回执就到了：" + cut(ack, 60));
+                    }
+                }
+                if ("null".equals(flag) || ack.contains("running")) {
                     String sawIt = readJs("(function(){try{return (window.Tyxy&&window.Tyxy.seen&&window.Tyxy.seen(" + JSONObject.quote(text) + "))?'1':'0'}catch(e){return '0'}})()", 2200);
                     if (sawIt != null && sawIt.contains("1")) {
                         log("回执虽然含糊，但这段已经出现在对话里：算发出去了，不重发也不打断");
+                        js("try{window.Tyxy&&window.Tyxy.clearInput&&window.Tyxy.clearInput()}catch(e){}");
+                        return true;
+                    }
+                    String genNow = readJs("(function(){try{var p=window.Tyxy&&window.Tyxy.probe&&window.Tyxy.probe();if(!p)return '0';return p.gen?'1':'0'}catch(e){return '0'}})()", 2200);
+                    if (genNow != null && genNow.contains("1")) {
+                        log("页面正在生成，说明这条已经出去了（回执只是没跟上），不重发");
                         js("try{window.Tyxy&&window.Tyxy.clearInput&&window.Tyxy.clearInput()}catch(e){}");
                         return true;
                     }
@@ -1560,15 +1611,59 @@ public class Agent {
                 }
                 return true;
             } catch (Throwable t) {
-                lastSendWhy = "发送异常 " + t.getClass().getSimpleName();
-                log("发送异常：" + t);
+                String exmsg = String.valueOf(t);
+                if (exmsg.indexOf("WebView method") >= 0 || exmsg.indexOf("Looper") >= 0) {
+                    lastSendWhy = "软件内部线程错了（网页调用跑到后台线程），不是站点的问题";
+                    log("发送异常（线程）：" + t);
+                    final String rt = text;
+                    com.tyxy.agent.core.Tasks.later("send-retry", 700L, new Runnable() {
+                        public void run() {
+                            sendBlock(rt, true);
+                        }
+                    });
+                } else {
+                    lastSendWhy = "发送异常 " + t.getClass().getSimpleName();
+                    log("发送异常：" + t);
+                }
+                log("发送异常位置：" + trace(t));
                 if (manual && UI != null) {
-                    UI.onUserSent(false, "异常 " + t.getClass().getSimpleName());
+                    UI.onUserSent(false, lastSendWhy);
                 }
                 return false;
             } finally {
                 typing = false;
             }
+        }
+    }
+
+    static String trace(Throwable t) {
+        if (t == null) {
+            return "";
+        }
+        try {
+            java.io.StringWriter sw = new java.io.StringWriter();
+            t.printStackTrace(new java.io.PrintWriter(sw));
+            String s = sw.toString();
+            String[] ls = s.split("\n");
+            StringBuilder b = new StringBuilder();
+            int n = 0;
+            for (int i = 0; i < ls.length && n < 6; i++) {
+                String x = ls[i].trim();
+                if (x.length() == 0) {
+                    continue;
+                }
+                if (x.startsWith("at ") && x.indexOf("com.tyxy.agent") < 0 && n > 1) {
+                    continue;
+                }
+                if (b.length() > 0) {
+                    b.append(" / ");
+                }
+                b.append(x);
+                n++;
+            }
+            return b.toString();
+        } catch (Throwable t2) {
+            return String.valueOf(t);
         }
     }
 
@@ -1709,7 +1804,7 @@ public class Agent {
         Run.begin();
         busy = true;
         lastHandled = t;
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 try {
                     loop(calls);
@@ -1720,7 +1815,7 @@ public class Agent {
                     busy = false;
                 }
             }
-        }, "tyxy-takeover").start();
+        }, "tyxy-takeover");
     }
 
     static boolean looksUnfinished(String t) {
@@ -1794,6 +1889,20 @@ public class Agent {
         }
         if (text != null && text.trim().length() > 0) {
             lastReplyText = text;
+            if (!passive && UI != null) {
+                try {
+                    String hs = com.tyxy.agent.Site.host(com.tyxy.agent.core.Wv.url());
+                    if (hs.length() > 0) {
+                        long oldT = com.tyxy.agent.Cfg.siteLive(UI, hs);
+                        long nowT = System.currentTimeMillis();
+                        if (nowT - oldT > 600000L) {
+                            com.tyxy.agent.Cfg.siteLiveSet(UI, hs, nowT);
+                            log("这一站真收到回复了，记一笔：" + hs);
+                        }
+                    }
+                } catch (Throwable t0) {
+                }
+            }
         }
         if (Rate.watch(text)) {
             log("回复里出现限流/繁忙信号，已进入退避");
@@ -1805,6 +1914,10 @@ public class Agent {
             }
         }
         if (!running) {
+            if (passive || innerMute) {
+                log("（API 专用/被动模式：只把回复交出去，不认工具、不执行）AI：" + brief(text));
+                return;
+            }
             boolean wants = Tools.parse(lastReplyText).size() > 0 && !lastReplyText.equals(lastHandled);
             boolean auto = false;
             try {
@@ -1832,6 +1945,10 @@ public class Agent {
         if (text == null || text.trim().length() == 0) {
             return;
         }
+        if (passive || innerMute) {
+            log("（被动/API 模式：只把回复交出去，不认工具、不执行）AI：" + brief(text));
+            return;
+        }
         if (busy) {
             pending = text;
             log("上一批工具还没跑完，这条回复先排队");
@@ -1845,10 +1962,11 @@ public class Agent {
         log("AI：" + brief(text));
         final ArrayList<Tools.Call> calls = Tools.parse(text);
         Evt.add("recv", "AI 回复 " + text.length() + "字，解析到 " + calls.size() + " 个工具" + ToolNames(calls));
-        if (calls.size() > 3) {
-            log("AI 一次发了 " + calls.size() + " 个操作，只能执行前 3 个，剩下的没做");
+        if (calls.size() > BATCH) {
+            log("AI 一次发了 " + calls.size() + " 个操作，本批先执行前 " + BATCH + " 个，其余下一轮继续");
             if (UI != null) {
-                UI.chatAdd("系统", "AI 一次发了 " + calls.size() + " 个操作，这里只执行前 3 个，剩下的没做（已经告诉它以后一个一个发）。");
+                UI.chatAdd("系统", "AI 一次发了 " + calls.size() + " 个操作，本批先跑前 " + BATCH
+                        + " 个，其余会在下一轮继续，不会丢。");
             }
         }
         if (Tools.errors.size() > 0) {
@@ -1864,7 +1982,7 @@ public class Agent {
             final String hint = "your last message had a tag i could not run:\n" + e.toString()
                     + "\nformat: <exec>cmd</exec> or <tap x=\"1\" y=\"2\"/> self-closed, attribute values quoted, one tool per message. fix and resend. If a name or attribute is uncertain, call <help topic=\"tools\"/> once instead of guessing."
                     + sampleOf(e.toString());
-            new Thread(new Runnable() {
+            com.tyxy.agent.core.Pool.bg(new Runnable() {
                 public void run() {
                     try {
                         Thread.sleep(1500);
@@ -1874,7 +1992,7 @@ public class Agent {
                         sendBlock(hint);
                     }
                 }
-            }, "tyxy-fix").start();
+            }, "tyxy-fix");
             status("标签写错，已让 AI 重写");
             return;
         }
@@ -1882,7 +2000,7 @@ public class Agent {
             if (cfg.autoContinue && nudges < 1 && looksUnfinished(text)) {
                 nudges++;
                 log("它自己说还没做完，催一次接着干（第 " + nudges + " 次）");
-                new Thread(new Runnable() {
+                com.tyxy.agent.core.Pool.bg(new Runnable() {
                     public void run() {
                         try {
                             Thread.sleep(2500);
@@ -1892,7 +2010,7 @@ public class Agent {
                             sendBlock("continue. emit exactly one tool tag, no explanation, no extra tags.");
                         }
                     }
-                }, "tyxy-nudge").start();
+                }, "tyxy-nudge");
                 status("等 AI 给工具标签");
                 return;
             }
@@ -1953,7 +2071,7 @@ public class Agent {
         }
         nudges = 0;
         busy = true;
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 try {
                     loop(calls);
@@ -1970,7 +2088,7 @@ public class Agent {
                     }
                 }
             }
-        }, "tyxy-tool").start();
+        }, "tyxy-tool");
     }
 
     static String uiRisk(Tools.Call c) {
@@ -2047,7 +2165,7 @@ public class Agent {
         status("重试第 " + n + " 步");
         log("重试第 " + n + " 步：" + t.desc);
         Evt.add("retry", "第 " + n + " 步 " + t.tool);
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 try {
                     loop(cs);
@@ -2058,7 +2176,7 @@ public class Agent {
                     busy = false;
                 }
             }
-        }, "tyxy-retry").start();
+        }, "tyxy-retry");
     }
 
     void crash(Throwable t) {
@@ -2401,7 +2519,7 @@ public class Agent {
     }
 
     void loop(ArrayList<Tools.Call> calls) {
-        int n = Math.min(calls.size(), 3);
+        int n = Math.min(calls.size(), BATCH);
         Tools.batchTotal = n;
         boolean hardStop = false;
         for (int i = 0; i < n && running; i++) {
@@ -2527,9 +2645,15 @@ public class Agent {
                 res = res.replace("</result>", "\n[提醒：你写的 " + ub + " 不是能执行的工具，这部分我没做。"
                         + "用 <help/> 看现有标签，或换成本机支持的那些重发。]</result>");
             }
-            if (i == 0 && calls.size() > 3) {
+            if (i == 0 && calls.size() > BATCH) {
+                StringBuilder left = new StringBuilder();
+                for (int q = BATCH; q < calls.size(); q++) {
+                    if (q > BATCH) left.append('、');
+                    left.append(Tools.describe(calls.get(q)));
+                }
                 res = res.replace("</result>", "\n[提醒：你这次一次发了 " + calls.size()
-                        + " 个标签，这里只执行了前 3 个，剩下的没做。以后一次只发一个标签。]</result>");
+                        + " 个标签，本批执行前 " + BATCH + " 个；剩余的下一轮继续：" + left
+                        + "。以后尽量一次一到两个标签，便于逐条核对结果。]</result>");
             }
             String esig = loopSig(c).replaceAll("\\s+", "");
             if (esig.equals(lastSig) && !st.ok) {

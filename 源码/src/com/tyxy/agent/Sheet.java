@@ -25,6 +25,115 @@ public class Sheet {
         void run();
     }
 
+    public static class Card {
+        public String title;
+        public String sub;
+        public boolean header;
+        public String[] actions;
+        public Runnable[] acts;
+        public boolean[] primary;
+        public Runnable open;
+
+        public Card(String t, String s) {
+            this.title = t;
+            this.sub = s;
+            this.header = true;
+        }
+
+        public Card(String t, String s, String[] a, Runnable[] ac, boolean[] p) {
+            this.title = t;
+            this.sub = s;
+            this.header = false;
+            this.actions = a;
+            this.acts = ac;
+            this.primary = p;
+        }
+    }
+
+    public static Dialog cards(final Activity a, String title, String note, final java.util.List<Card> cards) {
+        if (bg(a, new Runnable() {
+            public void run() {
+                cards(a, title, note, cards);
+            }
+        })) {
+            return null;
+        }
+        if (cards == null || cards.isEmpty()) {
+            return null;
+        }
+        final Dialog d = base(a);
+        if (d == null) {
+            return null;
+        }
+        LinearLayout root = shell(a);
+        View gv = grip(a, root);
+        LinearLayout hv = title(a, root, title, note);
+        ScrollView sv = new ScrollView(a);
+        sv.setVerticalScrollBarEnabled(false);
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(box, new ViewGroup.LayoutParams(-1, -2));
+        root.addView(sv, new LinearLayout.LayoutParams(-1, -2));
+        for (int i = 0; i < cards.size(); i++) {
+            final Card c = cards.get(i);
+            if (c.header) {
+                TextView h = new TextView(a);
+                h.setText(c.title);
+                h.setTextSize(11.5f);
+                h.setTextColor(Style.SUB);
+                h.setPadding(Style.dp(a, 10), Style.dp(a, 12), Style.dp(a, 10), Style.dp(a, 4));
+                box.addView(h, Style.lp(-1, -2, 0, 0, 0, 0));
+                continue;
+            }
+            LinearLayout card = Style.card(a);
+            TextView t = Style.label(a, c.title, 14f, Style.TXT);
+            t.setTypeface(Typeface.DEFAULT_BOLD);
+            t.setSingleLine(true);
+            t.setEllipsize(TextUtils.TruncateAt.END);
+            card.addView(t, Style.lp(-1, -2, 0, 0, 0, 0));
+            if (c.sub != null && c.sub.length() > 0) {
+                TextView s = Style.label(a, c.sub, 11.5f, Style.SUB);
+                s.setLineSpacing(Style.dp(a, 2), 1f);
+                card.addView(s, Style.lp(-1, -2, 0, Style.dp(a, 5), 0, 0));
+            }
+            if (c.actions != null && c.actions.length > 0) {
+                LinearLayout bar = new LinearLayout(a);
+                bar.setOrientation(LinearLayout.HORIZONTAL);
+                bar.setPadding(0, Style.dp(a, 9), 0, 0);
+                for (int k = 0; k < c.actions.length; k++) {
+                    final Runnable r = c.acts == null ? null : c.acts[k];
+                    boolean prim = c.primary != null && k < c.primary.length && c.primary[k];
+                    TextView b = Style.button(a, c.actions[k], prim);
+                    b.setTextSize(12f);
+                    b.setPadding(Style.dp(a, 10), Style.dp(a, 9), Style.dp(a, 10), Style.dp(a, 9));
+                    b.setOnClickListener(new View.OnClickListener() {
+                        public void onClick(View x) {
+                            if (r != null) {
+                                r.run();
+                            }
+                        }
+                    });
+                    Style.press(b);
+                    LinearLayout.LayoutParams bp = Style.lpw(0, -2, 0, 0, k == c.actions.length - 1 ? 0 : Style.dp(a, 8), 0, 1f);
+                    bar.addView(b, bp);
+                }
+                card.addView(bar, Style.lp(-1, -2, 0, 0, 0, 0));
+            }
+            if (c.open != null) {
+                card.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View x) {
+                        c.open.run();
+                    }
+                });
+                Style.press(card);
+            }
+            box.addView(card, Style.lp(-1, -2, 0, i == 0 ? Style.dp(a, 2) : Style.dp(a, 10), 0, 0));
+        }
+        cancelRow(a, root, d);
+        show(a, d, root, sv, box, gv, hv);
+        return d;
+    }
+
     static int hairline() {
         return 0x1A8FA6B2;
     }

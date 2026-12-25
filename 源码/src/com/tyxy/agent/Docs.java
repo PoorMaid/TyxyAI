@@ -30,7 +30,17 @@ public class Docs {
                     + "- panel   every action the settings menu offers, callable by you (you cannot tap its dialogs)\n"
                     + "- site    per-site fit for every chat web app: probe input/send/mode, list every on-page feature, tap one by name (auto-expands its dropdown), toggle a switch, switch site, list archives by site\n"
                     + "- doctor  one-shot health check of the whole chain, and what to do next\n"
-                    + "- rate    send budget: today/hour used+max, cooldown, night silence\n";
+                    + "- rate    send budget: today/hour used+max, cooldown, night silence\n"
+                    + "- crew    multi-site parallel crew: members run in own windows, dispatch, role, read reply, view a member's injected JS and fix it, team digest\n"
+                    + "- box     named agent workspaces / personas, switch and manage\n"
+                    + "- script  per-site script SET: folder of several js files + config.json; list/read/write/delete, bind to sites, update by url, one-click mount all\n"
+                    + "- ext     registered command / http / js extensions the user or AI can add\n"
+                    + "- art     built-in art/resource modules list and open\n"
+                    + "- digest  archive recent messages into long-term memory\n"
+                    + "- gh      GitHub: PAT/credential-zip login, private repo, file/release-asset upload, releases, workflows, dispatch cloud build, runs\n"
+                    + "- term    multi-session terminal, command history, cd/export, shared with the user\n"
+                    + "- toolchain detect and install local dev toolchain (node/python/git/java)\n"
+                    + "- flowgraph workflow node graph: nodes with title/body/state/kind, one/two-way edges with labels, run as a chain";
 
     static final String SYS =
             "sys：\n"
@@ -52,7 +62,7 @@ public class Docs {
                     + "- ‹shrink path=\"/sdcard/a.jpg\" width=\"1280\"/› 缩图压成 jpg，省上传时间。\n"
                     + "- ‹say›要读的话‹/say› 用系统语音读出来；‹shutup/› 停下。只在用户说要听、或场景明显需要时才用。\n"
                     + "- 文件管理（都不需要 shell）：‹mkdir path=\"/sdcard/a\"/›、‹cp from=\"\" to=\"\"/›、‹mv from=\"\" to=\"\"/›、‹rm path=\"\"/›、‹rm path=\"\" dir=\"1\"/› 删整个目录。\n"
-                    + "- 搜内容：‹grep path=\"/sdcard/a.log\" pattern=\"error\" max=\"40\"/›，返回行号；‹replace path=\"\" find=\"\" repl=\"\"/› 改内容，自动留 .bak，find 以 re: 开头当正则。\n"
+                    + "- 搜内容：‹grep path=\"/sdcard/a.log\" pattern=\"error\" max=\"40\"/›，返回行号；‹replace path=\"\" find=\"\" repl=\"\"/› 改内容，自动留 .bak，find 以 re: 开头当正则；repl 留空就是把 find 那段删掉；找不到不会动文件，改前先 grep 定位。\n"
                     + "- ‹alarm hour=\"7\" min=\"30\" label=\"起床\"/› 调系统闹钟，会弹确认；要算时间先 ‹sysinfo/› 看现在几点。\n"
                     + "- ‹settings name=\"accessibility|storage|battery|app|notification|wifi|overlay|usage|write|dev|home\"/› 直接把用户带到对应系统设置页，缺权限时比嘴说管用。\n"
                     + "- ‹shot grid=\"200\"/› 截图并在图上画网格，格子标的是真实坐标数字。要精确点某处就先来一张。\n"
@@ -73,7 +83,7 @@ public class Docs {
 
     public static final String[] KEYS = new String[]{"exec", "read", "ls", "ui", "tap", "shot", "ocr", "swipe", "type", "key",
             "find", "grep", "fileread", "http", "mcp", "task", "ctx", "steps", "history", "plan", "memo",
-            "ask", "notify", "battery", "net", "priv", "cfg", "safety", "rules", "appinfo", "apps", "gadget", "webtext", "share", "rec", "site"};
+            "ask", "notify", "battery", "net", "priv", "cfg", "safety", "rules", "appinfo", "apps", "gadget", "webtext", "share", "rec", "site", "script", "ext", "crew", "art", "box", "digest", "gh", "term", "toolchain", "flowgraph"};
 
     public static String search(String kw) {
         String k = kw == null ? "" : kw.trim();
@@ -142,7 +152,7 @@ public class Docs {
 
     public static String section(String t) {
         String k = t == null ? "" : t.trim().toLowerCase();
-        if (k.equals("tools") || k.equals("all")) {
+        if (k.equals("tools") || k.equals("all") || k.equals("crew") || k.equals("art") || k.equals("box")) {
             return "ALL TAGS, one line each (attribute names are literal; bodies are data):\n"
                     + "exec: ‹exec timeout=\"25\" via=\"root|shizuku|dhizuku|app\"›cmd‹/exec› one command per line, must exit by itself; ‹exec bg=\"1\"›long-running cmd‹/exec› starts it in the background, returns at once with the pid (for servers, services, logcat, sleep loops)\n"
                     + "files: ‹ls path=\"/sdcard\"/› ‹read path start len/› ‹read path part=\"2\"/› ‹write path append=\"1\"›text‹/write› ‹mkdir path/› ‹cp from to/› ‹mv from to/› ‹rm path dir=\"1\" force=\"1\"/› ‹find path name max depth/› ‹grep path pattern max/› ‹replace path find repl/› ‹hash path=\"/sdcard/a.apk\" alg=\"md5|sha1|sha256\"/› ‹hash text=\"abc\"/› ‹zip path out/› ‹unzip path out/› ‹shrink path width/›\n"
@@ -157,6 +167,13 @@ public class Docs {
                     + "flow: ‹flow›ID: tool k=\"v\" | after=a,b if=a.ok repeat=3 until=a.has:OK retry=2 sleep=3000 onfail=b stop=1‹/flow› one tag runs a whole DAG, ‹flow save=\"n\"›/‹flow run=\"n\"/›/‹flow do=\"list\"/›/‹flow del=\"n\"/›/‹flow check=\"1\"›\n"
                     + "rate: ‹rate/› send budget now: today/hour used+max, cooldown, night silence\n"
                     + "draft: ‹draft/› what is sitting in the web input box (len, login page, generating); ‹draft clear=\"1\"/› wipes leftovers\n"
+                    + "script: ‹script do=\"list\"/› sets; ‹script do=\"new\" name=\"…\" desc=\"…\"/›; ‹script do=\"meta\" id name=\"…\" version author upurl sites/›; ‹script do=\"read\" id part=\"agent|webcore\" file start len/›; ‹script do=\"write\" id part=\"agent|webcore\" file›js‹/script›; append=\"1\"; ‹script do=\"bind\" id host/›; ‹script do=\"bindall\" id/›; ‹script do=\"unbind\" host/›; ‹script do=\"bound\" id/›; ‹script do=\"update\" id/›; ‹script do=\"updateall\"/›; ‹script do=\"del\" id/› one site binds one set; a set holds several js files under agent/ webcore/ plus config.json; deleting a set falls its sites back to the built-in base set; the base set cannot be deleted\n"
+                    + "gh: ‹gh do=\"status|login|repos|new|upload|releases|asset|importzip|workflows|dispatch|runs\" repo=\"…\" token=\"…\" path=\"…\" workflow=\"…\" ref=\"…\"/› login by PAT or import a credential zip; new private repo; upload file / release asset; list workflows; dispatch a cloud build; list run history\n"
+                    + "flowgraph: ‹flowgraph do=\"list|show|node|nodeup|nodedel|edge|edgedel|run\" name=\"…\" id=\"…\" to=\"…\" dir=\"one|bi\" label=\"…\" title=\"…\" kind=\"note|exec|link|app|path|settings\" arg=\"…\" state=\"idle|working|done|paused|fail\"/› node graph saved as json; run converts nodes to a flow chain\n"
+                    + "ext: ‹ext do=\"list\"/› extensions; ‹ext do=\"add\" kind=\"tool|js\" target=\"shell|http|js|global|host\" name=\"…\" desc=\"…\"›body‹/ext›; ‹ext name=\"…\"/> call; ‹ext do=\"enable|disable|del\" id=\"…\"/>; generic registry for commands/http/web-js/injected snippets, no per-feature branch\n"
+                    + "crew: ‹crew do=\"list\"/› members; ‹crew do=\"add\" name=\"…\" home=\"…\"/›（home 留空就用当前这一站）; ‹crew do=\"del\" name=\"…\"/›; ‹crew do=\"role\" name=\"…\" value=\"…\"/›; ‹crew do=\"read\" name=\"…\"/› last reply; ‹crew do=\"say\" name=\"…\" text=\"…\" all=\"1\"/› dispatch a task; sub workers must not open their own children; ‹crew do=\"inject\" name=\"…\"/› view that member's current injected JS snapshot; ‹crew do=\"digest\"/› whole team summary; ‹crew do=\"step\" name=\"…\"/›; ‹crew do=\"open\" name=\"…\"/›\n"
+                    + "art: ‹art do=\"list\"/› available image sites; ‹art do=\"gen\" prompt=\"画面描述\" site=\"站id\"/› generates in the background and posts the picture address back to chat; keep working on other steps while it draws\n"
+
                     + "manual: ‹manual/› returns the full manual as a result; ‹manual part=\"short\"/› the short one; ‹manual part=\"len\"/› sizes only\n"
                     + "web: ‹web/› page state (url, input, login, generating); ‹web do=\"reload\"/› reload the chat page; ‹web do=\"clearcache\"/› drop cache but keep login; ‹web do=\"nav\" url=\"...\"/› open a url; ‹web do=\"cleardata\" confirm=\"1\"/› wipe cookies/storage (logs you out, needs confirm)\n"
                     + "setting: ‹setting/› lists every setting with its current value; ‹setting key=\"steps\" value=\"40\"/› changes one; ‹setting key=\"steps\"/› reads one\n"
@@ -248,6 +265,7 @@ public class Docs {
                     + "- 列目录：‹ls path=\"/sdcard/Download\"/›\n"
                     + "- 读文件：‹read path=\"/sdcard/a.txt\" start=\"0\" len=\"32768\"/›，返回带总大小和下次 start；大文件按 32~64KB 分段。\n"
                     + "- 写文件：‹write path=\"/sdcard/a.txt\"›内容‹/write›，追加加 append=\"1\"；单次最多 4 万字符。\n"
+                    + "- 按行操作（行号从 1 数，to 留空表示到末尾）：读一段 ‹read path from=\"3\" to=\"8\"/›；替换 ‹write path op=\"replace\" from=\"3\" to=\"5\"›新内容‹/write›；在某行后插入 ‹write path op=\"insert\" after=\"2\"›新行‹/write›；删行 ‹write path op=\"delete\" from=\"3\" to=\"5\"/›，删完不留空行。\n"
                     + "- 覆盖写已有文件时会先把原内容存成同目录 .bak，改坏了自己能找回。\n"
                     + "- 读不到 /sdcard 先 ‹ls path=\"/sdcard\"/› 确认权限，再提醒用户开「所有文件访问」。";
         }
@@ -365,11 +383,51 @@ public class Docs {
         if (k.equals("site") || k.equals("换站") || k.equals("多站点")) {
             return "site（站点适配）：每个站点的输入框、发送键、功能按钮都不一样，脚本按站点分别认。\n"
                     + "站点分四类，换站先看清是哪一类：直连能用、要先登录（知乎直答 / 讯飞星火 / 商量）、要挂梯子（ChatGPT / Claude / Gemini / Grok / Perplexity / Copilot / Poe / Mistral，国内直连实测打不开）、搜索站（夸克等，那是搜索引擎不是对话页，绝不能往里发内容）。‹site do=\"list\"/› 每一站后面直接标出来，末尾按类汇总。\n"
+                    + "31 个站每个站都有自己的档案（输入框 / 发送键 / 回复区 / 附件词 / 单条字数上限 / 确认窗口 / 新会话规则 / 额度提示），不再共用一个通用兜底；只有自定义网址才走兜底。\n"
+                    + "排在最前面的都是免登录能直接聊的：Agent123 / CodeNews / Homi / GPT.me / ChaGPT / 豆包 / Kimi / 千问 / 腾讯元宝 / 天工 / 千问国际；接着是要先登录的：DeepSeek / 智谱清言 / 文心一言 / 混元 / 纳米 / MiniMax / 讯飞星火 / 商量 / 知乎直答；最末尾是这会儿打不开的和要梯子的，每一站后面直接写原因（nokeep 打开是白屏、跃问官网 502、夸克是搜索页不能对话、境外八个国内直连不通）。\n"
+                    + "哪些站是本机真测过的：站点菜单里「档案：…」那行写「输入框本机实测过」就是实测过；写「按该站结构写的，首次用点校准」的就是还没实测到输入框，第一次用点一下校准，程序会记住学到的位置。\n"
                     + "发送闸门：只要当前页是搜索引擎域名，任何发送都会被直接挡下并告诉你原因——这是防把提示词打进搜索框的硬闸，不是可以绕的提示。\n"
                     + "取正文/气泡的顺序是固定的：你自己点学过的 > 这一站按域名实测过的预置 > 程序下发的站点档案 > 通用兜底。越靠前越准，所以「学到了但没生效」多半是被更靠前的兜底抢了，跑 ‹site do=\"probe\"/› 看一眼实际命中的是哪个。\n"
+                    + "自定义扩展（‹ext/›）：公用注册表，不写专用分支。命令、HTTP 接口、网页 JS、附加注入脚本都加在这里，AI 用 <ext name=…/> 调，用户在设置页「自定义扩展」手动配。‹ext do=\"list\"/› 列全部；‹ext do=\"add\" kind=\"tool|js\" target=\"shell|http|js|global|host\" name=\"…\" desc=\"…\" host=\"…\"›正文‹/ext› 新建（shell 正文存命令、http 存请求正文、js 存脚本）；‹ext name=\"…\"/> 调启用的工具；‹ext do=\"enable|disable\" id=\"…\"/> 启停；‹ext do=\"del\" id=\"…\"/> 删。target=shell 走本机命令，http 走 HTTP 接口，js 在当前网页里跑；kind=js 且 target=global/host 的条目会作为附加脚本随主脚本一起注入网页。\n"
+                    + "脚本集（‹script/›）：站点档案（网址、输入框/发送键选择器）和注入网页的脚本分开存，一个站点只绑一个集，同一个集可以被多站复用。集内 agent/、webcore/ 两个子目录各放多个 .js 片段，外加 config.json 记名称/版本/作者/更新链接/适用站；内置基础集叫 base，随包自带、只读删不掉。用户和 AI 都能新建、改名、登记元信息、读/写/追加片段、挂载、按链接更新、删除；删掉某个集后，绑它的站点自动回退基础脚本。‹script do=\"list\"/› 列集，‹script do=\"new\" name=\"…\" desc=\"…\"/› 建集（从基础脚本复制起步），‹script do=\"meta\" id name=\"…\" version author upurl sites/› 登记/改元信息，‹script do=\"listparts\" id=\"…\" part=\"agent|webcore\"/› 列片段，‹script do=\"read\" id=\"…\" part=\"agent|webcore\" file=\"01-base.js\" start=\"1\" len=\"120\"/› 分页读某段，‹script do=\"write\" id=\"…\" part=\"agent\" file=\"02-xxx.js\"›脚本正文‹/script› 覆盖写、‹script do=\"append\"/› 追加、‹script do=\"delpart\" id=\"…\" part=\"…\" file=\"…js\"/› 删片段，‹script do=\"bind\" id=\"…\" host=\"…\"/› 换绑（host 缺省当前站，id 留空回基础），‹script do=\"bindall\" id=\"…\"/› 挂到配置里全部适用站，‹script do=\"unbind\" host=\"…\"/› 卸下回基础，‹script do=\"bound\" id=\"…\"/› 看绑了哪些站，‹script do=\"update\" id=\"…\"/› 按更新链接更新，‹script do=\"updateall\"/› 全部检查更新，‹script do=\"del\" id=\"…\"/› 删集。对话页注入 agent 脚本、AI 浏览器注入 webcore；写坏探测不到输入框时会自动重挂基础脚本兜底。\n"
+                    + "本地 API（‹api/›）：把这一站的网页 AI 借给别的 Agent。开了以后是一套 OpenAI 兼容接口，局域网里任何客户端填 base_url 就能用，回话就是网页里那条回复。\n"
+                    + "  ‹api do=\"start\"/> 开（默认 18999，被占会自动往后找）、‹api do=\"stop\"/> 关、‹api do=\"status\"/> 看状态与计数、‹api do=\"port\" value=\"19050\"/> 改端口、‹api do=\"key\" value=\"密码\"/> 设密码（留空就不设）。\n"
+                    + "  API 专用模式：开启后软件这边不再对话、代理不跑、网页整块借给 API；调 API 期间你是「被动」的——不发说明书、不认回复里的工具标签、不替他执行，网页回什么就原样交给调用方。原因很简单：那些工具是给「我」用的协议，外面的 Agent 有自己的协议，混在一起两边都会乱。\n"
+                    + "  没开专用模式又调 API：默认「API 来了自动让路」是开的——外部一调，软件这边这轮立刻停、网页让出去，代理服务不关，软件这边会写一条说明；不想被打断就把让路关掉，那时接口只回一条原因（网页正被软件对话占着），不再干等。让路后网页还在收尾，就按「网页忙时最多等 3/8/12/30/60 秒」的设置等，超了立刻回原因并给 429，不让外面 Agent 白等。\n"
+                    + "  带图调用：messages 里按 OpenAI 多模态格式塞 image_url（data URL 或 http 地址都行，最多 3 张、每张 4MB），程序会把图取下来当附件塞进网页输入框再发文字；取不到会明说取不到，不会假装看过图。纯文本 content 数组里的 text 会被抽出来，不会把 base64 塞进输入框。\n"
+                    + "  换站调用：model 填 site:站点名（例如 site:豆包、site:DeepSeek），这条请求会先把网页切到那一站再发，切完自己等输入框。GET /v1/models 会把各站都列成 model，带 tier、tip、live（本机真收到过回复）、note，外部 Agent 可以照着挑能用的站。\n"
+                    + "  对外接口：GET /v1/models、POST /v1/chat/completions（OpenAI 格式，stream=true 走增量推送）、GET /api/state（带 advice 告诉我现在能不能调）、GET /api/last、POST /api/send、GET /health、GET /api/shot（当前页截图，直接 image/jpeg，加 ?b64=1 走 JSON base64）、POST /api/new（新开对话）、POST /api/form（value=desk|phone 切形态）、GET|POST /api/box（列空间 / new|switch|del|test）；根路径 / 是一张能直接在浏览器里看的用法页。\n"
+                    + "  防滥用：同时在处理的请求最多 8 个，多了立刻 503；同一个 IP 一分钟最多 120 次，超了 429；请求体上限 512KB，超了 413（要发长文本就分条，或给文件路径让本机自己读）。\n"
+                    + "  省电：‹api do=\"idle\" value=\"30\"/> 设成一小时没请求就自动关，value=\"0\" 关掉这个行为。\n"
+                    + "  用法：对方 Agent 填 base_url=http://本机IP:端口/v1、api_key=你设的密码（没设就随便填）、model 随便填（lizard-agent）。\n"
+                    + "  边界：一次只处理一条（网页只有一个输入框），并发会拿 429；我自己正在跑循环时也会 429，等这轮完再调；超时默认 180 秒，请求体里给 timeout 可改；对端要跟本机同一个局域网，跨网络得做端口映射或内网穿透。\n"
+                    + "  还有个绕不过去的：手机得亮屏、App 得在前台，WebView 一旦被系统冻住就不会有回复。长时间挂机就开「后台保活」，并关掉这个应用的电池优化。\n"
+                    + "  界面上在哪：顶栏「≡」→「本地 API 接口」是一整页，上面有开关、状态、改端口、设密码，还有三个复制按钮（整份接入信息 / 局域网地址 http://192.168.x.x:端口/v1 / 本机地址 http://127.0.0.1:端口/v1）。\n"
                     + "电脑环境（‹page do=\"desk\"/>）：手机 WebView 报的是手机身份，很多站点会砍功能（侧栏、模型选择、附件、高级设置只在桌面版给）。切到桌面身份后：UA 变 Windows/macOS 桌面串，UA-CH 的 mobile 变 false、platform 变 Windows、带 x86/64 位，触摸点变 0，核数内存屏幕 GPU 全换成桌面的一套（ANGLE/GeForce/UHD 之类），viewport 改成 1280 宽，另加触摸→hover/mouseover 桥（桌面站靠悬停展开的菜单在手机上也能点开）。\n"
                     + "  切：‹page do=\"desk\"/> 开，‹page do=\"phone\"/> 关，‹page do=\"form\"/> 只看当前形态；同一个动作在界面上是站点菜单倒数第一项「电脑环境」。按空间记，切空间各是各的，登录态不受影响。\n"
                     + "  该什么时候开：站点在手机上不给模型选择/附件/额度显示时；该什么时候关：手机内存紧、或站点给了桌面版反而要点更多次。\n"
+                    + "免登录站实测记录（2026-12-20，本机浏览器直连，逐站发过一条消息验证）：\n"
+                    + "  · Agent123（agent123.codenews.cc）可用：免登录，输入框 #user-input，发送 button.send-btn，模式有 普通对话 / 简单搜索 / 联网搜索 / 深度调研，模型里 deepseek-v4-flash、qwen-plus 标着免费；实测发「只回答两个字：收到」它回了「收到」。\n"
+                    + "  · Homi（homiwork.com）可用：免登录，输入框 #message-input，发送 #send-message-button，标准 / 高（深度回答）两档；实测回「收到」。\n"
+                    + "  · CodeNews（codenews.cc/chatgpt）可用但费劲：免登录，模型下拉 select#qa_type（free_gpt、deepseek-v4-flash、qwen-plus、deepresearch 联网&深度调研），没有发送按钮，靠回车发；页面有浮动广告会挡住输入框（发送前先 <page do=\"junk\"/> 清浮层），另有人机验证 iframe 但不挡用。\n"
+                    + "  · aistage.net、aifreeforever.com：Cloudflare 人机验证，本机等 20 秒没过。软件现在能认出这种页（Tyxy.challenge），提示「正在做人机验证，等它自己过」，不再误报成「页面是空的」。\n"
+                    + "  · 小七 AI（xiaoqi-ai.com）：阿里云滑块验证，程序拖滑块必然失败，得人自己拖。\n"
+                    + "  · freegen.art、clotheschange.ai：Cloudflare 直接 blocked，别浪费时间。\n"
+                    + "  · finechat.ai、notrack.ai、v2ex：当前出口连不上（upstream connect error），不是软件的问题，换网络再试。\n"
+                    + "  · perchanceai.art、image25.app：图片/视频生成站，不进对话列表；但你能直接调它们出图——‹art do=\"list\"/› 看有哪些站，‹art do=\"gen\" prompt=\"画面描述\" site=\"perchanceai\"/› 让它在后台窗口填词、点生成、把出来的图片地址发回对话。实测 perchanceai 免登录就能出，约 25 秒一张，抓图规则是「img 的 alt 带提示词且 naturalWidth>400」。\n"
+                    + "功能条（对话页底部那一行）：显示当前这一站真正有哪些功能——深度思考、联网搜索/智能搜索、快速回答、专家模式、生图、技能、模型选择之类，亮的是页面上真能找到的开关，灰的是这一站声明有但当前页没找到（多半要先登录或展开栏）。点一下就替你去网页里按那个开关，开着的会标「·开」。关掉重开的开关状态、以及按钮换位置，它每 6 秒自己重新认一次。\n"
+                    + "  代码里对应 ‹page do=\"feat\"/> 看同一份清单，‹page do=\"tap\" name=\"深度思考\"/› 是同一个动作的文本入口。功能名有同义词：联网搜索 / 联网 / 智能搜索 / 搜索 算同一个，深度思考 / 思考 / R1 算同一个。\n"
+                    + "编队（让几个站点的 AI 一起干）：你是主脑，编队里每个成员是另一站的 AI。派活 → 自动切到它那一站、把话发出去、等它回 → 回话自动存进编队，你再逐段读、汇总、决定下一步。手机只有一块网页，所以一次派一个，轮流用。\n"
+                    + "  · ‹crew do=\"list\"/› 全队概览（角色、状态、上次回话摘要）；‹crew do=\"digest\"/› 把每人的派活与回话拼成一份汇总，用它来接着往下干。\n"
+                    + "  · ‹crew do=\"add\" name=\"小A\" home=\"https://…\"/› 加成员（最多 6 个）；‹crew do=\"del\" name=\"…\"/› 删；‹crew do=\"role\" name=\"小A\" value=\"整理\"/› 定角色。\n"
+                    + "  · ‹crew do=\"say\" name=\"小A\" text=\"…\"/› 派活（会自动在开头加「【来源】主脑下发／【你的角色】／【你是谁的 AI】／【纪律】」，让它知道自己是被 AI 开的、没有子号）；‹crew do=\"read\" name=\"小A\"/› 读它上次回话全文。\n"
+                    + "  · ‹crew do=\"status\"/› 现在谁在干、干了几秒、谁在排队、每个成员的窗口开没开；‹crew do=\"say\" all=\"1\" text=\"…\"/› 广播给全队（按顺序一个个来，一条回来自动派下一个）。\n"
+                    + "  · 每次成功都会记住那一站的对话地址，下次直接接着上次那个对话；成/败次数也记着，老失败的站就换掉。\n"
+                    + "  · 子 AI 有执行权：它在自己那个后台窗口里回的工具标签，软件会当场在它那边执行、把结果回灌给它，它接着往下做（最多 6 轮），不用你一句句代做。你只做验收：‹crew do=\"read\"/› 看它到底做了什么、‹crew do=\"step\" name=\"…\"/› 看它每一步、‹crew do=\"open\" name=\"…\"/› 打开它那个窗口。\n"
+                    + "  · 唯一要你复核的是不可逆动作（删东西、改系统设置、发文件给别人）：它说做了，你先 ‹crew do=\"step\"/› 核一遍再对用户讲。\n"
+                    + "  · 界面上同一件事：≡ → 编队（成员列表 / 加成员 / 派活 / 看回话 / 改角色 / 删）。\n"
+                    + "手工改身份（‹box do=\"set\"/›）：自动生成的那台不满意就自己写。‹box do=\"set\" key=\"ua\" value=\"…\"/›、key 还能是 model / android / chrome / sw / sh / dpr / cores / mem / plat / touch / mobile / uap / uapv / gpu / desk；改完这一项就固定住，其余字段不动。\n"
+                    + "  只想改形态：‹box do=\"form\" value=\"desk\"/>；全部回到自动生成的那台：‹box do=\"reset\"/›。界面上同一件事在「站点菜单 → 电脑环境 → 自定义身份…」。\n"
                     + "界面上有的，命令里全有。对照着用，不用猜：\n"
                     + "  · 站点菜单（换站/校准/自定义网址/独立空间）＝ ‹site do=\"open|relay\"/> ‹site do=\"probe\"/> ‹site do=\"learn\"/> ‹box/›\n"
                     + "  · 设置菜单里的每个动作 ＝ ‹panel do=\"…\"/›（‹panel/› 自己是那张表）；单项配置 ＝ ‹cfg key=\"…\" value=\"…\"/›\n"
@@ -388,18 +446,18 @@ public class Docs {
                     + "  · ‹box do=\"test\"/› 读当前额度，并判断次数是记在本机还是按 IP 算的\n"
                     + "  · ‹box do=\"persona\"/› 看当前这套身份的全部字段：机型、Android、Chrome、屏幕、dpr、核数、内存、GPU、三个指纹种子、UA，以及注入了哪些项\n"
                     + "判定逻辑很重要：换新空间后额度变多了 → 次数记在本机，这招有用；额度还是 0 → 服务端按 IP 算的，清本地数据没用，得换网络（代理 / 换 Wi-Fi / 切流量）再试。程序会直接把这两种结论说清楚，不让你白试。\n"
-                    + "- ‹site do=\"probe\"/› 探当前站点：输入框、发送键、登录态、当前模式（如「快速回答」「深度思考」）、是否正在生成。\n"
+                    + "- ‹site do=\"probe\"/› 探当前站点结构并记进台账：输入框在不在（带位置盒子）、发送键认没认到、可输入区与按钮数量、登录/验证迹象，最后给一句结论。返回里还有「真收到过回复：时间/还没有」——结构齐不等于发得出去，判通不通只看这一项。\n"
                     + "- ‹site do=\"feats\"/› 扫这一页的全部功能入口，列成编号清单（附件、语音、插件、分组、AI 生图、深度研究、PPT 生成、写作、解题等，各站有什么列什么）。\n"
                     + "- ‹site do=\"tap\" name=\"深度思考\"/› 按名字点功能：先直找，名字写一部分也能匹配；找不到就展开同名下拉，把里面子项列给你（A / B / C），再按子项名点一次就选中。\n"
                     + "- ‹site do=\"toggle\" name=\"联网搜索\"/› 点开关，返回点击前后的状态。\n"
                     + "- ‹site do=\"togs\"/› 列这一站能切的开关和模式：先扫页面上真实存在的（aria-pressed / role=switch / toggle / switch / chip / tab），再补上这一站预置的（深度思考 / 智能搜索 / 推理强度 / 生图 / 工作模式），每一项都带 ● 开 或 ○ 关；切过去用 ‹site do=\"tap\" name=\"关键词\"/›，开关类元素按开关语义直点，要点下拉的会先展开再点。\n"
                     + "- 推理强度这类多等级（如「思考强度：快速 / 深度 / 极致」）先点外层展开，返回 need-open 表示只展开了、没替你选，照着它列出的等级名再点一次。\n"
                     + "- ‹site do=\"reply\"/› 看现在抓到的回复正文、命中的是哪条选择器、共多少字。抓不到时它会说明是还没聊、页面在加载，还是这一站的回复不在主滚动区。\n"
-                    + "- ‹site do=\"check\"/› 整站体检：输入与登录、开关、回复抓取、页面功能，四项一次跑完拼成一份报告。新站点第一次接进来，先跑这个。\n"
+                    + "- ‹site do=\"check\"/› 整站体检：输入与登录、开关、回复抓取、页面功能，四项一次跑完拼成一份报告，同时把结论写进台账。新站点第一次接进来，先跑这个；设置里「站点自检」弹的就是这份。\n"
                     + "- 回复读取是通用的：先按站点专门的选择器找，找不到就自动在聊天区扫最长的那块正文，命中一次就记住这个站点用哪个。\n"
                     + "- ‹site do=\"list\"/› 列内置站点（DeepSeek / 豆包 / Kimi / 千问 / 腾讯元宝 / 智谱清言 / 文心一言 / 千问国际 / 混元 / 纳米AI / 天工 / MiniMax / 跃问 / 知乎直答 / 夸克 / 讯飞星火 / 商量 / ChatGPT / Claude / Gemini / Grok / Perplexity / Copilot / Poe / Mistral）。\n"
-                    + "- ‹page ...› 独立浏览页：第二个网页，跟对话站点并存、互不影响，AI 可以在这里开网页、读内容、点东西、填表、跑脚本、把译文盖在页面上。do 取值：\n"
-                    + "  · 先分清两个页面：‹web ...› 动的是「对话站点」那一个；‹page ...› 动的是用户自己开的「独立浏览页」。别拿 web 去点头条/新闻页，也别拿 page 去动对话。\n"
+                    + "- ‹page ...› AI 浏览器：第二个网页，跟对话站点并存、互不影响，AI 可以在这里开网页、读内容、点东西、填表、跑脚本、把译文盖在页面上。do 取值：\n"
+                    + "  · 先分清两个页面：‹web ...› 动的是「对话站点」那一个；‹page ...› 动的是用户自己开的「AI 浏览器」。别拿 web 去点头条/新闻页，也别拿 page 去动对话。\n"
                     + "  · 浏览页是多窗口的（顶栏「▤」）。默认 open 是在「用户当前那个窗口」里跳转，不会另开一个——用户说「帮我看看这个」就照着他那个窗口干活，别自作主张开新的顶掉他的页面。\n"
                     + "  · ‹page do=\"tabs\"/› 看有几个窗口、分别在哪个网址；‹page do=\"tab\" a=\"2\"/› 切到第 2 个；‹page do=\"new\" url=\"…\"/› 才开新窗口（用户说「另开一个」「新开一页」时才用）；‹page do=\"closetab\" a=\"2\"/› 关掉第 2 个。\n"
                     + "  · 每次 page 的返回会带「[窗口 2/3]」前缀，那就是你刚才动的是哪个窗口。开新窗口后也要顺口告诉用户「第 3 个窗口开好了，顶栏 ▤ 能看到」。\n"
@@ -420,7 +478,9 @@ public class Docs {
                     + "  · clean 阅读模式：把正文抽出来盖在页面上（配 clearov 关掉），长文章先 clean 再 read 更干净。\n"
                     + "  · his 最近开过的 20 条地址，要回去就 open 那个 url。\n"
                     + "  · save 把这一页正文取出来存成 txt（长文读完要留档就用它，会弹保存窗口）。\n"
-                    + "  · junk 清掉页面里的残留（我们盖的浮层、被锁住的滚动、被别的弹层吃掉的点击）。用户说「点不动」先 junk 再重试，还不行就 diag。\n"
+                    + "  · junk 清掉页面里的残留（我们盖的浮层、被锁住的滚动、被别的弹层吃掉的点击），也会点掉站点自己的 Cookie 条、新手引导、贴纸面板、浮动广告（只点「取消/关闭/跳过/仅限必要项/全部接受」这类安全词，且必须是浮在页面上的那一层）。回执会写清点了哪几个词。用户说「点不动」先 junk 再重试，还不行就 diag。\n"
+                    + "  · blocklist 只看不清：列出这一页有哪些挡路的浮层按钮。发不出去又想先弄清原因就用它，别一上来就乱点。\n"
+                    + "  · rescue 一键急救：清浮层 → 看输入框 → 重挂脚本 → 必要时重载页面，四步连做并给回执。用户说「发不出去/点了没反应」先跑这个，比让人一次次手动试省事。\n"
                     + "- ‹run› 剧本：一次把多步拼成一段跑完，只回合一次，省掉来回等待。每一行一条指令，写进标签正文：\n"
                     + "  指令：sh 命令 / page 动作;;参数;;参数;;参数 / web 动作 参数 / site 动作 参数 / open 网址或站名 / say 文字 / log 文字 / set $名 值 / wait 秒(≤10) / if 条件 / elif 条件 / else / end / repeat 次数 / call 工作流名 / stop\n"
                     + "  page 用两个分号隔参数，参数里就能放心带空格和空格后面的东西：page js;;return document.title;  page each;;.item;;20  page wait;;G.hp;;等于;;0;;12  page lock;;G.hp  page chk\n"
@@ -461,9 +521,10 @@ public class Docs {
                     + "- 回复读不到时用 ‹site do=\"learn\" x=\"500\" y=\"600\"/›：先让用户在回复正文中间点一下取值（或用 ‹ui/› 的编号坐标），把那个坐标传进来，脚本会向上找 8 层取到有正文的容器，记下它的类名/id 当这一站的回复选择器，以后就按它读。返回会告诉你记了哪个选择器、当前匹配几块、以及读到的开头。\n"
                     + "- ‹site do=\"fix\"/› 这一站一键校准：自动把输入框、发送键、回复区认下来并记住（换回来还在，一站一份）。站点改版、或刚换新站先跑它；返回会逐项说认到了什么。\n"
                     + "- ‹site do=\"learn\" x=\"500\" y=\"600\" kind=\"input\"/› 只教一项。kind 可取 input（输入框）、send（发送键）、reply（回复区，默认）、mode（模式开关）、model（模型入口）。校准认不准时用它在网页里点一下对应位置重教。\n"
-                    + "- ‹site do=\"list\"/› 站点总览：每个站是通了、没就绪还是没测，学到的入口、记住的对话、现在停在哪一站，一眼看全。\n"
+                    + "- ‹site do=\"list\"/› 站点总览台账：每个站标出体检等级（通了 / 能输入但按钮没认到 / 没输入框 / 脚本没挂上 / 没测）+ 时间 + 「真收到过回复 MM-dd HH:mm」或「没真收到过回复」，外加学到的入口、记住的对话、现在停在哪一站。跟用户报「哪些站能用」时，只用带「真收到过回复」的站举例，其余说成「结构验过、还没真发通过」。\n"
                     + "- 读不到这一站的回复、或连着两三次发出去都没动静时，按这个顺序自愈，别反复重发同一句：先 ‹site do=\"diag\"/> 看推送链路，再 ‹site do=\"fix\"/> 校准一次；还不行就用 ‹site do=\"list\" key=\"ok\"/> 挑一个通的站，用 ‹site do=\"relay\" name=\"…\"/> 把记录带过去接着干。\n"
                     + "- ‹site do=\"list\" key=\"ok\"/> 只列通了；key=\"bad\" 只列没通的。\n"
+                    + "- ‹site do=\"best\"/> 按台账自动挑站并切过去：先看本机真收到过回复的，再看免费直连的，最后看体检通过的，排掉标成打不开的；key=\"0\" 只给建议不动页面。自己换站拿不准用哪个，就用它。\n"
                     + "- ‹site do=\"relay\" name=\"豆包\" scope=\"all\" send=\"1\"/› 带着本机记录换站并接着聊：A 站聊废了，一条命令换到 B 站，把 A 的记录带过去、到了自动发出去。scope 用 all（全部站点最近记录）或 cur（只带当前这一段），send=\"0\" 只填进输入框不发。\n"
                     + "- ‹site do=\"forget\"/› 忘掉这一站学过的回复位置。读到的回复不对（读成侧栏、读成推荐问题、或一直是空的）先跑 diag，看出学错了再忘掉，下次按通用规则重找；还不行就用 learn 点一下回复正文重教。\n"
                     + "- ‹site do=\"diag\"/› 这一站为什么读不到：一次告诉你输入框找没找到、页面被判成了什么、是否还在生成、预置回复选择器命中几个、整页兜底和整页差集各读到多少字、页面最长三块是谁。回复读不到、或怀疑读的不是回复时，先跑它再决定是 learn 还是换选择器。\n"
@@ -530,6 +591,40 @@ public class Docs {
                     + "- 适合记：用户偏好、设备型号/分辨率、上次做到哪、常用路径。\n"
                     + "- 别把大段日志、命令输出写进去（上限 6000 字，会自动折叠中间）。\n"
                     + "- 每次开始代理会自动带上记忆，不需要你重复问。";
+        }
+        if (k.equals("digest")) {
+            return "digest：把当前对话最近若干条归档进长期记忆，跨对话留下要点。\n"
+                    + "- ‹digest n=\"30\"/› 归档最近 30 条；不写 n 默认 30。\n"
+                    + "- 长对话聊得久了，先归档一次再继续，免得旧内容占上下文；归档进记忆的内容下次自动带上。\n"
+                    + "- 设置页 → 长期记忆 里也有「归档最近对话」按钮，手动点同样能归档。";
+        }
+        if (k.equals("gh")) {
+            return "gh：GitHub 云端备份为可选功能，不登录不影响本软件使用；登录后可做云端备份、建仓、上传文件、发布 Release 资产。登录走个人访问令牌（PAT，带 repo 权限），在设置页 → GitHub 云端备份 里填。\n"
+                    + "- ‹gh do=\"status\"/› 看当前登录态；‹gh do=\"login\" token=\"…\"/› 保存并校验令牌。\n"
+                    + "- ‹gh do=\"repos\"/› 列出当前账号仓库（自动翻页）；‹gh do=\"new\" name=\"my-backup\" private=\"1\"/› 新建私有仓。\n"
+                    + "- ‹gh do=\"upload\" repo=\"owner/仓名\" path=\"本地路径\" remote=\"仓内路径\"/› 上传文件到仓库目录，按原始字节 base64 保存，文本和小二进制都不坏。\n"
+                    + "- ‹gh do=\"asset\" repo=\"仓名\" path=\"本地 apk/zip\" tag=\"v1.0\" asset=\"文件名.apk\"/› 上传到 Release 资产；没有同名 tag 会自动建 Release，返回下载地址。\n"
+                    + "- ‹gh do=\"releases\" repo=\"仓名\"/› 看 Release 列表和已传资产。\n"
+                    + "- 无令牌或网络不通会直接报错并带 GitHub 返回的 message，不要伪造成功；云端编译仍需凭据，先在手机上登录令牌后联调。";
+        }
+        if (k.equals("term")) {
+            return "term：多开终端会话，命令在本机执行，你和 AI 共用同一个终端面板。\n"
+                    + "- ‹term do=\"list\"/› 列会话；‹term do=\"new\" name=\"…\"/› 开新会话；‹term do=\"history\" id=\"…\"/› 看历史命令。\n"
+                    + "- ‹term do=\"run\" id=\"t1\" sec=\"60\"›命令‹/term› 跑命令，输出追加到该会话；不传 id 用默认会话，sec 改超时（默认 30，上限 300 秒）。\n"
+                    + "- 会话内 cd 会先验证目录存在再记住；export 名字=值 设的环境变量只在本会话保留；‹term do=\"del\" id=\"…\"/› 关闭；‹term do=\"clear\" id=\"…\"/› 清屏（含历史和变量）。\n"
+                    + "- 界面终端里上下方向键翻历史命令；设置页 → 终端 可手动开多会话。";
+        }
+        if (k.equals("toolchain")) {
+            return "toolchain：检测和安装本机开发工具链（node/python/git/java 等）。注意别和系统环境画像工具 ‹env› 混淆。\n"
+                    + "- ‹toolchain do=\"probe\"/› 一条命令批量列已装工具和版本；‹toolchain do=\"guide\"/› 看安装脚本。\n"
+                    + "- ‹toolchain do=\"install\"/› 检测到 pkg/apt 才真正执行安装；主安卓空间没有包管理器时只给引导脚本，不会伪造成功。";
+        }
+        if (k.equals("ext")) {
+            return "ext：公用扩展注册表，命令 / 接口 / 网页 JS 都能加，用户和 AI 都能建，建好后按名字调用。\n"
+                    + "- ‹ext do=\"list\"/› 列现有扩展；‹ext do=\"get\" name=\"…\"/› 看配置。\n"
+                    + "- ‹ext do=\"add\" kind=\"tool\" target=\"shell\" name=\"备份\" desc=\"说明\"›命令‹/ext› 加 shell 工具；target=\"http\" 配 url/method/type；target=\"js\" 正文是网页 JS。\n"
+                    + "- 加完用 ‹ext name=\"备份\"/› 直接调；‹ext do=\"enable|disable\" name=\"…\"/› 启停；‹ext do=\"del\" name=\"…\"/› 删除。\n"
+                    + "- 与脚本集分开：脚本集是注入网页的 JS 片段，ext 是软件自己可复用的命令/接口/JS 扩展。";
         }
         if (k.equals("rules")) {
             return "rules：\n"

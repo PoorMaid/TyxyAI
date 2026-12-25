@@ -8,7 +8,7 @@ public final class PageHeal {
 
     public static void anchorSave(Agent a) {
         try {
-            String u = Agent.WV == null ? null : Agent.WV.getUrl();
+            String u = Wv.url();
             if (u == null || !u.startsWith("http")) {
                 return;
             }
@@ -42,7 +42,7 @@ public final class PageHeal {
     public static String recover(Agent a) {
         StringBuilder b = new StringBuilder();
         String anchor = anchorNow(a);
-        String now = Agent.WV == null ? "" : Agent.WV.getUrl();
+        String now = Wv.url();
         if (anchor.length() == 0) {
             anchor = now;
         }
@@ -72,7 +72,7 @@ public final class PageHeal {
                 public void run() {
                     try {
                         if (Agent.WV != null) {
-                            Agent.WV.loadUrl(fa);
+                            Wv.load(fa);
                         }
                     } catch (Throwable t) {
                     }
@@ -93,7 +93,7 @@ public final class PageHeal {
                 public void run() {
                     try {
                         if (Agent.WV != null) {
-                            Agent.WV.reload();
+                            Wv.reload();
                         }
                     } catch (Throwable t) {
                     }
@@ -126,7 +126,7 @@ public final class PageHeal {
 
     public static void junk(Agent a) {
         try {
-            a.readJs("(function(){try{if(window.Tyxy&&window.Tyxy.clean){window.Tyxy.clean()}return 1}catch(e){return 0}})()", 3000);
+            a.readJs("(function(){try{if(window.Tyxy&&window.Tyxy.clearJunk){window.Tyxy.clearJunk()}else if(window.Tyxy&&window.Tyxy.clean){window.Tyxy.clean()}return 1}catch(e){return 0}})()", 4000);
         } catch (Throwable t) {
         }
     }

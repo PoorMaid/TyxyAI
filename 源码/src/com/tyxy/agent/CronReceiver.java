@@ -1,5 +1,7 @@
 package com.tyxy.agent;
 
+import com.tyxy.agent.core.Pool;
+
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -60,7 +62,7 @@ public class CronReceiver extends BroadcastReceiver {
                 return;
             }
             final PendingResult pres = goAsync();
-            new Thread(new Runnable() {
+            Pool.bg(new Runnable() {
                 public void run() {
                     String o = "";
                     try {
@@ -86,7 +88,7 @@ public class CronReceiver extends BroadcastReceiver {
                         }
                     }
                 }
-            }).start();
+            });
             return;
         }
         if (tt.startsWith("wf:")) {

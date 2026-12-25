@@ -14,7 +14,7 @@ public final class Session {
 
     public static String now() {
         try {
-            String u = Agent.WV == null ? null : Agent.WV.getUrl();
+            String u = Wv.url();
             return u == null ? "" : u;
         } catch (Throwable t) {
             return "";
@@ -132,7 +132,7 @@ public final class Session {
             public void run() {
                 try {
                     if (Agent.WV != null) {
-                        Agent.WV.loadUrl(u);
+                        Wv.load(u);
                     }
                 } catch (Throwable t) {
                 }

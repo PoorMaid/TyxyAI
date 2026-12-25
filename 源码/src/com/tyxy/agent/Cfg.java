@@ -22,6 +22,9 @@ public class Cfg {
     public boolean confirmRisky;
     public boolean autoStart = true;
     public boolean autoTakeover = true;
+    public boolean apiOnly;
+    public boolean apiYield = true;
+    public int apiWaitMs = 12000;
     public String notes = "";
     public String home = "";
 
@@ -42,6 +45,9 @@ public class Cfg {
         s.confirmRisky = sp.getBoolean("risky", true);
         s.autoStart = sp.getBoolean("autostart", true);
         s.autoTakeover = sp.getBoolean("autotake", true);
+        s.apiOnly = sp.getBoolean("apionly", false);
+        s.apiYield = sp.getBoolean("apiyield", true);
+        s.apiWaitMs = sp.getInt("apiwait", 12000);
         s.notes = sp.getString("notes", "");
         s.font = sp.getInt("font", 14);
         s.chatUrl = sp.getString("chatUrl", "");
@@ -117,6 +123,17 @@ public class Cfg {
         p(c).edit().putString("learnAll", json).apply();
     }
 
+    public static String scriptBindJson(Context c) {
+        return p(c).getString("scriptBind", "{}");
+    }
+
+    public static void scriptBindSet(Context c, String json) {
+        if (json == null) {
+            json = "{}";
+        }
+        p(c).edit().putString("scriptBind", json).apply();
+    }
+
     public static String webHis(Context c) {
         return p(c).getString("webHis", "");
     }
@@ -131,6 +148,75 @@ public class Cfg {
         p(c).edit().putString("webHis", v).apply();
     }
 
+    public static long siteLive(Context c, String host) {
+        if (host == null || host.length() == 0) {
+            return 0L;
+        }
+        try {
+            return p(c).getLong("live_" + key(host), 0L);
+        } catch (Throwable t) {
+            return 0L;
+        }
+    }
+
+    public static void siteLiveSet(Context c, String host, long at) {
+        if (host == null || host.length() == 0) {
+            return;
+        }
+        p(c).edit().putLong("live_" + key(host), at).apply();
+    }
+
+    public static String siteLiveText(Context c, String host) {
+        long t = siteLive(c, host);
+        if (t <= 0) {
+            return "";
+        }
+        try {
+            return new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA).format(new java.util.Date(t));
+        } catch (Throwable t2) {
+            return "记过";
+        }
+    }
+
+    public static String junkWords(Context c) {
+        String v = p(c).getString("junkWords", "");
+        return v == null ? "" : v;
+    }
+
+    public static void junkWordsSet(Context c, String v) {
+        if (v == null) {
+            v = "";
+        }
+        if (v.length() > 2000) {
+            v = v.substring(0, 2000);
+        }
+        p(c).edit().putString("junkWords", v).apply();
+    }
+
+    public static String junkWordsJs(Context c) {
+        String v = junkWords(c);
+        if (v.length() == 0) {
+            return "[]";
+        }
+        String[] parts = v.split("[,\uff0c\\n]");
+        StringBuilder b = new StringBuilder("[");
+        int n = 0;
+        for (int i = 0; i < parts.length; i++) {
+            String one = parts[i] == null ? "" : parts[i].trim();
+            if (one.length() == 0 || one.length() > 14) {
+                continue;
+            }
+            if (n++ > 0) {
+                b.append(',');
+            }
+            b.append(org.json.JSONObject.quote(one));
+            if (n >= 40) {
+                break;
+            }
+        }
+        return b.append(']').toString();
+    }
+
     public static String webUa(Context c) {
         String v = p(c).getString("webUa", "pc");
         return v == null || v.length() == 0 ? "pc" : v;
@@ -139,6 +225,102 @@ public class Cfg {
     public static void webUaSet(Context c, String v) {
         String s1 = "mobile".equals(v) ? "mobile" : "pc";
         p(c).edit().putString("webUa", s1).apply();
+    }
+
+    static final int FAV_MAX = 12;
+
+    public static java.util.ArrayList<String[]> favList(Context c) {
+        java.util.ArrayList<String[]> out = new java.util.ArrayList<String[]>();
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(p(c).getString("favs", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.optJSONObject(i);
+                if (o == null) {
+                    continue;
+                }
+                String u = o.optString("u", "");
+                if (u.startsWith("http")) {
+                    out.add(new String[]{o.optString("n", ""), u});
+                }
+            }
+        } catch (Throwable t) {
+        }
+        return out;
+    }
+
+    static String favHost(String u) {
+        return com.tyxy.agent.Site.host(u == null ? "" : u).toLowerCase(java.util.Locale.US);
+    }
+
+    public static boolean favHas(Context c, String home) {
+        String h = favHost(home);
+        if (h.length() == 0) {
+            return false;
+        }
+        java.util.ArrayList<String[]> l = favList(c);
+        for (int i = 0; i < l.size(); i++) {
+            if (favHost(l.get(i)[1]).equals(h)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void favAdd(Context c, String name, String home) {
+        if (home == null || !home.startsWith("http")) {
+            return;
+        }
+        java.util.ArrayList<String[]> l = favList(c);
+        String h = favHost(home);
+        for (int i = 0; i < l.size(); i++) {
+            if (favHost(l.get(i)[1]).equals(h)) {
+                return;
+            }
+        }
+        String n = name == null ? "" : name.trim();
+        if (n.length() == 0) {
+            n = h;
+        }
+        if (n.length() > 30) {
+            n = n.substring(0, 30);
+        }
+        l.add(0, new String[]{n, home.trim()});
+        while (l.size() > FAV_MAX) {
+            l.remove(l.size() - 1);
+        }
+        org.json.JSONArray a = new org.json.JSONArray();
+        for (int i = 0; i < l.size(); i++) {
+            org.json.JSONObject o = new org.json.JSONObject();
+            try {
+                o.put("n", l.get(i)[0]);
+                o.put("u", l.get(i)[1]);
+                a.put(o);
+            } catch (Throwable t) {
+            }
+        }
+        p(c).edit().putString("favs", a.toString()).apply();
+    }
+
+    public static void favDel(Context c, String home) {
+        String h = favHost(home);
+        java.util.ArrayList<String[]> l = favList(c);
+        java.util.ArrayList<String[]> out = new java.util.ArrayList<String[]>();
+        for (int i = 0; i < l.size(); i++) {
+            if (!favHost(l.get(i)[1]).equals(h)) {
+                out.add(l.get(i));
+            }
+        }
+        org.json.JSONArray a = new org.json.JSONArray();
+        for (int i = 0; i < out.size(); i++) {
+            org.json.JSONObject o = new org.json.JSONObject();
+            try {
+                o.put("n", out.get(i)[0]);
+                o.put("u", out.get(i)[1]);
+                a.put(o);
+            } catch (Throwable t) {
+            }
+        }
+        p(c).edit().putString("favs", a.toString()).apply();
     }
 
     public static String siteNote(Context c, String host) {
@@ -171,6 +353,9 @@ public class Cfg {
                 .putBoolean("risky", confirmRisky)
                 .putBoolean("autostart", autoStart)
                 .putBoolean("autotake", autoTakeover)
+                .putBoolean("apionly", apiOnly)
+                .putBoolean("apiyield", apiYield)
+                .putInt("apiwait", apiWaitMs)
                 .putString("notes", notes)
                 .putInt("font", font)
                 .putString("chatUrl", chatUrl)

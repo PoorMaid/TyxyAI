@@ -182,6 +182,11 @@ public class MainActivity extends Activity {
     volatile int progB = 0;
     volatile long progAt = 0;
     ScrollView logScroll;
+    String termCur = "";
+    int termHistIdx = -1;
+    TextView termView;
+    EditText termInput;
+    AlertDialog termDlgRef;
     TextView ball;
     FrameLayout ballLayer;
     FrameLayout stepLayer;
@@ -203,6 +208,14 @@ public class MainActivity extends Activity {
     TextView chatText;
     LinearLayout attachBox;
     LinearLayout quickBar;
+    LinearLayout featRow;
+    android.widget.HorizontalScrollView featHs;
+    android.widget.HorizontalScrollView crewBar;
+    LinearLayout crewBarRow;
+    volatile String chatFocus = "";
+    volatile String crewBarSig = "";
+    volatile boolean featBusy;
+    String featSig = "";
     TextView statusDot;
     android.net.Uri pendingCam;
     ArrayList<String> pending = new ArrayList<String>();
@@ -221,6 +234,10 @@ public class MainActivity extends Activity {
     static final int SUB = 0xFF8FA6B2;
     static final int REQ_FILE = 3001;
     static final int REQ_VOICE = 7003;
+    static final int REQ_GH_ZIP = 7010;
+    static final int REQ_GH_UP = 7011;
+    static final int REQ_GH_ASSET = 7012;
+    EditText ghPathField;
 
     int dp(float v) {
         return (int) (getResources().getDisplayMetrics().density * v + 0.5f);
@@ -430,7 +447,7 @@ public class MainActivity extends Activity {
             appendLog("接着上次的对话：" + back);
         }
 
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 try {
                     Exec.probeRoot();
@@ -440,7 +457,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     public void run() {
                         appendLog("启动完成 · " + Perm.describe(MainActivity.this));
-                        appendLog("首次用：在网页里登录 DeepSeek，登录状态会记住");
+                        appendLog(firstRunTip());
                         if (!r) {
                             appendLog("没有 root：命令以普通 shell 跑，pm/am 等系统命令会被拒");
                         }
@@ -453,7 +470,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-probe").start();
+        }, "tyxy-probe");
 
         ui.postDelayed(new Runnable() {
             public void run() {
@@ -466,8 +483,12 @@ public class MainActivity extends Activity {
     }
 
     String uaNow() {
+        if (!onMain()) {
+            String u = com.tyxy.agent.core.Wv.uaNow();
+            return u != null && u.length() > 0 ? u : cfg.ua;
+        }
         try {
-            return wv.getSettings().getUserAgentString();
+            return wv == null ? cfg.ua : wv.getSettings().getUserAgentString();
         } catch (Throwable t) {
             return cfg.ua;
         }
@@ -1308,7 +1329,7 @@ public class MainActivity extends Activity {
         webInfo.setTextSize(11);
         webInfo.setSingleLine(true);
         webInfo.setPadding(dp(6), dp(2), dp(6), 0);
-        webInfo.setText("独立浏览页 · 和对话站点同时开着；点这行看「点不动」诊断");
+        webInfo.setText("AI 浏览器 · 和对话站点同时开着；点这行看「点不动」诊断");
 
         webTabsBtn = webBtn("▤", 30);
         webTabsBtn.setTextSize(13);
@@ -1592,7 +1613,7 @@ public class MainActivity extends Activity {
         et.setTextColor(0xFFE6F2EC);
         et.setHintTextColor(0xFF6F8794);
         new android.app.AlertDialog.Builder(this)
-                .setTitle("打开独立浏览页")
+                .setTitle("打开 AI 浏览器")
                 .setMessage("这一页和对话站点同时开着，互不影响。开好以后可以让 AI 读它、点它、翻它。")
                 .setView(et)
                 .setPositiveButton("打开", new DialogInterface.OnClickListener() {
@@ -1629,7 +1650,7 @@ public class MainActivity extends Activity {
                         }
                         webAnsShow("找「" + kw + "」…");
                         final String fk = kw;
-                        new Thread(new Runnable() {
+                        com.tyxy.agent.core.Pool.bg(new Runnable() {
                             public void run() {
                                 String r = Agent.unquote(readJsFrom(bw,
                                         "(function(){try{var r=window.find(" + jsLit(fk) + ");"
@@ -1645,7 +1666,7 @@ public class MainActivity extends Activity {
                                     }
                                 });
                             }
-                        }, "tyxy-webfind").start();
+                        }, "tyxy-webfind");
                     }
                 })
                 .setNegativeButton("关", null)
@@ -1659,7 +1680,7 @@ public class MainActivity extends Activity {
         }
         webAnsShow("正在取正文准备保存…");
         final String u0 = webUrlNow;
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 String t0 = Agent.unquote(readJsFrom(bw,
                         "(function(){try{return Tyxy.pageText(20000)}catch(e){return 'err:'+e}})()", 12000));
@@ -1677,7 +1698,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-websave").start();
+        }, "tyxy-websave");
     }
 
     void webHisDlg() {
@@ -1807,6 +1828,9 @@ public class MainActivity extends Activity {
                 String t4 = Agent.unquote(readJsFrom(bw,
                         "return String(document.querySelectorAll('input,textarea,[contenteditable=true]').length)", 5000));
                 sb.append("输入框：").append(t4 == null ? "数不到" : (t4 + " 个")).append("\n");
+                String t5 = Agent.unquote(readJsFrom(bw,
+                        "(function(){try{return Tyxy.blockList()}catch(e){return 'err:'+e}})()", 6000));
+                sb.append("挡路浮层：").append(t5 == null ? "读不到（脚本没挂上）" : t5).append("\n");
                 try {
                     android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
                     android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
@@ -1823,7 +1847,188 @@ public class MainActivity extends Activity {
                 sb.append("· mini=true：用的是精简脚本，功能少但能用；想要全功能就重载一次\n");
                 sb.append("· 正文字数 0 但页面有内容：多半是前端还没渲染完，等两秒再体检\n");
                 sb.append("· 输入框 0 个却想填表：那页确实没有输入框，或藏在 iframe 里\n");
+                sb.append("· 挡路浮层的 count 大于 0：发不出去先 page do=\"junk\" 清一轮，清完再 blocklist 复查\n");
         return sb.toString();
+    }
+
+    int rescueCount = 0;
+
+    void uiWait(Runnable r, long ms) {
+        if (r == null) {
+            return;
+        }
+        if (onMain()) {
+            try {
+                r.run();
+            } catch (Throwable t) {
+            }
+            return;
+        }
+        final java.util.concurrent.CountDownLatch cd = new java.util.concurrent.CountDownLatch(1);
+        final Runnable job = r;
+        try {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        job.run();
+                    } catch (Throwable t) {
+                    } finally {
+                        cd.countDown();
+                    }
+                }
+            });
+            cd.await(ms > 0 ? ms : 4000L, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (Throwable t) {
+        }
+    }
+
+    String probeInputNow() {
+        String st = Agent.unquote(readJsFrom(wv, "(function(){try{"
+                + "if(!window.Tyxy){return 'n-script';}"
+                + "var t=document.querySelector('textarea,input[type=text],[contenteditable=\"true\"],div[role=\"textbox\"]');"
+                + "if(!t){return 'n';}"
+                + "var r=t.getBoundingClientRect();"
+                + "if(r.width<12||r.height<8){return 's';}"
+                + "return 'y';"
+                + "}catch(e){return 'e';}})()", 4000));
+        return st == null ? "" : st;
+    }
+
+    String rescueBuild() {
+        StringBuilder sb = new StringBuilder();
+        if (wv == null) {
+            return "对话页还没起来，先回对话页等它加载完";
+        }
+        String cj = Agent.unquote(readJsFrom(wv,
+                "(function(){try{return String(Tyxy&&Tyxy.clearJunk?Tyxy.clearJunk():'脚本没挂上')}catch(e){return 'err:'+e}})()", 7000));
+        sb.append("① 清挡路浮层：").append(cj == null || cj.length() == 0 ? "没回话" : cj);
+        String p1 = probeInputNow();
+        sb.append("\n② 输入框：").append(explainProbe(p1));
+        boolean ok = p1.indexOf("y") >= 0;
+        if (!ok) {
+            uiWait(new Runnable() {
+                public void run() {
+                    inject();
+                }
+            }, 6000L);
+            try {
+                Thread.sleep(1700L);
+            } catch (Throwable t) {
+            }
+            String p2 = probeInputNow();
+            sb.append("\n③ 重挂脚本后再看：").append(explainProbe(p2));
+            ok = p2.indexOf("y") >= 0;
+        } else {
+            sb.append("\n③ 不用重挂脚本");
+        }
+        if (!ok) {
+            uiWait(new Runnable() {
+                public void run() {
+                    try {
+                        wv.reload();
+                    } catch (Throwable t) {
+                        appendLog("重载失败：" + t);
+                    }
+                }
+            }, 6000L);
+            sb.append("\n④ 还是没输入框，已经把页面重载了。等 3~5 秒再发，登录状态不动");
+        } else {
+            sb.append("\n④ 输入框在，直接发下一句就行");
+        }
+        rescueCount++;
+        sb.append("\n（这台机器第 ").append(rescueCount).append(" 次用急救）");
+        sb.append("\n还是发不出去就 <page do=\"diag\"/> 看报告，或者换一站试");
+        return sb.toString();
+    }
+
+    String explainProbe(String p) {
+        if (p == null || p.length() == 0) {
+            return "读不到（脚本没回话）";
+        }
+        if (p.indexOf("n-script") >= 0) {
+            return "页面里没有我们的脚本，正在重挂";
+        }
+        if (p.indexOf("n") >= 0) {
+            return "这一页没有输入框（可能不是对话页，或还在加载）";
+        }
+        if (p.indexOf("s") >= 0) {
+            return "输入框在，但被压成 0 尺寸（多半被浮层盖着）";
+        }
+        if (p.indexOf("e") >= 0) {
+            return "脚本报错";
+        }
+        return "正常";
+    }
+
+    void rescuePage() {
+        if (wv == null) {
+            toastMsg("对话页还没起来");
+            return;
+        }
+        chatAdd("系统", "开始急救：清挡路浮层 → 看输入框 → 不行重挂脚本 → 再不行重载页面。");
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
+            public void run() {
+                final String rep = rescueBuild();
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        chatAdd("系统", "急救结果：\n" + rep);
+                        toastMsg("急救完成");
+                    }
+                });
+            }
+        }, "tyxy-rescue");
+    }
+
+    String junkWordsInfo() {
+        String v = Cfg.junkWords(this);
+        if (v == null || v.trim().length() == 0) {
+            return "现在只有内置的（取消/关闭/跳过/仅限必要项/全部接受…）";
+        }
+        String one = v.replace("\n", " / ");
+        if (one.length() > 30) {
+            one = one.substring(0, 30) + "…";
+        }
+        return "已加 " + v.split("[,\uff0c\\n]").length + " 个：" + one;
+    }
+
+    void junkWordsDlg() {
+        final EditText et = new EditText(this);
+        et.setTextSize(12.5f);
+        et.setTextColor(TXT);
+        et.setHintTextColor(0xFF6F8A86);
+        et.setHint("一行一个，或用逗号分开：关闭,我知道了,以后再说");
+        et.setMinLines(5);
+        et.setMaxLines(12);
+        et.setText(Cfg.junkWords(this));
+        et.setBackground(Style.round(0x1A3DDC97, dp(12), dp(1), 0x333DDC97));
+        et.setPadding(dp(12), dp(8), dp(12), dp(8));
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(14), dp(10), dp(14), dp(6));
+        TextView tip = Style.label(this, "碰到新站点的弹层关不掉时，把那个按钮上的字加进来（最多 14 个字一个词）。"
+                + "\n只会点浮在页面上的那一层，正文里的同名按钮不碰；删除/支付/订阅这类危险词永远不点。", 10.5f, 0xFF6F8A86);
+        tip.setPadding(dp(2), 0, dp(2), dp(8));
+        box.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+        box.addView(et, new LinearLayout.LayoutParams(-1, -2));
+        new AlertDialog.Builder(this)
+                .setTitle("挡路浮层按钮词")
+                .setView(box)
+                .setPositiveButton("存下来", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        Cfg.junkWordsSet(MainActivity.this, et.getText().toString());
+                        inject();
+                        toastMsg("存好了，脚本已重挂，当前页立刻按新词清场");
+                    }
+                })
+                .setNeutralButton("清空", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        Cfg.junkWordsSet(MainActivity.this, "");
+                        inject();
+                        toastMsg("已清空，只用内置词");
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     void webDiagFull() {
@@ -1832,7 +2037,7 @@ public class MainActivity extends Activity {
             return;
         }
         webAnsShow("正在全项诊断…");
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final String rep = webDiagBuild();
                 runOnUiThread(new Runnable() {
@@ -1844,7 +2049,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-webdiag").start();
+        }, "tyxy-webdiag");
     }
 
     void webReadDlg() {
@@ -1852,7 +2057,7 @@ public class MainActivity extends Activity {
             toastMsg("浏览页还没建起来");
             return;
         }
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 String t0 = Agent.unquote(readJsFrom(bw,
                         "(function(){try{return Tyxy.pageText(2400)}catch(e){return 'err:'+e}})()", 8000));
@@ -1867,7 +2072,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-webread2").start();
+        }, "tyxy-webread2");
     }
 
     void webClean() {
@@ -1876,7 +2081,7 @@ public class MainActivity extends Activity {
             return;
         }
         webAnsShow("正在提取正文…");
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 String ti = Agent.unquote(readJsFrom(bw, "return String(document.title||'')", 5000));
                 String t = Agent.unquote(readJsFrom(bw,
@@ -1902,7 +2107,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-webclean").start();
+        }, "tyxy-webclean");
     }
 
     void webSiteDlg() {
@@ -1929,7 +2134,7 @@ public class MainActivity extends Activity {
             return;
         }
         webAnsShow("正在体检这一页…");
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 StringBuilder sb = new StringBuilder();
                 sb.append("地址：").append(webUrlNow).append("\n");
@@ -1961,7 +2166,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-webtest").start();
+        }, "tyxy-webtest");
     }
 
     void webJsDlg() {
@@ -2025,7 +2230,7 @@ public class MainActivity extends Activity {
             return;
         }
         webAnsShow("脚本执行中…");
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final String r = Agent.unquote(readJsFrom(bw,
                         "(function(){try{" + c + "\n}catch(e){return 'err:'+e}})()", 9000));
@@ -2040,7 +2245,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-webjs").start();
+        }, "tyxy-webjs");
     }
 
     void webNote(String s) {
@@ -2123,7 +2328,7 @@ public class MainActivity extends Activity {
         } catch (Throwable t) {
             webAnsSeen = "";
         }
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 String body = "";
                 try {
@@ -2139,7 +2344,7 @@ public class MainActivity extends Activity {
                     body = body.substring(0, 2600) + "…";
                 }
                 StringBuilder sb = new StringBuilder();
-                sb.append("【独立浏览页】我在另一个浏览器里看这个页面，你可以在后台帮我，也可以直接用 page 工具动它。\n");
+                sb.append("【AI 浏览器】我在另一个浏览器里看这个页面，你可以在后台帮我，也可以直接用 page 工具动它。\n");
                 sb.append("地址：").append(fu).append("\n");
                 if (body.length() > 0) {
                     sb.append("页面正文（节选）：\n").append(body).append("\n");
@@ -2147,7 +2352,7 @@ public class MainActivity extends Activity {
                     sb.append("（正文没读到：可以自己用 page do=\"read\" 再看一次）\n");
                 }
                 sb.append("\n我的要求：").append(fq).append("\n");
-                sb.append("\n提示：page 只作用于这个独立浏览页，不影响对话站点；要它看就用 read/html/links，要它动就用 click/type/send/js，要它盖字就用 overlay。");
+                sb.append("\n提示：page 只作用于这个 AI 浏览器，不影响对话站点；要它看就用 read/html/links，要它动就用 click/type/send/js，要它盖字就用 overlay。");
                 final String msg = sb.toString();
                 runOnUiThread(new Runnable() {
                     public void run() {
@@ -2156,7 +2361,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }).start();
+        });
     }
 
     void webAnsWatch() {
@@ -2241,7 +2446,7 @@ public class MainActivity extends Activity {
                     }
                 } else if (w == 2) {
                     final String u0 = webUrlNow;
-                    new Thread(new Runnable() {
+                    com.tyxy.agent.core.Pool.bg(new Runnable() {
                         public void run() {
                             final String t = Agent.unquote(readJsFrom(bw,
                                     "(function(){try{return Tyxy.pageTitle()+String.fromCharCode(10)+Tyxy.pageText(5000)}catch(e){return 'err:'+e}})()", 9000));
@@ -2251,7 +2456,7 @@ public class MainActivity extends Activity {
                                 }
                             });
                         }
-                    }, "tyxy-webread").start();
+                    }, "tyxy-webread");
                 } else if (w == 3) {
                     webSelfTest();
                 } else if (w == 4) {
@@ -2304,20 +2509,26 @@ public class MainActivity extends Activity {
         if (v == null) {
             return;
         }
+        if (!onMain()) {
+            uiDo(new Runnable() {
+                public void run() {
+                    injectWebJs(v);
+                }
+            });
+            return;
+        }
         try {
-            InputStream in = getAssets().open("webcore.js");
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            byte[] b = new byte[8192];
-            int n;
-            while ((n = in.read(b)) > 0) {
-                bo.write(b, 0, n);
-            }
-            in.close();
+            final String wpid = com.tyxy.agent.core.ScriptPool.bindOf(this, v.getUrl());
+            final String webcoreJs = com.tyxy.agent.core.ScriptPool.readWebcore(this, wpid);
+            final String extJs = com.tyxy.agent.core.Ext.activeJs(this, v.getUrl());
             final String fpJs = com.tyxy.agent.core.Box.jsOf(this);
             final String js = fpJs + "window.__tyxyBuild=" + org.json.JSONObject.quote(verName()) + ";"
-                    + bo.toString("UTF-8");
+                    + "window.__tyxyJunk=" + Cfg.junkWordsJs(this) + ";"
+                    + "window.__tyxyScript=" + org.json.JSONObject.quote(wpid) + ";"
+                    + webcoreJs + ";" + extJs;
             v.evaluateJavascript(js, null);
-            appendLog("浏览页工具脚本已下发（纯工具版，不动页面）");
+            appendLog("浏览页工具脚本已下发（纯工具版，不动页面）"
+                    + (com.tyxy.agent.core.ScriptPool.BASE.equals(wpid) ? "" : " · 脚本集 " + wpid));
             v.postDelayed(new Runnable() {
                 public void run() {
                     try {
@@ -2327,7 +2538,18 @@ public class MainActivity extends Activity {
                                         if (r != null && r.indexOf("ok") >= 0) {
                                             return;
                                         }
-                                        injectWebMini(v);
+                                        if (!com.tyxy.agent.core.ScriptPool.BASE.equals(wpid)) {
+                                            try {
+                                                String baseWeb = com.tyxy.agent.core.ScriptPool.readWebcore(MainActivity.this,
+                                                        com.tyxy.agent.core.ScriptPool.BASE);
+                                                v.evaluateJavascript("window.__tyxyScript=" + org.json.JSONObject.quote(com.tyxy.agent.core.ScriptPool.BASE)
+                                                        + ";" + baseWeb, null);
+                                            } catch (Throwable t) {
+                                                injectWebMini(v);
+                                            }
+                                        } else {
+                                            injectWebMini(v);
+                                        }
                                     }
                                 });
                     } catch (Throwable t) {
@@ -2344,19 +2566,20 @@ public class MainActivity extends Activity {
     }
 
     void injectWebMini(final WebView v) {
+        if (v != null && !onMain()) {
+            uiDo(new Runnable() {
+                public void run() {
+                    injectWebMini(v);
+                }
+            });
+            return;
+        }
         if (v == null) {
             return;
         }
         try {
-            InputStream in = getAssets().open("webmini.js");
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            byte[] b = new byte[8192];
-            int n;
-            while ((n = in.read(b)) > 0) {
-                bo.write(b, 0, n);
-            }
-            in.close();
-            v.evaluateJavascript("window.__tyxyWeb=1;" + bo.toString("UTF-8"), null);
+            String miniJs = com.tyxy.agent.core.ScriptPool.readMini(this);
+            v.evaluateJavascript("window.__tyxyWeb=1;" + miniJs, null);
             appendLog("浏览页用精简脚本（完整脚本没挂上，功能仍可用）");
             if (webInfo != null) {
                 webInfo.setText("精简脚本已挂上 · 读/点/填/翻/贴都能用");
@@ -2436,7 +2659,7 @@ public class MainActivity extends Activity {
                     }
                 }, 2600L);
                 final String lu = url;
-                new Thread(new Runnable() {
+                com.tyxy.agent.core.Pool.bg(new Runnable() {
                     public void run() {
                         try {
                             Thread.sleep(3000);
@@ -2444,7 +2667,7 @@ public class MainActivity extends Activity {
                         }
                         learnRestore(lu);
                     }
-                }, "tyxy-learnrestore").start();
+                }, "tyxy-learnrestore");
                 try {
                     Site st0 = Site.of(url);
                     if (st0 != null && !"cus".equals(st0.code)) {
@@ -2529,7 +2752,7 @@ public class MainActivity extends Activity {
                 final String loaded = url;
                 view.postDelayed(new Runnable() {
                     public void run() {
-                        new Thread(new Runnable() {
+                        com.tyxy.agent.core.Pool.bg(new Runnable() {
                     public void run() {
                         try {
                             if (Agent.I == null) {
@@ -2541,20 +2764,31 @@ public class MainActivity extends Activity {
                                 len = Integer.parseInt(n == null ? "-1" : n.replace("\"", ""));
                             } catch (Throwable t) {
                             }
+                            int pr = com.tyxy.agent.core.Wv.progress();
+                            if (pr < 100 || len < 0) {
+                                return;
+                            }
+                            String chRaw = Agent.I.readJs(
+                                    "(window.Tyxy&&window.Tyxy.challenge)?String(window.Tyxy.challenge()):''");
+                            String ch = chRaw == null ? "" : chRaw.replace("\"", "").trim();
+                            if (ch.length() > 0) {
+                                appendLog("这一站：" + ch + "（不是页面坏了，先等它过）");
+                                return;
+                            }
                             if (len >= 0 && len < 40) {
-                                appendLog("页面几乎是空的（正文 " + len + " 字符），可能 WebView 内核太旧或页面被拦");
+                                appendLog("页面几乎是空的（正文 " + len + " 字符，加载已 " + pr + "%），可能 WebView 内核太旧或页面被拦");
                                 if (!Cfg.UA_AUTO.equals(cfg.ua)) {
                                     cfg.ua = Cfg.UA_AUTO;
                                     cfg.save(MainActivity.this);
-                                    wv.getSettings().setUserAgentString(resolveUa());
+                                    com.tyxy.agent.core.Wv.ua(resolveUa());
                                     appendLog("已自动切到内核 UA 并重载一次：" + resolveUa());
-                                    wv.reload();
+                                    com.tyxy.agent.core.Wv.reload();
                                 }
                             }
                         } catch (Throwable t) {
                         }
                     }
-                        }, "tyxy-blank").start();
+                        }, "tyxy-blank");
                     }
                 }, 8000L);
             }
@@ -2919,7 +3153,7 @@ public class MainActivity extends Activity {
         }), lp(1));
         r2.addView(btn("设置", SUB, new View.OnClickListener() {
             public void onClick(View v) {
-                settingsDlg();
+                settingsPage();
             }
         }), lp(1));
         p.addView(r2, new LinearLayout.LayoutParams(-1, dp(36)));
@@ -3103,14 +3337,14 @@ public class MainActivity extends Activity {
         if (!Crash.fresh(this)) {
             return;
         }
-        chatAdd("系统", "上次运行崩过一次，我把原因记下来了。这次装的是新版本，如果还崩，把下面这份发我。");
-        Sheet.list(this, "上次闪退了", "记录在 " + Crash.path(this), new String[]{"看完整堆栈", "复制给开发者", "清掉这条记录"}, new DialogInterface.OnClickListener() {
+        chatAdd("系统", "上次运行崩过一次，原因已记录。若仍复现，可复制后在关于页通过反馈邮箱联系作者。");
+        Sheet.list(this, "上次闪退了", "记录在 " + Crash.path(this), new String[]{"看完整堆栈", "复制后反馈作者", "清掉这条记录"}, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
                 if (w == 0) {
                     sheetDlg("上次崩溃记录", cl);
                 } else if (w == 1) {
                     clipSet(cl);
-                    Toast.makeText(MainActivity.this, "已复制，直接发给我就行", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "已复制，可在关于页联系作者邮箱反馈", Toast.LENGTH_SHORT).show();
                 } else {
                     Crash.clearLog(MainActivity.this);
                     Toast.makeText(MainActivity.this, "已清掉", Toast.LENGTH_SHORT).show();
@@ -3124,9 +3358,11 @@ public class MainActivity extends Activity {
                 "工具箱（算/单位/密码/空间/录音/自检）",
                 "新对话（换一个干净的）",
                 "历史对话",
-                "独立浏览页（AI 可在旁边帮忙）",
+                "AI 浏览器（可在旁协助）",
                 "切到网页界面",
                 "网页体检",
+                "本地 API 接口（把这一站变成 OpenAI 兼容服务）",
+                "编队（让几个站点的 AI 一起干）",
                 "授权中心",
                 "诊断与日志",
                 "分享守卫（拦了多少次）",
@@ -3153,16 +3389,20 @@ public class MainActivity extends Activity {
                 } else if (w == 5) {
                     webHealthDlg();
                 } else if (w == 6) {
-                    permDlg();
+                    apiPage();
                 } else if (w == 7) {
-                    diagnoseDlg();
+                    crewPage();
                 } else if (w == 8) {
-                    shareGuardDlg();
+                    permDlg();
                 } else if (w == 9) {
-                    setBallHidden(!getSharedPreferences("cfg", MODE_PRIVATE).getBoolean("ballhide", false));
+                    diagnoseDlg();
                 } else if (w == 10) {
-                    clearChatDlg();
+                    shareGuardDlg();
                 } else if (w == 11) {
+                    setBallHidden(!getSharedPreferences("cfg", MODE_PRIVATE).getBoolean("ballhide", false));
+                } else if (w == 12) {
+                    clearChatDlg();
+                } else if (w == 13) {
                     settingsPage();
                 }
             }
@@ -3533,7 +3773,7 @@ public class MainActivity extends Activity {
         }));
         quick.addView(chip("截图", new View.OnClickListener() {
             public void onClick(View x) {
-                sendQuick("截个图发我看看当前屏幕");
+                sendQuick("截取当前屏幕看看");
             }
         }));
         quick.addView(chip("读屏", new View.OnClickListener() {
@@ -3612,6 +3852,11 @@ public class MainActivity extends Activity {
                 webCheckDlg();
             }
         }));
+        quick.addView(chip("急救", new View.OnClickListener() {
+            public void onClick(View x) {
+                rescuePage();
+            }
+        }));
         quick.addView(chip("清屏", new View.OnClickListener() {
             public void onClick(View x) {
                 msgBox.removeAllViews();
@@ -3621,6 +3866,46 @@ public class MainActivity extends Activity {
                 chatAdd("系统", "已清空屏幕，存档还在（要连存档清用「更多 → 清空对话」）");
             }
         }));
+        quick.addView(chip("API", new View.OnClickListener() {
+            public void onClick(View x) {
+                apiPage();
+            }
+        }));
+        quick.addView(chip("出图", new View.OnClickListener() {
+            public void onClick(View x) {
+                artPromptDlg();
+            }
+        }));
+        quick.addView(chip("编队", new View.OnClickListener() {
+            public void onClick(View x) {
+                crewPage();
+            }
+        }));
+        crewBarRow = new LinearLayout(this);
+        crewBarRow.setOrientation(LinearLayout.HORIZONTAL);
+        crewBarRow.setPadding(dp(8), 0, dp(8), 0);
+        crewBar = new android.widget.HorizontalScrollView(this);
+        crewBar.setHorizontalScrollBarEnabled(false);
+        crewBar.setFillViewport(false);
+        crewBar.addView(crewBarRow, new android.widget.FrameLayout.LayoutParams(-2, dp(30)));
+        crewBar.setVisibility(View.GONE);
+        v.addView(crewBar, new LinearLayout.LayoutParams(-1, dp(30)));
+        featRow = new LinearLayout(this);
+        featRow.setOrientation(LinearLayout.HORIZONTAL);
+        featRow.setPadding(dp(8), 0, dp(8), 0);
+        featHs = new android.widget.HorizontalScrollView(this);
+        featHs.setHorizontalScrollBarEnabled(false);
+        featHs.setFillViewport(false);
+        featHs.addView(featRow, new android.widget.FrameLayout.LayoutParams(-2, dp(32)));
+        featHs.setVisibility(View.GONE);
+        v.addView(featHs, new LinearLayout.LayoutParams(-1, dp(32)));
+        ui.postDelayed(new Runnable() {
+            public void run() {
+                featRefresh();
+                ui.postDelayed(this, 6000L);
+            }
+        }, 3200L);
+
         android.widget.HorizontalScrollView hsv = new android.widget.HorizontalScrollView(this);
         hsv.setHorizontalScrollBarEnabled(false);
         hsv.setFillViewport(false);
@@ -3720,7 +4005,7 @@ public class MainActivity extends Activity {
 
         if (!pollStarted) {
             pollStarted = true;
-            new Thread(new Runnable() {
+            com.tyxy.agent.core.Pool.bg(new Runnable() {
                 public void run() {
                     try {
                         Thread.sleep(6000);
@@ -3737,7 +4022,7 @@ public class MainActivity extends Activity {
                         }
                     }
                 }
-            }, "tyxy-poll").start();
+            }, "tyxy-poll");
         }
         return v;
     }
@@ -3860,6 +4145,19 @@ public class MainActivity extends Activity {
         }
     }
 
+    String siteSetTag(String host) {
+        try {
+            String sid = com.tyxy.agent.core.ScriptPool.bindOf(this, host);
+            com.tyxy.agent.core.ScriptPool.Meta sm = com.tyxy.agent.core.ScriptPool.meta(this, sid);
+            if (sm == null || sm.base) {
+                return "";
+            }
+            return "　〔" + sm.name + "〕";
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     String siteMark(String host) {
         String n = Cfg.siteNote(this, host);
         if (n.length() == 0) {
@@ -3880,28 +4178,283 @@ public class MainActivity extends Activity {
 
     void siteDlg() {
         final Site[] all = Site.all();
-        final String[] items = new String[all.length + 3];
-        for (int i = 0; i < all.length; i++) {
-            String nt = Site.note(all[i].home);
-            items[i] = all[i].name + "　" + Site.host(all[i].home) + siteMark(Site.host(all[i].home))
-                    + (nt.length() > 0 ? "　" + nt : "");
+        final java.util.ArrayList<String[]> fav = Cfg.favList(this);
+        final String curHost = Site.host(Site.home(this));
+        final java.util.List<Sheet.Card> cards = new java.util.ArrayList<Sheet.Card>();
+        cards.add(new Sheet.Card("独立空间 / 电脑环境 / 本地 API", "身份、桌面形态、本地 API 都在设置里",
+                new String[]{"打开设置"},
+                new Runnable[]{ new Runnable() { public void run() { settingsPage(); } } },
+                new boolean[]{true}));
+        if (fav.size() > 0) {
+            cards.add(new Sheet.Card("我的常用站 · " + fav.size(), ""));
+            for (int i = 0; i < fav.size(); i++) {
+                final String n = fav.get(i)[0], u = fav.get(i)[1], h = Site.host(u);
+                cards.add(siteCard(n, u, h, h.equals(curHost), new Runnable() {
+                    public void run() { favMenu(n, u); }
+                }));
+            }
         }
-        items[all.length] = "自定义网址…";
-        items[all.length + 1] = "独立空间（换一台机器的身份）… 现在：" + com.tyxy.agent.core.Box.current(this);
-        items[all.length + 2] = "电脑环境（桌面身份 · 拿站点完整版）… 现在：" + (com.tyxy.agent.core.Box.isDesk(this, com.tyxy.agent.core.Box.current(this)) ? "开" : "关");
-        Sheet.list(this, "对话站点 · " + all.length + " 个",
-                "现在：" + Site.label(this) + "\n点一个站点，会问你是直接切过去，还是切过去顺手校准（认输入框、发送键、回复区）。\n换站点不删记录，这一边显示的内容不跟着清。\n✓ 上次自检通了　× 上次脚本没挂上　! 上次没就绪",
-                items, new DialogInterface.OnClickListener() {
+        cards.add(new Sheet.Card("换站点", ""));
+        int last = -1;
+        for (int i = 0; i < all.length; i++) {
+            final int fi = i;
+            int t = Site.tier(all[i].home);
+            if (t != last) {
+                last = t;
+                int n = 0;
+                for (int j = 0; j < all.length; j++) {
+                    if (Site.tier(all[j].home) == t) {
+                        n++;
+                    }
+                }
+                cards.add(new Sheet.Card(Site.tierName(t) + " · " + n + " 个", ""));
+            }
+            final String home = all[i].home;
+            final String h = Site.host(home);
+            cards.add(siteCard(all[i].name, home, h, h.equals(curHost), new Runnable() {
+                public void run() { siteMenu(fi); }
+            }));
+        }
+        cards.add(new Sheet.Card("自定义网站网址", "填入任意 AI 对话页网址",
+                new String[]{"添加"},
+                new Runnable[]{ new Runnable() { public void run() { siteCustom(); } } },
+                new boolean[]{true}));
+        Sheet.cards(this, "对话站点 · " + all.length + " 个",
+                "现在：" + Site.label(this)
+                        + "\n排在前面的都能直接聊，要登录的排中间，打不开的和要梯子的排最后；点卡片看详情，按钮直接操作。",
+                cards);
+    }
+
+    Sheet.Card siteCard(String name, String home, final String host, boolean current, final Runnable open) {
+        String nt = "";
+        int t = Site.tier(home);
+        if (t != Site.T_FREE) {
+            nt = Site.note(home);
+            if (t == Site.T_BLOCK) {
+                nt = Site.tip(home);
+                if (nt.length() > 26) {
+                    nt = nt.substring(0, 26) + "…";
+                }
+            }
+        }
+        String sub = host + siteMark(host) + siteSetTag(host) + (current ? "　· 当前" : "")
+                + (nt.length() > 0 ? "　" + nt : "");
+        Runnable sw = new Runnable() {
+            public void run() { switchSite(home); }
+        };
+        Runnable fix = new Runnable() {
+            public void run() {
+                com.tyxy.agent.core.Pool.bg(new Runnable() {
+                    public void run() {
+                        final String r = siteTool("fix", "", "");
+                        runOnUiThread(new Runnable() {
+                            public void run() { chatAdd("系统", "校准结果：\n" + r); }
+                        });
+                    }
+                }, "tyxy-autofix");
+            }
+        };
+        Runnable pool = new Runnable() {
+            public void run() { scriptPoolPick(host); }
+        };
+        Sheet.Card c = new Sheet.Card(name, sub,
+                new String[]{"切换", "校准", "脚本集"},
+                new Runnable[]{sw, fix, pool},
+                new boolean[]{true, false, false});
+        c.open = open;
+        return c;
+    }
+
+    void fieldDlg() {
+        final String box = com.tyxy.agent.core.Box.current(this);
+        final org.json.JSONObject o = com.tyxy.agent.core.Box.now(this).toJson();
+        final String[] keys = new String[]{"ua", "model", "android", "chrome", "sw", "sh", "dpr", "cores", "mem", "plat", "touch", "uap", "uapv", "gpu"};
+        String[] names = new String[]{"UA（整条）", "机型", "Android 版本", "Chrome 主版本", "屏宽", "屏高", "像素比 dpr", "CPU 核数", "内存 G", "navigator.platform", "触摸点数", "UA-CH platform", "platformVersion", "GPU 串"};
+        String[] it = new String[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            String v = o.optString(keys[i], "");
+            if (v.length() > 34) {
+                v = v.substring(0, 34) + "…";
+            }
+            it[i] = names[i] + "：" + v;
+        }
+        Sheet.list(this, "手改身份 · " + box, "点一项改一项，改完只固定这一项，其余还是自动生成的那台。\n全部清掉用上一页最后一项。",
+                it, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
-                        if (w >= 0 && w < all.length) {
-                            siteMenu(w);
-                        } else if (w == all.length) {
-                            siteCustom();
-                        } else if (w == all.length + 2) {
-                            shapeDlg();
-                        } else {
-                            boxDlg();
+                        final String kk = keys[w];
+                        final EditText et = new EditText(MainActivity.this);
+                        et.setSingleLine(kk.equals("ua") || kk.equals("gpu") ? false : true);
+                        et.setText(String.valueOf(o.opt(kk)));
+                        et.setTextSize(12);
+                        et.setTextColor(TXT);
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle("改 " + kk)
+                                .setView(et)
+                                .setPositiveButton("存", new DialogInterface.OnClickListener() {
+                                    public void onClick(DialogInterface d2, int w2) {
+                                        String r = com.tyxy.agent.core.Box.setField(MainActivity.this, box, kk, et.getText().toString());
+                                        toastMsg(r.length() > 80 ? r.substring(0, 80) + "…" : r);
+                                        com.tyxy.agent.core.Box.reload();
+                                        capRefresh();
+                                    }
+                                })
+                                .setNegativeButton("取消", null)
+                                .show();
+                    }
+                });
+    }
+
+    void apiDlg() {
+        final boolean on0 = com.tyxy.agent.core.Api.running();
+        String[] it = new String[]{
+                on0 ? "关掉服务" : "现在开（默认端口 " + com.tyxy.agent.core.Api.savedPort(this) + "）",
+                "改端口…",
+                "设访问密码…",
+                "复制 base_url",
+                "复制 curl 示例",
+                "浏览器打开验证页",
+                "空闲自动关…（现在：" + (com.tyxy.agent.core.Api.idleMin(this) == 0 ? "关" : com.tyxy.agent.core.Api.idleMin(this) + " 分钟") + "）",
+                "看接口清单"};
+        Sheet.list(this, "本地 API · " + (on0 ? "运行中" : "没开"),
+                com.tyxy.agent.core.Api.info(this)
+                        + "\n\n把这一站的网页 AI 变成一个 OpenAI 兼容接口，同一 Wi-Fi 下的任何 Agent（Cherry Studio、NextChat、ChatBox、别的小龙虾）填上 base_url 和 key 就能用。\n"
+                        + "一次只处理一条，网页输入框只有一个；本机 AI 正在跑的时候会返回 429，等它跑完再调。",
+                it, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        if (w == 0) {
+                            if (on0) {
+                                toastMsg(com.tyxy.agent.core.Api.stop());
+                            } else {
+                                String r = com.tyxy.agent.core.Api.start(MainActivity.this, 0);
+                                toastMsg(r.length() > 120 ? r.substring(0, 120) + "…" : r);
+                                appendLog(r);
+                            }
+                            apiDlg();
+                            return;
                         }
+                        if (w == 1) {
+                            final EditText et = new EditText(MainActivity.this);
+                            et.setSingleLine(true);
+                            et.setText(String.valueOf(com.tyxy.agent.core.Api.savedPort(MainActivity.this)));
+                            et.setTextColor(TXT);
+                            new AlertDialog.Builder(MainActivity.this)
+                                    .setTitle("API 端口")
+                                    .setMessage("1024~65500。改完要重开服务才生效。")
+                                    .setView(et)
+                                    .setPositiveButton("存", new DialogInterface.OnClickListener() {
+                                        public void onClick(DialogInterface d2, int w2) {
+                                            try {
+                                                int v = Integer.parseInt(et.getText().toString().trim());
+                                                if (v < 1024 || v > 65500) {
+                                                    toastMsg("端口要给 1024~65500");
+                                                    return;
+                                                }
+                                                com.tyxy.agent.core.Api.savePort(MainActivity.this, v);
+                                                toastMsg("端口记成 " + v + "，重开服务生效");
+                                                apiDlg();
+                                            } catch (Throwable t) {
+                                                toastMsg("不是数字");
+                                            }
+                                        }
+                                    })
+                                    .setNegativeButton("取消", null)
+                                    .show();
+                            return;
+                        }
+                        if (w == 2) {
+                            final EditText et = new EditText(MainActivity.this);
+                            et.setSingleLine(true);
+                            et.setText(com.tyxy.agent.core.Api.key(MainActivity.this));
+                            et.setHint("留空 = 不设密码");
+                            et.setTextColor(TXT);
+                            new AlertDialog.Builder(MainActivity.this)
+                                    .setTitle("访问密码")
+                                    .setMessage("设了以后调用方要带 Authorization: Bearer <密码>。局域网里建议设一个。")
+                                    .setView(et)
+                                    .setPositiveButton("存", new DialogInterface.OnClickListener() {
+                                        public void onClick(DialogInterface d2, int w2) {
+                                            com.tyxy.agent.core.Api.setKey(MainActivity.this, et.getText().toString().trim());
+                                            toastMsg("存好了");
+                                            apiDlg();
+                                        }
+                                    })
+                                    .setNegativeButton("取消", null)
+                                    .show();
+                            return;
+                        }
+                        if (w == 3) {
+                            String u = com.tyxy.agent.core.Api.base(MainActivity.this);
+                            try {
+                                android.content.ClipboardManager cb = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                                cb.setPrimaryClip(android.content.ClipData.newPlainText("base", u));
+                                toastMsg("已复制 " + u);
+                            } catch (Throwable t) {
+                            }
+                            return;
+                        }
+                        if (w == 4) {
+                            String u = com.tyxy.agent.core.Api.base(MainActivity.this);
+                            String k2 = com.tyxy.agent.core.Api.key(MainActivity.this);
+                            String curl = "curl " + u + "/chat/completions -H \"Content-Type: application/json\""
+                                    + (k2.length() > 0 ? " -H \"Authorization: Bearer " + k2 + "\"" : "")
+                                    + " -d '{\"model\":\"lizard-agent\",\"messages\":[{\"role\":\"user\",\"content\":\"你好\"}]}'";
+                            try {
+                                android.content.ClipboardManager cb = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                                cb.setPrimaryClip(android.content.ClipData.newPlainText("curl", curl));
+                                toastMsg("curl 已复制");
+                            } catch (Throwable t) {
+                            }
+                            appendLog(curl);
+                            return;
+                        }
+                        if (w == 6) {
+                            final EditText et = new EditText(MainActivity.this);
+                            et.setSingleLine(true);
+                            et.setText(String.valueOf(com.tyxy.agent.core.Api.idleMin(MainActivity.this)));
+                            et.setTextColor(TXT);
+                            new AlertDialog.Builder(MainActivity.this)
+                                    .setTitle("空闲自动关")
+                                    .setMessage("多少分钟没有请求就自动关掉服务。0 = 不自动关。\n省电，也防忘记关。")
+                                    .setView(et)
+                                    .setPositiveButton("存", new DialogInterface.OnClickListener() {
+                                        public void onClick(DialogInterface d3, int w3) {
+                                            try {
+                                                int v = Integer.parseInt(et.getText().toString().trim());
+                                                com.tyxy.agent.core.Api.setIdle(MainActivity.this, v);
+                                                toastMsg(v == 0 ? "不自动关了" : "空闲 " + v + " 分钟自动关");
+                                                apiDlg();
+                                            } catch (Throwable t) {
+                                                toastMsg("不是数字");
+                                            }
+                                        }
+                                    })
+                                    .setNegativeButton("取消", null)
+                                    .show();
+                            return;
+                        }
+                        if (w == 5) {
+                            if (!com.tyxy.agent.core.Api.running()) {
+                                toastMsg("先开服务");
+                                return;
+                            }
+                            openBrowser("http://127.0.0.1:" + com.tyxy.agent.core.Api.savedPort(MainActivity.this) + "/", true);
+                            return;
+                        }
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle("接口清单")
+                                .setMessage("GET  /v1/models\nPOST /v1/chat/completions（stream=true 走增量）\nGET  /api/state\nGET  /api/last\nPOST /api/send\nGET  /health\n\nopenai 兼容用法：base_url=" + com.tyxy.agent.core.Api.base(MainActivity.this) + "，model 随便填。")
+                                .setPositiveButton("复制全文", new DialogInterface.OnClickListener() {
+                                    public void onClick(DialogInterface d2, int w2) {
+                                        try {
+                                            android.content.ClipboardManager cb = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                                            cb.setPrimaryClip(android.content.ClipData.newPlainText("api", com.tyxy.agent.core.Api.info(MainActivity.this)));
+                                            toastMsg("已复制");
+                                        } catch (Throwable t) {
+                                        }
+                                    }
+                                })
+                                .setNegativeButton("关闭", null)
+                                .show();
                     }
                 });
     }
@@ -3909,11 +4462,20 @@ public class MainActivity extends Activity {
     void shapeDlg() {
         final String box = com.tyxy.agent.core.Box.current(this);
         final boolean d0 = com.tyxy.agent.core.Box.isDesk(this, box);
-        String[] it = new String[]{"手机身份（省内存，界面常被简化）", "电脑环境（桌面身份，站点给完整版）", "看这台机器现在的完整身份"};
+        String[] it = new String[]{"手机身份（省内存，界面常被简化）", "电脑环境（桌面身份，站点给完整版）", "手改身份（逐项自己填）…", "看这台机器现在的完整身份", "全部清掉，回到自动生成"};
         Sheet.list(this, "电脑环境 / 手机身份", "空间：「" + box + "」现在 " + (d0 ? "电脑环境" : "手机身份")
                 + "\n换形态会换掉 UA、UA-CH、platform、核数内存、屏幕、触点数、GPU 串，并重开页面；登录态不变。", it, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
                 if (w == 2) {
+                    fieldDlg();
+                    return;
+                }
+                if (w == 4) {
+                    toastMsg(com.tyxy.agent.core.Box.ovClear(MainActivity.this, box));
+                    com.tyxy.agent.core.Box.reload();
+                    return;
+                }
+                if (w == 3) {
                     new AlertDialog.Builder(MainActivity.this)
                             .setTitle("这台机器现在的身份")
                             .setMessage(com.tyxy.agent.core.Box.personaText(MainActivity.this))
@@ -4117,7 +4679,7 @@ public class MainActivity extends Activity {
                                 return;
                             }
                             toastMsg("正在切到「" + nm + "」…");
-                            new Thread(new Runnable() {
+                            com.tyxy.agent.core.Pool.bg(new Runnable() {
                                 public void run() {
                                     String r = com.tyxy.agent.core.Box.switchTo(MainActivity.this, nm);
                                     final boolean dk = com.tyxy.agent.core.Box.isDesk(MainActivity.this, nm);
@@ -4129,7 +4691,7 @@ public class MainActivity extends Activity {
                                     });
                                     chatAdd("系统", r);
                                 }
-                            }, "tyxy-box-switch").start();
+                            }, "tyxy-box-switch");
                             return;
                         }
                         if (w == nn.size()) {
@@ -4157,14 +4719,14 @@ public class MainActivity extends Activity {
                             return;
                         }
                         toastMsg("正在新建…");
-                        new Thread(new Runnable() {
+                        com.tyxy.agent.core.Pool.bg(new Runnable() {
                             public void run() {
                                 int bq = Agent.I == null ? -1 : Agent.I.quotaProbe();
                                 String r = com.tyxy.agent.core.Box.newBox(MainActivity.this, nm);
                                 String q = com.tyxy.agent.core.Box.probeQuota(MainActivity.this, bq, true);
                                 chatAdd("系统", r + "\n" + q);
                             }
-                        }, "tyxy-box-new").start();
+                        }, "tyxy-box-new");
                     }
                 })
                 .setNegativeButton("不建", null)
@@ -4215,6 +4777,16 @@ public class MainActivity extends Activity {
         }
         StringBuilder info = new StringBuilder();
         info.append("入口：").append(st.home).append('\n');
+        info.append("这一站：").append(Site.tierName(Site.tier(st.home))).append('\n');
+        String stTip = Site.tip(st.home);
+        if (stTip.length() > 0) {
+            info.append("说明：").append(stTip).append('\n');
+        }
+        info.append("档案：").append(com.tyxy.agent.site.SiteBook.brief(st.home)).append('\n');
+        String lvT = Cfg.siteLiveText(this, host);
+        info.append("这台手机上：").append(lvT.length() > 0
+                ? "真发出过、也收到过回复（" + lvT + "）"
+                : "还没真收到过回复（只验到页面结构，不算通）").append('\n');
         if (note.length() > 0) {
             info.append("上次体检：").append(note).append('\n');
         }
@@ -4230,7 +4802,11 @@ public class MainActivity extends Activity {
         if (learned0.length() > 0) {
             info.append("学到的真实入口：").append(learned0).append('\n');
         }
+        String spId = com.tyxy.agent.core.ScriptPool.bindOf(this, host);
+        com.tyxy.agent.core.ScriptPool.Meta spm = com.tyxy.agent.core.ScriptPool.meta(this, spId);
+        info.append("脚本集：").append(spm == null ? spId : spm.name).append('\n');
         info.append("现在这一站：").append(Site.label(this)).append('\n');
+        final boolean favd = Cfg.favHas(MainActivity.this, st.home);
         final String[] items = new String[]{
                 "切到这一站",
                 "切过去并立刻校准（认输入框 / 发送键 / 回复区）",
@@ -4238,7 +4814,10 @@ public class MainActivity extends Activity {
                 "忘掉这一站学过的位置（读错、发错、按键点错时用）",
                 "复制这一站的主页地址",
                 "忘掉学到的入口（想回到默认首页时用）",
-                "带着本机记录换到这一站，到了自动接着聊（接力）"
+                "带着本机记录换到这一站，到了自动接着聊（接力）",
+                "换绑这一站用的脚本集",
+                "卸下脚本集（回到基础脚本）",
+                favd ? "从常用站移除" : "★ 收藏这一站"
         };
         Sheet.list(this, st.name + "　" + host, info.toString() + "\n校准学到的位置会一直记住，换回来还在；一站只记一份，不影响别的站。",
                 items, new DialogInterface.OnClickListener() {
@@ -4250,7 +4829,7 @@ public class MainActivity extends Activity {
                             chatAdd("系统", "正在切到 " + st.name + "，页面好了我自动校准一次");
                             ui.postDelayed(new Runnable() {
                                 public void run() {
-                                    new Thread(new Runnable() {
+                                    com.tyxy.agent.core.Pool.bg(new Runnable() {
                                         public void run() {
                                             final String r = siteTool("fix", "", "");
                                             runOnUiThread(new Runnable() {
@@ -4259,11 +4838,11 @@ public class MainActivity extends Activity {
                                                 }
                                             });
                                         }
-                                    }, "tyxy-autofix").start();
+                                    }, "tyxy-autofix");
                                 }
                             }, 9000L);
                         } else if (w == 2) {
-                            new Thread(new Runnable() {
+                            com.tyxy.agent.core.Pool.bg(new Runnable() {
                                 public void run() {
                                     final String r = siteTool("fix", "", "");
                                     runOnUiThread(new Runnable() {
@@ -4272,9 +4851,9 @@ public class MainActivity extends Activity {
                                         }
                                     });
                                 }
-                            }, "tyxy-autofix").start();
+                            }, "tyxy-autofix");
                         } else if (w == 3) {
-                            new Thread(new Runnable() {
+                            com.tyxy.agent.core.Pool.bg(new Runnable() {
                                 public void run() {
                                     final String r = siteTool("forget", "", "");
                                     runOnUiThread(new Runnable() {
@@ -4283,7 +4862,7 @@ public class MainActivity extends Activity {
                                         }
                                     });
                                 }
-                            }, "tyxy-forget").start();
+                            }, "tyxy-forget");
                         } else if (w == 4) {
                             copy(st.home);
                             toastMsg("地址已复制：" + st.home);
@@ -4292,6 +4871,23 @@ public class MainActivity extends Activity {
                             chatAdd("系统", "已忘掉 " + st.name + " 学到的入口，下次从默认首页 " + st.home + " 进");
                         } else if (w == 6) {
                             relayTo(st.name, "all", true);
+                        } else if (w == 7) {
+                            scriptPoolPick(host);
+                        } else if (w == 8) {
+                            String r = com.tyxy.agent.core.ScriptPool.unbind(MainActivity.this, host);
+                            toastMsg(r);
+                            if (Agent.I != null) {
+                                inject(true);
+                            }
+                            injectWebJs();
+                        } else if (w == 9) {
+                            if (favd) {
+                                Cfg.favDel(MainActivity.this, st.home);
+                                toastMsg("已从常用站移除");
+                            } else {
+                                Cfg.favAdd(MainActivity.this, st.name, st.home);
+                                toastMsg("已收藏到常用站");
+                            }
                         }
                     }
                 });
@@ -4314,6 +4910,914 @@ public class MainActivity extends Activity {
                             return;
                         }
                         switchSite(v);
+                        if (!Cfg.favHas(MainActivity.this, v)) {
+                            Cfg.favAdd(MainActivity.this, Site.host(v), v);
+                            toastMsg("已加到常用站，下次在站点列表顶部直接点");
+                        }
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void pickSite(final String cur, final TextCb cb) {
+        final Site[] all = Site.all();
+        java.util.ArrayList<String> it = new java.util.ArrayList<String>();
+        java.util.ArrayList<Integer> map = new java.util.ArrayList<Integer>();
+        int last = -1;
+        for (int i = 0; i < all.length; i++) {
+            int t = Site.tier(all[i].home);
+            if (t != last) {
+                last = t;
+                int n = 0;
+                for (int j = 0; j < all.length; j++) {
+                    if (Site.tier(all[j].home) == t) {
+                        n++;
+                    }
+                }
+                it.add("── " + Site.tierName(t) + " · " + n + " 个 ──");
+                map.add(Integer.valueOf(-1));
+            }
+            String mark = all[i].home.equalsIgnoreCase(cur) ? " · 当前" : "";
+            it.add(all[i].name + "　" + Site.host(all[i].home) + siteSetTag(Site.host(all[i].home)) + mark);
+            map.add(Integer.valueOf(i));
+        }
+        it.add("自定义网址…");
+        map.add(Integer.valueOf(-2));
+        final String[] items = it.toArray(new String[0]);
+        final int[] idx = new int[map.size()];
+        for (int i = 0; i < map.size(); i++) {
+            idx[i] = map.get(i).intValue();
+        }
+        Sheet.list(this, "选站点", "从清单里直接挑一个，不用手敲网址；挑完还能改。", items, new DialogInterface.OnClickListener() {
+            public void onClick(DialogInterface d, int w) {
+                if (w < 0 || w >= idx.length) {
+                    return;
+                }
+                int v = idx[w];
+                if (v >= 0) {
+                    cb.on(all[v].home);
+                } else if (v == -2) {
+                    final EditText ed = new EditText(MainActivity.this);
+                    ed.setHint("https://example.com/");
+                    ed.setText(cur == null ? "" : cur);
+                    ed.setTextSize(13);
+                    ed.setSingleLine(true);
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("自定义站点首页")
+                            .setView(ed)
+                            .setPositiveButton("用这个", new DialogInterface.OnClickListener() {
+                                public void onClick(DialogInterface d2, int w2) {
+                                    String u = ed.getText().toString().trim();
+                                    if (!u.startsWith("http")) {
+                                        toastMsg("要 http:// 或 https:// 开头的完整网址");
+                                        return;
+                                    }
+                                    cb.on(u);
+                                }
+                            })
+                            .setNegativeButton("取消", null)
+                            .show();
+                }
+            }
+        });
+    }
+
+    void favMenu(final String name, final String home) {
+        String[] items = {"切到这一站", "从常用站移除"};
+        Sheet.list(this, "★ " + name + "　" + Site.host(home), home, items, new DialogInterface.OnClickListener() {
+            public void onClick(DialogInterface d, int w) {
+                if (w == 0) {
+                    switchSite(home);
+                } else if (w == 1) {
+                    Cfg.favDel(MainActivity.this, home);
+                    toastMsg("已从常用站移除");
+                    siteDlg();
+                }
+            }
+        });
+    }
+
+    String scriptTool(String d, String id, String part, String text, String host, String name, String desc,
+            String start, String len, String file, String version, String author, String upUrl, String sites) {
+        if (d == null) {
+            d = "list";
+        }
+        d = d.trim().toLowerCase();
+        if (d.equals("list")) {
+            java.util.List<com.tyxy.agent.core.ScriptPool.Meta> l = com.tyxy.agent.core.ScriptPool.list(this);
+            StringBuilder b = new StringBuilder();
+            b.append("脚本集 · ").append(l.size()).append(" 个\n");
+            for (int i = 0; i < l.size(); i++) {
+                com.tyxy.agent.core.ScriptPool.Meta m = l.get(i);
+                b.append("· ").append(m.id).append("｜").append(m.name)
+                        .append("｜对话 ").append(m.agentLines).append(" 行 · 浏览 ").append(m.webcoreLines).append(" 行")
+                        .append(m.bound > 0 ? " · 绑 " + m.bound + " 站" : "");
+                if (m.base) {
+                    b.append("（内置基础，只读）");
+                }
+                if (m.desc.length() > 0) {
+                    b.append("\n  说明：").append(m.desc);
+                }
+                b.append("\n");
+            }
+            b.append("读脚本：<script do=\"read\" id=\"…\" part=\"agent|webcore\" start=\"1\" len=\"120\"/>");
+            return b.toString();
+        }
+        if (d.equals("new")) {
+            com.tyxy.agent.core.ScriptPool.Meta mm = com.tyxy.agent.core.ScriptPool.create(this, name, desc);
+            return mm == null ? "建集失败" : "已建脚本集 " + mm.id + "（" + mm.name + "），内容从基础脚本复制起步；覆盖写用 <script do=\"write\"/>";
+        }
+        if (id == null || id.length() == 0) {
+            return "要带 id：<script do=\"" + d + "\" id=\"…\"/>";
+        }
+        String pid = com.tyxy.agent.core.ScriptPool.safeId(id);
+        boolean base = com.tyxy.agent.core.ScriptPool.BASE.equals(pid);
+        if (d.equals("rename")) {
+            if (base) {
+                return "基础集改不了名";
+            }
+            com.tyxy.agent.core.ScriptPool.rename(this, pid, name);
+            return "已改名：" + pid;
+        }
+        if (d.equals("desc") || d.equals("setdesc")) {
+            if (base) {
+                return "基础集只读";
+            }
+            com.tyxy.agent.core.ScriptPool.setDesc(this, pid, desc);
+            return "说明已存：" + pid;
+        }
+        if (d.equals("del") || d.equals("remove")) {
+            if (base) {
+                return "基础集不能删";
+            }
+            com.tyxy.agent.core.ScriptPool.remove(this, pid);
+            return "已删 " + pid + "；绑它的站点已回基础脚本";
+        }
+        if (d.equals("listparts") || d.equals("parts")) {
+            java.util.List<String> pa = com.tyxy.agent.core.ScriptPool.listParts(this, pid, partOf(part));
+            if (pa.size() == 0) {
+                return pid + "（" + partOf(part) + "）没有片段；用 <script do=\"write\" id=\"…\" part=\"" + partOf(part) + "\" file=\"01-base.js\"/>";
+            }
+            StringBuilder b = new StringBuilder(pid + " · " + partOf(part) + " 片段（按名序合并注入）：\n");
+            for (int i = 0; i < pa.size(); i++) {
+                b.append("· ").append(pa.get(i)).append("\n");
+            }
+            return b.toString();
+        }
+        if (d.equals("read")) {
+            String src;
+            if (file != null && file.trim().length() > 0) {
+                src = com.tyxy.agent.core.ScriptPool.readPartFile(this, pid, partOf(part), file.trim());
+                if (src.length() == 0) {
+                    return "没有这个片段：" + file.trim() + "（先 <script do=\"listparts\" id=\"" + pid + "\" part=\"" + partOf(part) + "\"/>）";
+                }
+            } else {
+                src = "webcore".equals(part)
+                        ? com.tyxy.agent.core.ScriptPool.readWebcore(this, pid)
+                        : com.tyxy.agent.core.ScriptPool.readAgent(this, pid);
+            }
+            String[] lines = src.split("\n");
+            int st = 1;
+            int ln = 120;
+            try {
+                st = start.length() > 0 ? Integer.parseInt(start) : 1;
+            } catch (Throwable t) {
+                st = 1;
+            }
+            try {
+                ln = len.length() > 0 ? Integer.parseInt(len) : 120;
+            } catch (Throwable t) {
+                ln = 120;
+            }
+            if (st < 1) {
+                st = 1;
+            }
+            int end = Math.min(lines.length, st - 1 + ln);
+            StringBuilder b = new StringBuilder();
+            b.append("[").append(pid).append(" ").append(part == null ? "agent" : part)
+                    .append(file != null && file.trim().length() > 0 ? " " + file.trim() : "")
+                    .append(" 第 ").append(st).append("–").append(end).append(" 行 / 共 ").append(lines.length).append(" 行]\n");
+            for (int i = st - 1; i < end; i++) {
+                b.append(lines[i]).append("\n");
+            }
+            if (end < lines.length) {
+                b.append("\n下一段：start=").append(end + 1);
+            }
+            return b.toString();
+        }
+        if (d.equals("delpart") || d.equals("removepart")) {
+            if (base) {
+                return "基础集只读";
+            }
+            if (file == null || file.trim().length() == 0) {
+                return "删片段要带 file=\"片段名.js\"；先 <script do=\"listparts\"/>";
+            }
+            boolean ok = com.tyxy.agent.core.ScriptPool.delPartFile(this, pid, partOf(part), file.trim());
+            return ok ? "已删片段 " + file.trim() : "删失败（片段不存在或为旧平铺文件）";
+        }
+        if (d.equals("write") || d.equals("append")) {
+            if (base) {
+                return "基础集只读，要改先 <script do=\"new\"/> 建一个自己的集";
+            }
+            String fn = file != null && file.trim().length() > 0 ? file.trim() : "01-custom.js";
+            boolean ok = d.equals("write")
+                    ? com.tyxy.agent.core.ScriptPool.writePartFile(this, pid, partOf(part), fn, text)
+                    : com.tyxy.agent.core.ScriptPool.appendPart(this, pid, partOf(part), text);
+            return ok ? "已存 " + pid + "（" + partOf(part) + " / " + fn + "），下次注入生效；写坏了会自动回退基础脚本" : "存失败（part 只能是 agent/webcore，片段名 ≤60 字符，文本 ≤30 万字符）";
+        }
+        if (d.equals("bind")) {
+            String h = host == null || host.trim().length() == 0
+                    ? Site.host(wv == null ? "" : wv.getUrl()) : host;
+            com.tyxy.agent.core.ScriptPool.bind(this, h, pid);
+            if (Agent.I != null) {
+                inject(true);
+            }
+            return "已把 " + h + " 绑到 " + pid + "；网页已重挂脚本";
+        }
+        if (d.equals("bound")) {
+            java.util.List<String> hs = com.tyxy.agent.core.ScriptPool.boundHosts(this, pid);
+            return hs.size() == 0 ? "没有站点绑这个集" : String.join("\n", hs);
+        }
+        if (d.equals("bindall") || d.equals("bind-all") || d.equals("mount")) {
+            return com.tyxy.agent.core.ScriptPool.bindAll(this, pid);
+        }
+        if (d.equals("unbind") || d.equals("off") || d.equals("detach")) {
+            String h = host == null || host.trim().length() == 0
+                    ? Site.host(wv == null ? "" : wv.getUrl()) : host;
+            return com.tyxy.agent.core.ScriptPool.unbind(this, h);
+        }
+        if (d.equals("update") || d.equals("refresh")) {
+            if (base) {
+                return "基础集不能联网更新。";
+            }
+            return com.tyxy.agent.core.ScriptPool.updateFromUrl(this, pid);
+        }
+        if (d.equals("meta") || d.equals("setmeta")) {
+            if (base) {
+                return "基础集只读。";
+            }
+            com.tyxy.agent.core.ScriptPool.setMeta(this, pid, name, desc, version, author, upUrl, sites);
+            return "已存集元信息：" + pid;
+        }
+        if (d.equals("updateall") || d.equals("update-all") || d.equals("refreshall")) {
+            return com.tyxy.agent.core.ScriptPool.updateAll(this);
+        }
+        return "script 动作不认识：" + d + "（list/new/rename/desc/del/listparts/read/write/append/delpart/bind/bound/bindall/unbind/update/meta/updateall）";
+    }
+
+    String partOf(String p) {
+        return "webcore".equals(p) || "js".equals(p) ? "webcore" : "agent";
+    }
+
+    String extBody(com.tyxy.agent.core.Ext.Item it) {
+        if (it == null) {
+            return "";
+        }
+        if ("http".equals(it.target)) {
+            return it.cfg.optString("body", "");
+        }
+        if ("js".equals(it.target) || com.tyxy.agent.core.Ext.KIND_JS.equals(it.kind)) {
+            return it.cfg.optString("code", "");
+        }
+        return it.cfg.optString("cmd", "");
+    }
+
+    void extSetBody(com.tyxy.agent.core.Ext.Item it, String body) {
+        if (it == null) {
+            return;
+        }
+        try {
+            if ("http".equals(it.target)) {
+                it.cfg.put("body", body);
+            } else if ("js".equals(it.target) || com.tyxy.agent.core.Ext.KIND_JS.equals(it.kind)) {
+                it.cfg.put("code", body);
+            } else {
+                it.cfg.put("cmd", body);
+            }
+            com.tyxy.agent.core.Ext.update(this, it.id, it.name, it.desc, it.cfg);
+        } catch (Throwable t) {
+        }
+    }
+
+    void extDlg() {
+        java.util.List<com.tyxy.agent.core.Ext.Item> l = com.tyxy.agent.core.Ext.list(this);
+        String[] items = new String[l.size() + 1];
+        for (int i = 0; i < l.size(); i++) {
+            com.tyxy.agent.core.Ext.Item it = l.get(i);
+            items[i] = it.name + "｜" + it.kind + "/" + it.target + (it.enabled ? "" : "（停用）")
+                    + (it.desc.length() > 0 ? " · " + it.desc : "");
+        }
+        items[l.size()] = "＋ 新建扩展";
+        Sheet.list(this, "自定义扩展",
+                "公用注册表：命令、HTTP 接口、网页 JS、附加注入脚本都加在这里；AI 用 <ext name=…/> 调，这里也能手动配。",
+                items, -1, new Sheet.Cb() {
+                    public void on(int i) {
+                        if (i < l.size()) {
+                            extItemDlg(l.get(i).id);
+                        } else {
+                            extNew();
+                        }
+                    }
+                });
+    }
+
+    void extItemDlg(final String id) {
+        final com.tyxy.agent.core.Ext.Item it = com.tyxy.agent.core.Ext.get(this, id);
+        if (it == null) {
+            toastMsg("这个扩展不在了");
+            return;
+        }
+        java.util.ArrayList<String> arr = new java.util.ArrayList<String>();
+        arr.add(it.enabled ? "停用（AI 暂时调不到）" : "启用（AI 可调）");
+        arr.add("改名");
+        arr.add("改说明");
+        arr.add("编辑" + ("http".equals(it.target) ? "接口正文" : ("js".equals(it.target) || com.tyxy.agent.core.Ext.KIND_JS.equals(it.kind) ? "脚本正文" : "命令")));
+        arr.add("看配置");
+        arr.add("删除这个扩展");
+        String[] a = arr.toArray(new String[0]);
+        Sheet.list(this, it.name, it.kind + "/" + it.target + (it.host.length() > 0 ? " · " + it.host : "")
+                + (it.desc.length() > 0 ? "\n说明：" + it.desc : ""), a, -1, new Sheet.Cb() {
+            public void on(int i) {
+                String v = a[i];
+                if (v.startsWith("停用") || v.startsWith("启用")) {
+                    com.tyxy.agent.core.Ext.setEnabled(MainActivity.this, it.id, !it.enabled);
+                    toastMsg(it.enabled ? "已停用" : "已启用");
+                    if (com.tyxy.agent.core.Ext.KIND_JS.equals(it.kind) && Agent.I != null) {
+                        inject(true);
+                    }
+                } else if (v.equals("改名")) {
+                    final EditText ed = new EditText(MainActivity.this);
+                    ed.setText(it.name);
+                    ed.setTextSize(13);
+                    new AlertDialog.Builder(MainActivity.this).setTitle("改名").setView(ed)
+                            .setPositiveButton("存", new DialogInterface.OnClickListener() {
+                                public void onClick(DialogInterface d, int w) {
+                                    com.tyxy.agent.core.Ext.update(MainActivity.this, it.id, ed.getText().toString(), it.desc, it.cfg);
+                                    toastMsg("已改名");
+                                }
+                            }).setNegativeButton("取消", null).show();
+                } else if (v.equals("改说明")) {
+                    final EditText ed = new EditText(MainActivity.this);
+                    ed.setText(it.desc);
+                    ed.setTextSize(13);
+                    ed.setSingleLine(false);
+                    new AlertDialog.Builder(MainActivity.this).setTitle("说明").setView(ed)
+                            .setPositiveButton("存", new DialogInterface.OnClickListener() {
+                                public void onClick(DialogInterface d, int w) {
+                                    com.tyxy.agent.core.Ext.update(MainActivity.this, it.id, it.name, ed.getText().toString(), it.cfg);
+                                    toastMsg("已存说明");
+                                }
+                            }).setNegativeButton("取消", null).show();
+                } else if (v.startsWith("编辑")) {
+                    final EditText ed = new EditText(MainActivity.this);
+                    ed.setText(extBody(it));
+                    ed.setTextSize(11.5f);
+                    ed.setSingleLine(false);
+                    ed.setMinLines(6);
+                    String hint = "shell 填命令行；http 填请求正文（URL/方法在建的时候定）；js 填网页里跑的脚本";
+                    ed.setHint(hint);
+                    new AlertDialog.Builder(MainActivity.this).setTitle("编辑正文").setView(ed)
+                            .setPositiveButton("存", new DialogInterface.OnClickListener() {
+                                public void onClick(DialogInterface d, int w) {
+                                    extSetBody(it, ed.getText().toString());
+                                    toastMsg("已存，下次调用生效");
+                                    if (com.tyxy.agent.core.Ext.KIND_JS.equals(it.kind) && Agent.I != null) {
+                                        inject(true);
+                                    }
+                                }
+                            }).setNegativeButton("取消", null).show();
+                } else if (v.equals("看配置")) {
+                    Sheet.info(MainActivity.this, it.name, it.cfg.toString());
+                } else if (v.startsWith("删除")) {
+                    Sheet.confirm(MainActivity.this, "删除「" + it.name + "」", "删了之后 AI 就调不到这条，配置一并清掉，不能恢复。确认删？", "删",
+                            new Sheet.Go() {
+                                public void run() {
+                                    com.tyxy.agent.core.Ext.remove(MainActivity.this, it.id);
+                                    toastMsg("已删");
+                                }
+                            });
+                }
+            }
+        });
+    }
+
+    void extNew() {
+        String[] kinds = {"shell 命令工具", "http 接口工具", "网页 JS 工具", "附加注入脚本（全局，挂到网页里）"};
+        Sheet.list(this, "新建扩展 · 选类型", "类型定了以后还能在条目里改正文；名字起好就行。", kinds, -1, new Sheet.Cb() {
+            public void on(int i) {
+                String kind = com.tyxy.agent.core.Ext.KIND_TOOL;
+                String target = "shell";
+                if (i == 1) {
+                    target = "http";
+                } else if (i == 2) {
+                    target = "js";
+                } else if (i == 3) {
+                    kind = com.tyxy.agent.core.Ext.KIND_JS;
+                    target = "global";
+                }
+                final String fkind = kind;
+                final String ftarget = target;
+                final EditText ed = new EditText(MainActivity.this);
+                ed.setHint("调用名，比如 备份 / 查额度 / 注入助手");
+                ed.setTextSize(13);
+                new AlertDialog.Builder(MainActivity.this).setTitle("新建 · 名字").setView(ed)
+                        .setPositiveButton("建", new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface d, int w) {
+                                String nm = ed.getText().toString().trim();
+                                if (nm.length() == 0) {
+                                    toastMsg("名字不能为空");
+                                    return;
+                                }
+                                org.json.JSONObject cfg = new org.json.JSONObject();
+                                com.tyxy.agent.core.Ext.Item it = com.tyxy.agent.core.Ext.add(
+                                        MainActivity.this, nm, "", fkind, ftarget, "", cfg);
+                                toastMsg("已建「" + it.name + "」，接着填正文");
+                                extItemDlg(it.id);
+                            }
+                        }).setNegativeButton("取消", null).show();
+            }
+        });
+    }
+
+    void scriptPoolPick(final String host) {
+        final java.util.List<com.tyxy.agent.core.ScriptPool.Meta> l = com.tyxy.agent.core.ScriptPool.list(this);
+        final String cur = com.tyxy.agent.core.ScriptPool.bindOf(this, host);
+        String[] items = new String[l.size()];
+        for (int i = 0; i < l.size(); i++) {
+            com.tyxy.agent.core.ScriptPool.Meta m = l.get(i);
+            items[i] = m.name + (m.id.equals(cur) ? " · 现在这站用的" : "");
+        }
+        Sheet.list(this, "选脚本集给这一站", "一个站点只能绑一个集；选基础脚本就是回退内置版。", items, -1, new Sheet.Cb() {
+            public void on(int i) {
+                String id = l.get(i).id;
+                com.tyxy.agent.core.ScriptPool.bind(MainActivity.this, host, id);
+                toastMsg("这一站已绑「" + l.get(i).name + "」");
+                if (Agent.I != null) {
+                    inject(true);
+                }
+                injectWebJs();
+            }
+        });
+    }
+
+    void scriptPoolDlg() {
+        final java.util.List<com.tyxy.agent.core.ScriptPool.Meta> l = com.tyxy.agent.core.ScriptPool.list(this);
+        final String curHost = Site.host(wv == null ? "" : wv.getUrl());
+        final java.util.List<Sheet.Card> cards = new java.util.ArrayList<Sheet.Card>();
+        cards.add(new Sheet.Card("脚本集 · " + l.size() + " 个",
+                "站点和脚本集分开存：一个站点绑一个集，集可被多个站共用；集被删掉，绑定它的站点自动回基础脚本。",
+                new String[]{"全部更新", "新建脚本集"},
+                new Runnable[]{
+                        new Runnable() { public void run() {
+                            com.tyxy.agent.core.Pool.bg(new Runnable() {
+                                public void run() {
+                                    final String r = com.tyxy.agent.core.ScriptPool.updateAll(MainActivity.this);
+                                    runOnUiThread(new Runnable() {
+                                        public void run() { Sheet.info(MainActivity.this, "全部更新", r); }
+                                    });
+                                }
+                            }, "tyxy-pool-updateall");
+                        } },
+                        new Runnable() { public void run() { scriptPoolNew(); } }
+                },
+                new boolean[]{false, true}));
+        for (int i = 0; i < l.size(); i++) {
+            final com.tyxy.agent.core.ScriptPool.Meta m = l.get(i);
+            String sub = "对话 " + m.agentLines + " 行 · 浏览 " + m.webcoreLines + " 行"
+                    + (m.bound > 0 ? " · 绑 " + m.bound + " 站" : "")
+                    + (m.version.length() > 0 ? " · v" + m.version : "")
+                    + (m.desc.length() > 0 ? "\n" + m.desc : "");
+            java.util.ArrayList<String> names = new java.util.ArrayList<String>();
+            java.util.ArrayList<Runnable> acts = new java.util.ArrayList<Runnable>();
+            java.util.ArrayList<Boolean> prim = new java.util.ArrayList<Boolean>();
+            names.add("绑当前站");
+            prim.add(true);
+            acts.add(new Runnable() {
+                public void run() {
+                    com.tyxy.agent.core.ScriptPool.bind(MainActivity.this, curHost, m.id);
+                    toastMsg("已把当前站绑到「" + m.name + "」");
+                    if (Agent.I != null) {
+                        inject(true);
+                    }
+                    injectWebJs();
+                }
+            });
+            if (!m.base) {
+                names.add("更新");
+                prim.add(false);
+                acts.add(new Runnable() {
+                    public void run() {
+                        final String pid = m.id;
+                        com.tyxy.agent.core.Pool.bg(new Runnable() {
+                            public void run() {
+                                final String r = com.tyxy.agent.core.ScriptPool.updateFromUrl(MainActivity.this, pid);
+                                runOnUiThread(new Runnable() {
+                                    public void run() { Sheet.info(MainActivity.this, "更新「" + m.name + "」", r); }
+                                });
+                            }
+                        }, "tyxy-pool-one");
+                    }
+                });
+                names.add("删除");
+                prim.add(false);
+                acts.add(new Runnable() {
+                    public void run() {
+                        Sheet.confirm(MainActivity.this, "删除「" + m.name + "」",
+                                "删了之后，绑它的站点会自动回到基础脚本，脚本内容一并清掉，不能恢复。确认删？", "删",
+                                new Sheet.Go() {
+                                    public void run() {
+                                        com.tyxy.agent.core.ScriptPool.remove(MainActivity.this, m.id);
+                                        toastMsg("已删，绑定站点回基础脚本");
+                                        if (Agent.I != null) {
+                                            inject(true);
+                                        }
+                                        injectWebJs();
+                                        scriptPoolDlg();
+                                    }
+                                });
+                    }
+                });
+            }
+            boolean[] pa = new boolean[prim.size()];
+            for (int k = 0; k < prim.size(); k++) {
+                pa[k] = prim.get(k);
+            }
+            Sheet.Card c = new Sheet.Card(m.name + (m.base ? "（内置）" : ""), sub,
+                    names.toArray(new String[0]), acts.toArray(new Runnable[0]), pa);
+            c.open = new Runnable() {
+                public void run() { scriptPoolItemDlg(m.id); }
+            };
+            cards.add(c);
+        }
+        Sheet.cards(this, "脚本集（网页注入脚本集）", "点卡片看全部片段与高级操作，按钮直接操作。", cards);
+    }
+
+    void scriptPoolItemDlg(final String id) {
+        final com.tyxy.agent.core.ScriptPool.Meta m = com.tyxy.agent.core.ScriptPool.meta(this, id);
+        if (m == null) {
+            toastMsg("这个集不在了");
+            return;
+        }
+        String curHost = Site.host(wv == null ? "" : wv.getUrl());
+        String curPool = com.tyxy.agent.core.ScriptPool.bindOf(this, curHost);
+        boolean base = com.tyxy.agent.core.ScriptPool.BASE.equals(id);
+        java.util.ArrayList<String> it = new java.util.ArrayList<String>();
+        it.add("绑到当前站（" + Site.label(this) + "）"
+                + (id.equals(curPool) ? " · 已绑" : ""));
+        if (!base) {
+            it.add("改名");
+            it.add("改说明");
+        }
+        it.add("看对话脚本（前 120 行）");
+        it.add("看浏览脚本（前 120 行）");
+        if (!base) {
+            it.add("覆盖写对话脚本（粘贴整段）");
+            it.add("覆盖写浏览脚本（粘贴整段）");
+            it.add("追加一段到对话脚本");
+            it.add("追加一段到浏览脚本");
+            it.add("管理对话脚本片段");
+            it.add("管理浏览脚本片段");
+        }
+        it.add("看绑定了哪些站");
+        if (!base) {
+            it.add("挂载到适用站点");
+            it.add("按更新链接更新");
+            it.add("登记/修改元信息");
+            it.add("删除这个集（绑定站点自动回基础）");
+        }
+        String[] arr = it.toArray(new String[0]);
+        String metaLine = "";
+        if (m.version.length() > 0 || m.author.length() > 0 || m.sites.size() > 0 || m.upUrl.length() > 0) {
+            metaLine = "\n版本 " + (m.version.length() > 0 ? m.version : "—")
+                    + " · 作者 " + (m.author.length() > 0 ? m.author : "—")
+                    + "\n适用站：" + (m.sites.size() > 0 ? String.join("、", m.sites) : "未登记");
+            if (m.upUrl.length() > 0) {
+                metaLine += "\n更新链接：" + m.upUrl;
+            }
+        }
+        Sheet.list(this, m.name, "对话脚本 " + m.agentLines + " 行 · 浏览脚本 " + m.webcoreLines + " 行"
+                + (m.desc.length() > 0 ? "\n说明：" + m.desc : "") + metaLine, arr, -1, new Sheet.Cb() {
+            public void on(int i) {
+                String v = arr[i];
+                if (v.startsWith("绑到当前站")) {
+                    com.tyxy.agent.core.ScriptPool.bind(MainActivity.this, curHost, id);
+                    toastMsg("已把当前站绑到「" + m.name + "」");
+                    if (Agent.I != null) {
+                        inject(true);
+                    }
+                    injectWebJs();
+                } else if (v.equals("改名")) {
+                    scriptPoolRename(id);
+                } else if (v.equals("改说明")) {
+                    scriptPoolDesc(id);
+                } else if (v.startsWith("看对话脚本")) {
+                    scriptPoolView(id, "agent");
+                } else if (v.startsWith("看浏览脚本")) {
+                    scriptPoolView(id, "webcore");
+                } else if (v.equals("覆盖写对话脚本（粘贴整段）")) {
+                    scriptPoolEdit(id, "agent", false);
+                } else if (v.equals("覆盖写浏览脚本（粘贴整段）")) {
+                    scriptPoolEdit(id, "webcore", false);
+                } else if (v.equals("追加一段到对话脚本")) {
+                    scriptPoolEdit(id, "agent", true);
+                } else if (v.equals("追加一段到浏览脚本")) {
+                    scriptPoolEdit(id, "webcore", true);
+                } else if (v.equals("管理对话脚本片段")) {
+                    scriptPartDlg(id, "agent");
+                } else if (v.equals("管理浏览脚本片段")) {
+                    scriptPartDlg(id, "webcore");
+                } else if (v.equals("看绑定了哪些站")) {
+                    java.util.List<String> hs = com.tyxy.agent.core.ScriptPool.boundHosts(MainActivity.this, id);
+                    String b = hs.size() == 0 ? "没有站点绑这个集" : String.join("\n", hs);
+                    Sheet.info(MainActivity.this, "绑定「" + m.name + "」的站", b);
+                } else if (v.equals("挂载到适用站点")) {
+                    String r = com.tyxy.agent.core.ScriptPool.bindAll(MainActivity.this, id);
+                    toastMsg(r);
+                    if (Agent.I != null) {
+                        inject(true);
+                    }
+                    injectWebJs();
+                } else if (v.equals("按更新链接更新")) {
+                    final String pid = id;
+                    com.tyxy.agent.core.Pool.bg(new Runnable() {
+                        public void run() {
+                            final String r = com.tyxy.agent.core.ScriptPool.updateFromUrl(MainActivity.this, pid);
+                            runOnUiThread(new Runnable() {
+                                public void run() {
+                                    Sheet.info(MainActivity.this, "更新结果", r);
+                                }
+                            });
+                        }
+                    }, "tyxy-pool-update");
+                } else if (v.equals("登记/修改元信息")) {
+                    scriptPoolMetaDlg(id);
+                } else if (v.startsWith("删除")) {
+                    Sheet.confirm(MainActivity.this, "删除「" + m.name + "」",
+                            "删了之后，绑它的站点会自动回到基础脚本，脚本内容一并清掉，不能恢复。确认删？", "删",
+                            new Sheet.Go() {
+                                public void run() {
+                                    com.tyxy.agent.core.ScriptPool.remove(MainActivity.this, id);
+                                    toastMsg("已删，绑定站点回基础脚本");
+                                    if (Agent.I != null) {
+                                        inject(true);
+                                    }
+                                }
+                            });
+                }
+            }
+        });
+    }
+
+    void scriptPoolNew() {
+        final EditText ed = new EditText(this);
+        ed.setHint("比如：豆包适配 / 深色站专用");
+        ed.setTextSize(13);
+        new AlertDialog.Builder(this)
+                .setTitle("新建脚本集（以基础脚本为起点）")
+                .setView(ed)
+                .setPositiveButton("建", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        com.tyxy.agent.core.ScriptPool.Meta m = com.tyxy.agent.core.ScriptPool.create(
+                                MainActivity.this, ed.getText().toString(), "");
+                        if (m == null) {
+                            toastMsg("建集失败");
+                            return;
+                        }
+                        toastMsg("已建「" + m.name + "」，内容和基础脚本一致，可在集里改");
+                        scriptPoolItemDlg(m.id);
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void scriptPoolRename(String id) {
+        final com.tyxy.agent.core.ScriptPool.Meta m = com.tyxy.agent.core.ScriptPool.meta(this, id);
+        if (m == null) {
+            return;
+        }
+        final EditText ed = new EditText(this);
+        ed.setText(m.name);
+        ed.setTextSize(13);
+        new AlertDialog.Builder(this)
+                .setTitle("改名")
+                .setView(ed)
+                .setPositiveButton("存", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        com.tyxy.agent.core.ScriptPool.rename(MainActivity.this, id, ed.getText().toString());
+                        toastMsg("已改名");
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void scriptPoolDesc(String id) {
+        final com.tyxy.agent.core.ScriptPool.Meta m = com.tyxy.agent.core.ScriptPool.meta(this, id);
+        if (m == null) {
+            return;
+        }
+        final EditText ed = new EditText(this);
+        ed.setText(m.desc);
+        ed.setTextSize(13);
+        ed.setSingleLine(false);
+        new AlertDialog.Builder(this)
+                .setTitle("说明")
+                .setView(ed)
+                .setPositiveButton("存", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        com.tyxy.agent.core.ScriptPool.setDesc(MainActivity.this, id, ed.getText().toString());
+                        toastMsg("已存说明");
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void scriptPoolMetaDlg(final String id) {
+        final com.tyxy.agent.core.ScriptPool.Meta m = com.tyxy.agent.core.ScriptPool.meta(this, id);
+        if (m == null) {
+            return;
+        }
+        android.widget.LinearLayout v = new android.widget.LinearLayout(this);
+        v.setOrientation(android.widget.LinearLayout.VERTICAL);
+        v.setPadding(40, 20, 40, 20);
+        final EditText ev = new EditText(this);
+        ev.setHint("版本号，如 1.0.0");
+        ev.setText(m.version);
+        ev.setTextSize(13);
+        final EditText ea = new EditText(this);
+        ea.setHint("作者");
+        ea.setText(m.author);
+        ea.setTextSize(13);
+        final EditText eu = new EditText(this);
+        eu.setHint("更新链接（zip 或脚本直链，可空）");
+        eu.setText(m.upUrl);
+        eu.setTextSize(13);
+        final EditText es = new EditText(this);
+        es.setHint("适用站点域名，逗号分隔，如 doubao.com, kimi.com");
+        es.setText(m.sites.size() > 0 ? String.join(",", m.sites) : "");
+        es.setTextSize(13);
+        v.addView(ev);
+        v.addView(ea);
+        v.addView(eu);
+        v.addView(es);
+        new AlertDialog.Builder(this)
+                .setTitle("登记/修改元信息")
+                .setView(v)
+                .setPositiveButton("存", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        com.tyxy.agent.core.ScriptPool.setMeta(MainActivity.this, id, null, null,
+                                ev.getText().toString(), ea.getText().toString(),
+                                eu.getText().toString(), es.getText().toString());
+                        toastMsg("已存元信息");
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void scriptPartDlg(final String id, final String part) {
+        final java.util.List<String> parts = com.tyxy.agent.core.ScriptPool.listParts(this, id, part);
+        final String NEW = "＋ 新建片段";
+        java.util.ArrayList<String> all = new java.util.ArrayList<String>(parts);
+        all.add(NEW);
+        String[] arr = all.toArray(new String[0]);
+        Sheet.list(this, (part.equals("agent") ? "对话脚本" : "浏览脚本") + "片段",
+                "同一类片段按文件名顺序合并注入；可加多个，也能只改其中一段。", arr, -1, new Sheet.Cb() {
+            public void on(int i) {
+                if (i < 0 || i >= all.size()) {
+                    return;
+                }
+                if (NEW.equals(all.get(i))) {
+                    final EditText fn = new EditText(MainActivity.this);
+                    fn.setHint("片段名，如 02-login.js");
+                    fn.setText("02-custom.js");
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("新建片段")
+                            .setView(fn)
+                            .setPositiveButton("下一步", new DialogInterface.OnClickListener() {
+                                public void onClick(DialogInterface d, int w) {
+                                    String name = fn.getText().toString().trim();
+                                    if (!name.endsWith(".js")) {
+                                        name = name + ".js";
+                                    }
+                                    scriptPartEdit(id, part, name, false);
+                                }
+                            })
+                            .setNegativeButton("取消", null)
+                            .show();
+                    return;
+                }
+                final String ffn = all.get(i);
+                String[] act = {"看内容", "覆盖写这段", "追加到这段", "删这段"};
+                Sheet.list(MainActivity.this, ffn, "", act, -1, new Sheet.Cb() {
+                    public void on(int w) {
+                        if (w == 0) {
+                            String src = com.tyxy.agent.core.ScriptPool.readPartFile(MainActivity.this, id, part, ffn);
+                            Sheet.info(MainActivity.this, ffn, src.length() == 0 ? "（空）" : src);
+                        } else if (w == 1 || w == 2) {
+                            scriptPartEdit(id, part, ffn, w == 2);
+                        } else if (w == 3) {
+                            Sheet.confirm(MainActivity.this, "删片段", "删掉 " + ffn + "？", "删", new Sheet.Go() {
+                                public void run() {
+                                    boolean ok = com.tyxy.agent.core.ScriptPool.delPartFile(MainActivity.this, id, part, ffn);
+                                    toastMsg(ok ? "已删片段" : "删失败（旧平铺文件不能在这删）");
+                                    if (Agent.I != null) {
+                                        inject(true);
+                                    }
+                                    scriptPartDlg(id, part);
+                                }
+                            });
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    void scriptPartEdit(String id, String part, String fn, boolean append) {
+        final String fpart = part;
+        final String ffn = fn;
+        final boolean fapp = append;
+        final EditText ed = new EditText(this);
+        ed.setTextSize(11.5f);
+        ed.setSingleLine(false);
+        ed.setMinLines(6);
+        String old = com.tyxy.agent.core.ScriptPool.readPartFile(this, id, fpart, ffn);
+        if (fapp) {
+            ed.setHint("在这段末尾追加一段（换行开头）");
+        }
+        new AlertDialog.Builder(this)
+                .setTitle((fapp ? "追加" : "覆盖写") + " · " + ffn)
+                .setView(ed)
+                .setPositiveButton("存", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        String tx = ed.getText().toString();
+                        boolean ok;
+                        if (fapp) {
+                            String old = com.tyxy.agent.core.ScriptPool.readPartFile(MainActivity.this, id, fpart, ffn);
+                            ok = com.tyxy.agent.core.ScriptPool.writePartFile(MainActivity.this, id, fpart, ffn, old + "\n" + tx);
+                        } else {
+                            ok = com.tyxy.agent.core.ScriptPool.writePartFile(MainActivity.this, id, fpart, ffn, tx);
+                        }
+                        toastMsg(ok ? "已存，下次注入生效" : "存失败");
+                        if (Agent.I != null) {
+                            inject(true);
+                        }
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void scriptPoolView(String id, String part) {
+        String src = "agent".equals(part)
+                ? com.tyxy.agent.core.ScriptPool.readAgent(this, id)
+                : com.tyxy.agent.core.ScriptPool.readWebcore(this, id);
+        String[] lines = src.split("\n");
+        int show = Math.min(120, lines.length);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < show; i++) {
+            b.append(lines[i]).append("\n");
+        }
+        if (lines.length > 120) {
+            b.append("\n……共 ").append(lines.length).append(" 行，这里只显示前 120 行；要全文用 <script do=\"read\"/> 工具分段取。");
+        }
+        Sheet.info(this, (part.equals("agent") ? "对话脚本" : "浏览脚本") + " · " + lines.length + " 行", b.toString());
+    }
+
+    void scriptPoolEdit(String id, String part, boolean append) {
+        final String fpart = part;
+        final boolean fapp = append;
+        final EditText ed = new EditText(this);
+        ed.setHint("把整段脚本贴进来；注意：写坏会导致页面脚本挂不上，程序会自动回退基础脚本");
+        ed.setTextSize(11.5f);
+        ed.setSingleLine(false);
+        ed.setMinLines(6);
+        String old = "agent".equals(fpart)
+                ? com.tyxy.agent.core.ScriptPool.readAgent(this, id)
+                : com.tyxy.agent.core.ScriptPool.readWebcore(this, id);
+        if (fapp) {
+            ed.setHint("在现有脚本末尾追加一段（换行开头）");
+        }
+        new AlertDialog.Builder(this)
+                .setTitle((fapp ? "追加" : "覆盖写") + (fpart.equals("agent") ? "对话脚本" : "浏览脚本"))
+                .setView(ed)
+                .setPositiveButton("存", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        String tx = ed.getText().toString();
+                        boolean ok;
+                        if (fapp) {
+                            ok = com.tyxy.agent.core.ScriptPool.appendPart(MainActivity.this, id, fpart, tx);
+                        } else {
+                            ok = com.tyxy.agent.core.ScriptPool.writePart(MainActivity.this, id, fpart, tx);
+                        }
+                        toastMsg(ok ? "已存，下次注入生效" : "存失败（基础集只读）");
+                        if (Agent.I != null) {
+                            inject(true);
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -4400,6 +5904,26 @@ public class MainActivity extends Activity {
         }, 160L);
     }
 
+    String firstRunTip() {
+        try {
+            String nm = Site.label(this);
+            String home = Site.host(Site.DEFAULT);
+            String cur = com.tyxy.agent.core.Wv.url();
+            if (cur == null || cur.length() < 6) {
+                cur = Site.DEFAULT;
+            }
+            if (Site.needLogin(cur)) {
+                return "首次用：这一站（" + nm + "）要登录，在网页里登一次，登录状态会记住";
+            }
+            if (Site.isSearch(cur)) {
+                return "首次用：当前是搜索站（" + nm + "），不能对话。点站点菜单换一个";
+            }
+            return "首次用：" + nm + "（" + home + "）免登录，直接在输入框说话就行";
+        } catch (Throwable t) {
+            return "首次用：在网页里说话就行，不用先登录";
+        }
+    }
+
     void applyShape(WebView w, boolean desk) {
         if (w == null) {
             return;
@@ -4459,6 +5983,13 @@ public class MainActivity extends Activity {
         if (!nl.equals(prev)) {
             chatAdd("系统", "已换到 " + nl + "：网页整个重建，之前的页面状态不带走，登录状态由那个站点自己记。");
         }
+        if (cfg.apiOnly) {
+            chatAdd("系统", "API 专用模式：接口自动跟着换成「" + nl + "」，外部那些 Agent 不用改配置，"
+                    + "下一次请求就用这一站回话（页面加载好才接活）。");
+            if (Agent.I != null && Agent.I.running) {
+                Agent.I.quiet();
+            }
+        }
         if (Site.needVpn(v)) {
             probeNet(v, Site.label(this));
         }
@@ -4497,7 +6028,7 @@ public class MainActivity extends Activity {
         if (Agent.I == null || wv == null) {
             return;
         }
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 String js = "(function(){try{var o=window.Tyxy?window.Tyxy.probe():null;"
                         + "if(!o)return '{\"s\":9,\"w\":\"网页脚本没挂上\",\"h\":\"\"}';"
@@ -4547,7 +6078,8 @@ public class MainActivity extends Activity {
                 if (st == 0) {
                     msg = "这一站通了：输入框和发送键都找到了（" + host + "）。直接说事就行。";
                 } else if (st == 9) {
-                    msg = "换站后没挂上脚本（" + why + "）。点右上「网页」看一眼，或点「修复网页」，不用重启软件。";
+                    msg = "换站后脚本还没就绪" + (why == null || why.length() == 0 ? "" : "（" + why + "）")
+                            + "。页面可能还在加载——等两秒它会自己重挂；两秒后还这样，点右上「网页」看一眼，或点「修复网页」，不用重启软件。";
                 } else {
                     msg = "这一站还没就绪（" + why + "）。地址：" + host + "。要换请在站点面板再选一站，不用重启。";
                 }
@@ -4557,7 +6089,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-autoverify").start();
+        }, "tyxy-autoverify");
     }
 
     void goHome() {
@@ -4691,7 +6223,7 @@ public class MainActivity extends Activity {
                 void on(String s) {
                     final String dir = s.length() == 0 ? "/sdcard/Download" : s;
                     toastMsg("正在算 md5，大目录要等一会儿");
-                    new Thread(new Runnable() {
+                    com.tyxy.agent.core.Pool.bg(new Runnable() {
                         public void run() {
                             final String r = Gadgets.hashdir(dir, 0);
                             runOnUiThread(new Runnable() {
@@ -4700,7 +6232,7 @@ public class MainActivity extends Activity {
                                 }
                             });
                         }
-                    }).start();
+                    });
                 }
             });
         } else if (i == 7) {
@@ -4729,24 +6261,29 @@ public class MainActivity extends Activity {
             toastMsg("代理还没起来，先发一句话让它启动");
             return;
         }
-        final String page = wv.getUrl() == null ? "?" : wv.getUrl();
         final String site = Site.label(this);
         toastMsg("正在体检当前站点");
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
-                String probe = Agent.I.readJs("(function(){try{return window.Tyxy&&window.Tyxy.probe?window.Tyxy.probe():'noscript';}catch(e){return 'err:'+e;}})()", 5000);
-                String draft = Agent.I.readJs("(function(){try{return window.Tyxy&&window.Tyxy.draft?String(window.Tyxy.draft()):'noscript';}catch(e){return 'err';}})()", 3000);
-                String dom = Agent.I.readJs("(function(){try{if(!window.Tyxy||!window.Tyxy.dom)return 'noscript';var a=window.Tyxy.dom('',6);return a?'能列出 '+(a.length?a.length:0)+' 个可点元素':'没列出元素';}catch(e){return 'err:'+e;}})()", 4000);
-                final String msg = "站点：" + site + "\n页面：" + page + "\n输入框自检：" + clean(probe)
-                        + "\n框里字数：" + clean(draft) + "\nDOM 探测：" + clean(dom)
-                        + "\n\nprobe 里 input= 后面不是 0 就说明找得到输入框；找不到就先点「回首页」再试，换站点后建议跑一次这个。";
+                String audit = "";
+                try {
+                    audit = siteAudit();
+                } catch (Throwable t) {
+                    audit = "探测没跑成：" + t;
+                }
+                String draft = Agent.unquote(Agent.I.readJs("(function(){try{return window.Tyxy&&window.Tyxy.draft?String(window.Tyxy.draft()):'noscript';}catch(e){return 'err';}})()", 3000));
+                String dom = Agent.unquote(Agent.I.readJs("(function(){try{if(!window.Tyxy||!window.Tyxy.dom)return 'noscript';var a=window.Tyxy.dom('',6);return a?'能列出 '+(a.length?a.length:0)+' 个可点元素':'没列出元素';}catch(e){return 'err:'+e;}})()", 4000));
+                final String msg = "站点：" + site + "\n\n" + audit
+                        + "\n\n框里草稿字数：" + clean(draft)
+                        + "\n可点元素：" + clean(dom)
+                        + "\n\n这一份已经记进台账，换站后 <site do=\"list\"/> 能看到每站的等级、时间、有没有真收到过回复。";
                 runOnUiThread(new Runnable() {
                     public void run() {
                         Sheet.info(MainActivity.this, "站点自检", msg);
                     }
                 });
             }
-        }).start();
+        });
     }
 
     String clean(String s) {
@@ -4789,7 +6326,7 @@ public class MainActivity extends Activity {
 
     void duDlg() {
         toastMsg("正在扫 /sdcard，大目录要等几秒");
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final String r = Gadgets.du("/sdcard", 12, 0);
                 runOnUiThread(new Runnable() {
@@ -4798,7 +6335,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }).start();
+        });
     }
 
     void webDraft() {
@@ -5751,6 +7288,7 @@ public class MainActivity extends Activity {
     }
 
     String webTool(String d, String u) {
+        WebView bw = actWv != null ? actWv : this.bw;
         String k = d == null ? "" : d.trim().toLowerCase();
         try {
             if (k.equals("reload") || k.equals("reopen") || k.equals("refresh") || k.equals("重开")) {
@@ -5766,7 +7304,7 @@ public class MainActivity extends Activity {
                 wv.loadUrl(nu);
                 if (siteKeyOf(nu).length() > 0 && !siteKeyOf(nu).equals(siteKeyOf(now))) {
                     return "已把对话站点切到 " + nu + "（这一页是对话大脑，换站等于把大脑换走）。"
-                            + "只是想开个网页看内容、让用户也能看到，请改用 <page do=\"open\" url=\"…\"/>，那是独立浏览页，可以多窗口，对话这边不受影响。";
+                            + "只是想开个网页看内容、让用户也能看到，请改用 <page do=\"open\" url=\"…\"/>，那是 AI 浏览器，可以多窗口，对话这边不受影响。";
                 }
                 return "已打开 " + nu;
             }
@@ -5839,7 +7377,7 @@ public class MainActivity extends Activity {
     }
 
     void webJunk() {
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 String r = Agent.unquote(readJsFrom(bw,
                         "(function(){try{return Tyxy.clearJunk()}catch(e){return 'err:'+e}})()", 6000));
@@ -5851,7 +7389,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }).start();
+        });
     }
 
     String webLayerReport() {
@@ -5890,7 +7428,7 @@ public class MainActivity extends Activity {
     void webTouchDlg() {
         final String head = webLayerReport();
         toastMsg("正在探这一页…");
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 String probe = "";
                 String scr = "";
@@ -5914,7 +7452,7 @@ public class MainActivity extends Activity {
                                         d.dismiss();
                                         if (w == 0) {
                                             copy(full);
-                                            toastMsg("已复制，粘给我就行");
+                                            toastMsg("已复制，可在关于页联系作者邮箱反馈");
                                         } else if (w == 1) {
                                             webJunk();
                                         } else if (w == 2) {
@@ -5931,7 +7469,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }).start();
+        });
     }
 
     String siteKeyOf(String u) {
@@ -6093,9 +7631,851 @@ public class MainActivity extends Activity {
                 + "\n到点我会收到「跑工作流」的指令并执行；App 没在前台时只提醒。";
     }
 
+    void wfDlg() {
+        File[] fs = wfDir().listFiles();
+        java.util.ArrayList<String> names = new java.util.ArrayList<String>();
+        if (fs != null) {
+            for (File f : fs) {
+                if (f.isFile() && f.getName().endsWith(".txt")) {
+                    names.add(f.getName().substring(0, f.getName().length() - 4));
+                }
+            }
+        }
+        if (names.size() == 0) {
+            Sheet.list(this, "工作流", "还没存过工作流。跟 AI 说：‹wf do=\"save\" name=\"巡检\"›sh uptime\nsay 好了‹/wf›",
+                    new String[]{"关闭"}, new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w) {
+                        }
+                    });
+            return;
+        }
+        final java.util.ArrayList<String> nm = names;
+        final String[] items = nm.toArray(new String[0]);
+        Sheet.list(this, "工作流 · " + nm.size(), "点一个：跑 / 看内容 / 挂定时 / 删除", items,
+                new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        if (w >= 0 && w < nm.size()) {
+                            wfItemDlg(nm.get(w));
+                        }
+                    }
+                });
+    }
+
+    void wfItemDlg(final String name) {
+        String[] items = {"跑这个工作流", "看内容", "挂定时（每隔一阵）", "删除"};
+        Sheet.list(this, name, wfShow(name), items, new DialogInterface.OnClickListener() {
+            public void onClick(DialogInterface d, int w) {
+                if (w == 0) {
+                    com.tyxy.agent.core.Pool.bg(new Runnable() {
+                        public void run() {
+                            final String r = wfRun(name);
+                            runOnUiThread(new Runnable() {
+                                public void run() {
+                                    toastMsg(r.length() > 120 ? r.substring(0, 120) + "…" : r);
+                                }
+                            });
+                        }
+                    }, "tyxy-wf");
+                } else if (w == 1) {
+                    Sheet.info(MainActivity.this, "工作流 · " + name, wfShow(name));
+                } else if (w == 2) {
+                    final EditText et = new EditText(MainActivity.this);
+                    et.setHint("间隔分钟数，如 30");
+                    et.setText("30");
+                    et.setTextSize(13);
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("每隔多久跑一次")
+                            .setView(et)
+                            .setPositiveButton("挂上", new DialogInterface.OnClickListener() {
+                                public void onClick(DialogInterface d2, int w2) {
+                                    int every = (int) Tools.num(et.getText().toString(), 30);
+                                    toastMsg(wfCron(name, every));
+                                }
+                            })
+                            .setNegativeButton("取消", null)
+                            .show();
+                } else if (w == 3) {
+                    Sheet.confirm(MainActivity.this, "删除工作流", "删掉「" + name + "」，定时也一起失效。", "删除", new Sheet.Go() {
+                        public void run() {
+                            toastMsg(wfDel(name));
+                            wfDlg();
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    void flowGraphDlg() {
+        final java.util.ArrayList<String> names = com.tyxy.agent.core.FlowGraph.list(this);
+        final java.util.ArrayList<String> items = new java.util.ArrayList<String>();
+        for (int i = 0; i < names.size(); i++) {
+            items.add(names.get(i));
+        }
+        items.add("＋ 新建节点图");
+        Sheet.list(this, "节点图 · " + names.size(),
+                "每个节点是一步：记笔记 / 跑命令 / 开链接 / 开应用 / 开路径 / 改设置；连线定先后，单向或双向、可带注释。",
+                items.toArray(new String[0]), -1, new Sheet.Cb() {
+                    public void on(int i) {
+                        if (i < 0) {
+                            return;
+                        }
+                        if (i == names.size()) {
+                            final EditText ed = new EditText(MainActivity.this);
+                            ed.setHint("图名，如 巡检流程");
+                            ed.setTextSize(13);
+                            new AlertDialog.Builder(MainActivity.this)
+                                    .setTitle("新建节点图")
+                                    .setView(ed)
+                                    .setPositiveButton("建", new DialogInterface.OnClickListener() {
+                                        public void onClick(DialogInterface d, int w) {
+                                            String n = ed.getText().toString().trim();
+                                            if (n.length() == 0) {
+                                                toastMsg("要给个图名");
+                                                return;
+                                            }
+                                            com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, n);
+                                            g.save(MainActivity.this);
+                                            flowGraphItemDlg(n);
+                                        }
+                                    })
+                                    .setNegativeButton("取消", null)
+                                    .show();
+                        } else {
+                            flowGraphItemDlg(names.get(i));
+                        }
+                    }
+                });
+    }
+
+    void flowGraphItemDlg(final String name) {
+        final com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(this, name);
+        String[] items = {"查看节点和连线", "加节点", "加连线", "跑这张图", "删除图"};
+        Sheet.list(this, name, g.describe(), items, -1, new Sheet.Cb() {
+            public void on(int i) {
+                if (i == 0) {
+                    Sheet.info(MainActivity.this, name, g.describe());
+                } else if (i == 1) {
+                    flowNodeDlg(name);
+                } else if (i == 2) {
+                    flowEdgeDlg(name);
+                } else if (i == 3) {
+                    final String gn = name;
+                    com.tyxy.agent.core.Pool.bg(new Runnable() {
+                        public void run() {
+                            final com.tyxy.agent.core.FlowGraph gg = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, gn);
+                            Tools.Call cc = new Tools.Call();
+                            cc.name = "flow";
+                            cc.attrs = "";
+                            cc.body = gg.toText();
+                            final String r = Flow.run(MainActivity.this, cc);
+                            runOnUiThread(new Runnable() {
+                                public void run() {
+                                    Sheet.info(MainActivity.this, "跑图 · " + gn, r);
+                                }
+                            });
+                        }
+                    }, "tyxy-flowgraph");
+                } else if (i == 4) {
+                    Sheet.confirm(MainActivity.this, "删除图", "删掉「" + name + "」，节点和连线一起清掉，不能恢复。", "删", new Sheet.Go() {
+                        public void run() {
+                            toastMsg(com.tyxy.agent.core.FlowGraph.del(MainActivity.this, name));
+                            flowGraphDlg();
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    void flowNodeDlg(final String name) {
+        android.widget.LinearLayout v = new android.widget.LinearLayout(this);
+        v.setOrientation(android.widget.LinearLayout.VERTICAL);
+        v.setPadding(40, 20, 40, 20);
+        final EditText eid = new EditText(this);
+        eid.setHint("节点编号（留空自动）");
+        final EditText et = new EditText(this);
+        et.setHint("标题");
+        final EditText ek = new EditText(this);
+        ek.setHint("类型：note / exec / link / app / path / settings");
+        final EditText ea = new EditText(this);
+        ea.setHint("参数：命令 / 链接 / 包名 / 路径");
+        final EditText es = new EditText(this);
+        es.setHint("状态：idle / working / done / paused / fail（可自定义）");
+        final EditText eb = new EditText(this);
+        eb.setHint("内容（这一步要做什么）");
+        eb.setMinLines(2);
+        v.addView(eid);
+        v.addView(et);
+        v.addView(ek);
+        v.addView(ea);
+        v.addView(es);
+        v.addView(eb);
+        new AlertDialog.Builder(this)
+                .setTitle("加节点")
+                .setView(v)
+                .setPositiveButton("加", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, name);
+                        String r = g.addNode(eid.getText().toString(), et.getText().toString(),
+                                eb.getText().toString(), ek.getText().toString(),
+                                ea.getText().toString(), es.getText().toString());
+                        g.save(MainActivity.this);
+                        toastMsg(r);
+                        flowGraphItemDlg(name);
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void flowEdgeDlg(final String name) {
+        android.widget.LinearLayout v = new android.widget.LinearLayout(this);
+        v.setOrientation(android.widget.LinearLayout.VERTICAL);
+        v.setPadding(40, 20, 40, 20);
+        final EditText ef = new EditText(this);
+        ef.setHint("起点节点编号");
+        final EditText et2 = new EditText(this);
+        et2.setHint("终点节点编号");
+        final EditText ed2 = new EditText(this);
+        ed2.setHint("方向：one（单向）/ bi（双向）");
+        final EditText el = new EditText(this);
+        el.setHint("连线注释（可空）");
+        v.addView(ef);
+        v.addView(et2);
+        v.addView(ed2);
+        v.addView(el);
+        new AlertDialog.Builder(this)
+                .setTitle("加连线")
+                .setView(v)
+                .setPositiveButton("连", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, name);
+                        String r = g.addEdge(ef.getText().toString(), et2.getText().toString(),
+                                ed2.getText().toString(), el.getText().toString());
+                        g.save(MainActivity.this);
+                        toastMsg(r);
+                        flowGraphItemDlg(name);
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void ghDlg() {
+        final String st = com.tyxy.agent.core.Git.status(this);
+        java.util.List<Sheet.Card> cs = new java.util.ArrayList<Sheet.Card>();
+        cs.add(new Sheet.Card("账号状态", st));
+        cs.add(new Sheet.Card("凭证", ""));
+        cs.add(new Sheet.Card("填写 / 更换令牌", "粘贴个人访问令牌（PAT，需 repo 权限）并校验",
+                new String[]{"保存并校验"}, new Runnable[]{new Runnable() {
+            public void run() { ghTokenDlg(); }
+        }}, new boolean[]{true}));
+        cs.add(new Sheet.Card("导入凭证包", "选择本机 zip / yml / txt 凭证包，自动提取令牌并校验",
+                new String[]{"浏览导入"}, new Runnable[]{new Runnable() {
+            public void run() { ghImportDlg(); }
+        }}, new boolean[]{false}));
+        cs.add(new Sheet.Card("仓库与备份", ""));
+        cs.add(new Sheet.Card("仓库列表", "列出当前账号下的公开 / 私有仓库",
+                new String[]{"查看"}, new Runnable[]{new Runnable() {
+            public void run() { ghRun(new GhTask() { String run() { return com.tyxy.agent.core.Git.repos(MainActivity.this); } }); }
+        }}, new boolean[]{false}));
+        cs.add(new Sheet.Card("新建私有仓", "为备份新建一个私有仓库",
+                new String[]{"新建"}, new Runnable[]{new Runnable() {
+            public void run() { ghNewRepoDlg(); }
+        }}, new boolean[]{false}));
+        cs.add(new Sheet.Card("上传文件到仓库", "从本机选择文件上传到指定仓内路径",
+                new String[]{"选择上传"}, new Runnable[]{new Runnable() {
+            public void run() { ghUploadDlg(); }
+        }}, new boolean[]{false}));
+        cs.add(new Sheet.Card("发布与云端", ""));
+        cs.add(new Sheet.Card("上传 Release 资产", "上传 apk / zip 等作为 Release 附件",
+                new String[]{"上传资产"}, new Runnable[]{new Runnable() {
+            public void run() { ghAssetDlg(); }
+        }}, new boolean[]{false}));
+        cs.add(new Sheet.Card("查看 Release", "看仓库已发布的版本与附件",
+                new String[]{"查看"}, new Runnable[]{new Runnable() {
+            public void run() { ghReleaseDlg(); }
+        }}, new boolean[]{false}));
+        cs.add(new Sheet.Card("云端工作流", "查看仓库 Actions 工作流与运行记录",
+                new String[]{"工作流", "运行记录"}, new Runnable[]{new Runnable() {
+            public void run() { ghWorkflowsDlg(); }
+        }, new Runnable() {
+            public void run() { ghRunsDlg(); }
+        }}, new boolean[]{false, false}));
+        cs.add(new Sheet.Card("触发云端编译", "指定工作流与分支，手动触发一次云端 Actions",
+                new String[]{"触发"}, new Runnable[]{new Runnable() {
+            public void run() { ghDispatchDlg(); }
+        }}, new boolean[]{false}));
+        Sheet.cards(this, "GitHub 云端备份（可选）", "不登录不影响使用；登录后 AI 与你都可调用仓库、备份与发布。", cs);
+    }
+
+    abstract static class GhTask {
+        abstract String run();
+    }
+
+    void ghRun(final GhTask t) {
+        toastMsg("GitHub 请求中…");
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
+            public void run() {
+                String r;
+                try {
+                    r = t.run();
+                } catch (Throwable e) {
+                    r = "出错：" + e;
+                }
+                final String rr = r;
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        Sheet.info(MainActivity.this, "GitHub", rr);
+                    }
+                });
+            }
+        }, "tyxy-gh");
+    }
+
+    void ghTokenDlg() {
+        final EditText et = new EditText(this);
+        et.setHint("粘贴 GitHub 个人访问令牌（PAT，需含 repo 权限）");
+        et.setText(com.tyxy.agent.core.Git.token(this));
+        et.setTextSize(13);
+        new AlertDialog.Builder(this)
+                .setTitle("GitHub 令牌")
+                .setView(et)
+                .setPositiveButton("保存并校验", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d2, int w2) {
+                        com.tyxy.agent.core.Git.setToken(MainActivity.this, et.getText().toString());
+                        ghRun(new GhTask() {
+                            String run() {
+                                return com.tyxy.agent.core.Git.status(MainActivity.this);
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void ghNewRepoDlg() {
+        android.widget.LinearLayout v = new android.widget.LinearLayout(this);
+        v.setOrientation(android.widget.LinearLayout.VERTICAL);
+        v.setPadding(40, 20, 40, 20);
+        final EditText et = new EditText(this);
+        et.setHint("仓库名，如 my-backup");
+        et.setText("my-backup");
+        et.setTextSize(13);
+        final android.widget.CheckBox priv = new android.widget.CheckBox(this);
+        priv.setText("私有仓库（仅自己可见，建议勾上）");
+        priv.setChecked(true);
+        v.addView(et);
+        v.addView(priv);
+        new AlertDialog.Builder(this)
+                .setTitle("新建仓库")
+                .setView(v)
+                .setPositiveButton("创建", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d2, int w2) {
+                        final String name = et.getText().toString();
+                        final boolean p = priv.isChecked();
+                        ghRun(new GhTask() {
+                            String run() {
+                                return com.tyxy.agent.core.Git.newRepo(MainActivity.this, name, p);
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void ghUploadDlg() {
+        android.widget.LinearLayout v = new android.widget.LinearLayout(this);
+        v.setOrientation(android.widget.LinearLayout.VERTICAL);
+        v.setPadding(40, 20, 40, 20);
+        final EditText etRepo = new EditText(this);
+        etRepo.setHint("仓库 owner/仓名（可只填仓名，用当前登录账号）");
+        etRepo.setText("");
+        etRepo.setTextSize(13);
+        final EditText etLocal = new EditText(this);
+        etLocal.setHint("本地文件路径，或点浏览选择");
+        etLocal.setText("");
+        etLocal.setTextSize(13);
+        final EditText etRemote = new EditText(this);
+        etRemote.setHint("仓内路径（可空，用文件名）");
+        etRemote.setText("");
+        etRemote.setTextSize(13);
+        v.addView(etRepo, Style.lp(-1, -2, 0, 0, 0, 0));
+        android.widget.LinearLayout localBar = new android.widget.LinearLayout(this);
+        localBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        localBar.addView(etLocal, Style.lpw(-1, -2, 0, 0, Style.dp(this, 8), 0, 1f));
+        TextView br = Style.button(this, "浏览", false);
+        br.setTextSize(12f);
+        Style.press(br);
+        br.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View x) { pickLocalFile(REQ_GH_UP, "", etLocal); }
+        });
+        localBar.addView(br, Style.lp(-2, -2, 0, 0, 0, 0));
+        v.addView(localBar, Style.lp(-1, -2, 0, Style.dp(this, 8), 0, 0));
+        v.addView(etRemote, Style.lp(-1, -2, 0, Style.dp(this, 8), 0, 0));
+        new AlertDialog.Builder(this)
+                .setTitle("上传文件到仓")
+                .setView(v)
+                .setPositiveButton("上传", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d2, int w2) {
+                        final String repo = etRepo.getText().toString();
+                        final String local = etLocal.getText().toString();
+                        final String remote = etRemote.getText().toString();
+                        ghRun(new GhTask() {
+                            String run() {
+                                return com.tyxy.agent.core.Git.uploadLocalFile(MainActivity.this, repo, local, remote, "蜥蜴 AI 备份");
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void ghAssetDlg() {
+        android.widget.LinearLayout v = new android.widget.LinearLayout(this);
+        v.setOrientation(android.widget.LinearLayout.VERTICAL);
+        v.setPadding(40, 20, 40, 20);
+        final EditText etRepo = new EditText(this);
+        etRepo.setHint("仓库 owner/仓名（可只填仓名）");
+        etRepo.setText("");
+        etRepo.setTextSize(13);
+        final EditText etLocal = new EditText(this);
+        etLocal.setHint("本地文件路径（apk/zip 等），或点浏览选择");
+        etLocal.setText("");
+        etLocal.setTextSize(13);
+        final EditText etTag = new EditText(this);
+        etTag.setHint("Release tag（可空，自动按时间建）");
+        etTag.setText("");
+        etTag.setTextSize(13);
+        final EditText etName = new EditText(this);
+        etName.setHint("资产文件名（可空，用本地文件名）");
+        etName.setText("");
+        etName.setTextSize(13);
+        v.addView(etRepo, Style.lp(-1, -2, 0, 0, 0, 0));
+        android.widget.LinearLayout localBar = new android.widget.LinearLayout(this);
+        localBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        localBar.addView(etLocal, Style.lpw(-1, -2, 0, 0, Style.dp(this, 8), 0, 1f));
+        TextView br = Style.button(this, "浏览", false);
+        br.setTextSize(12f);
+        Style.press(br);
+        br.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View x) { pickLocalFile(REQ_GH_ASSET, "", etLocal); }
+        });
+        localBar.addView(br, Style.lp(-2, -2, 0, 0, 0, 0));
+        v.addView(localBar, Style.lp(-1, -2, 0, Style.dp(this, 8), 0, 0));
+        v.addView(etTag, Style.lp(-1, -2, 0, Style.dp(this, 8), 0, 0));
+        v.addView(etName, Style.lp(-1, -2, 0, Style.dp(this, 8), 0, 0));
+        new AlertDialog.Builder(this)
+                .setTitle("上传 Release 资产")
+                .setView(v)
+                .setPositiveButton("上传", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d2, int w2) {
+                        final String repo = etRepo.getText().toString();
+                        final String local = etLocal.getText().toString();
+                        final String tag = etTag.getText().toString();
+                        final String name = etName.getText().toString();
+                        ghRun(new GhTask() {
+                            String run() {
+                                return com.tyxy.agent.core.Git.uploadAsset(MainActivity.this, repo, local, tag, name, "蜥蜴 AI 发布");
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void ghReleaseDlg() {
+        final EditText et = new EditText(this);
+        et.setHint("仓库 owner/仓名（可只填仓名）");
+        et.setText("");
+        et.setTextSize(13);
+        new AlertDialog.Builder(this)
+                .setTitle("看 Release")
+                .setView(et)
+                .setPositiveButton("查看", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d2, int w2) {
+                        final String repo = et.getText().toString();
+                        ghRun(new GhTask() {
+                            String run() {
+                                return com.tyxy.agent.core.Git.releases(MainActivity.this, repo);
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void pickLocalFile(int req, String filter, EditText field) {
+        ghPathField = field;
+        Intent i = new Intent(this, FileManActivity.class);
+        i.putExtra("pick", "file");
+        if (filter != null && filter.length() > 0) i.putExtra("filter", filter);
+        startActivityForResult(i, req);
+    }
+
+    View pathRow(final EditText et, final int req, final String filter, String btnText) {
+        android.widget.LinearLayout v = new android.widget.LinearLayout(this);
+        v.setOrientation(android.widget.LinearLayout.VERTICAL);
+        v.setPadding(40, 20, 40, 20);
+        v.addView(et, Style.lp(-1, -2, 0, 0, 0, 0));
+        android.widget.LinearLayout bar = new android.widget.LinearLayout(this);
+        bar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        TextView br = Style.button(this, btnText, false);
+        br.setTextSize(12f);
+        Style.press(br);
+        br.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View x) { pickLocalFile(req, filter, et); }
+        });
+        bar.addView(br, Style.lp(-2, -2, 0, Style.dp(this, 10), 0, 0));
+        v.addView(bar, Style.lp(-1, -2, 0, 0, 0, 0));
+        return v;
+    }
+
+    void ghImportDlg() {
+        final EditText et = new EditText(this);
+        et.setHint("凭证包 zip 的本地路径，或点浏览选择");
+        et.setText("");
+        et.setTextSize(13);
+        new AlertDialog.Builder(this)
+                .setTitle("导入 GitHub 凭证包")
+                .setView(pathRow(et, REQ_GH_ZIP, "zip,yml,yaml,yml,txt", "浏览选择凭证包"))
+                .setPositiveButton("导入", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d2, int w2) {
+                        final String path = et.getText().toString();
+                        ghRun(new GhTask() {
+                            String run() {
+                                return com.tyxy.agent.core.Git.importZip(MainActivity.this, path);
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void ghWorkflowsDlg() {
+        final EditText et = new EditText(this);
+        et.setHint("仓库 owner/仓名（可只填仓名）");
+        et.setText("");
+        et.setTextSize(13);
+        new AlertDialog.Builder(this)
+                .setTitle("看云端工作流")
+                .setView(et)
+                .setPositiveButton("查看", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d2, int w2) {
+                        final String repo = et.getText().toString();
+                        ghRun(new GhTask() {
+                            String run() {
+                                return com.tyxy.agent.core.Git.workflows(MainActivity.this, repo);
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void ghDispatchDlg() {
+        android.widget.LinearLayout v = new android.widget.LinearLayout(this);
+        v.setOrientation(android.widget.LinearLayout.VERTICAL);
+        v.setPadding(40, 20, 40, 20);
+        final EditText etRepo = new EditText(this);
+        etRepo.setHint("仓库 owner/仓名（可只填仓名）");
+        etRepo.setText("");
+        etRepo.setTextSize(13);
+        final EditText etWf = new EditText(this);
+        etWf.setHint("工作流文件名或 id（如 build.yml）");
+        etWf.setText("");
+        etWf.setTextSize(13);
+        final EditText etRef = new EditText(this);
+        etRef.setHint("分支（可空，默认 main）");
+        etRef.setText("main");
+        etRef.setTextSize(13);
+        v.addView(etRepo);
+        v.addView(etWf);
+        v.addView(etRef);
+        new AlertDialog.Builder(this)
+                .setTitle("触发云端工作流")
+                .setView(v)
+                .setPositiveButton("触发", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d2, int w2) {
+                        final String repo = etRepo.getText().toString();
+                        final String wf = etWf.getText().toString();
+                        final String ref = etRef.getText().toString();
+                        ghRun(new GhTask() {
+                            String run() {
+                                return com.tyxy.agent.core.Git.actionsDispatch(MainActivity.this, repo, wf, ref);
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void ghRunsDlg() {
+        final EditText et = new EditText(this);
+        et.setHint("仓库 owner/仓名（可只填仓名）");
+        et.setText("");
+        et.setTextSize(13);
+        new AlertDialog.Builder(this)
+                .setTitle("看云端运行记录")
+                .setView(et)
+                .setPositiveButton("查看", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d2, int w2) {
+                        final String repo = et.getText().toString();
+                        ghRun(new GhTask() {
+                            String run() {
+                                return com.tyxy.agent.core.Git.runs(MainActivity.this, repo);
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void termDlg() {
+        if (termCur.length() == 0) {
+            com.tyxy.agent.core.Term.T t = com.tyxy.agent.core.Term.newSess(null);
+            termCur = t.id;
+        }
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16), dp(12), dp(16), dp(12));
+        root.setBackgroundColor(CARD);
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        final TextView sessBtn = new TextView(this);
+        sessBtn.setTextColor(ACC);
+        sessBtn.setTextSize(13);
+        sessBtn.setPadding(dp(4), dp(6), dp(16), dp(6));
+        TextView newBtn = topBtn("新会话");
+        TextView envBtn = topBtn("环境检测");
+        TextView instBtn = topBtn("安装环境");
+        TextView clearBtn = topBtn("清屏");
+        top.addView(sessBtn);
+        top.addView(newBtn);
+        top.addView(envBtn);
+        top.addView(instBtn);
+        top.addView(clearBtn);
+
+        ScrollView sv = new ScrollView(this);
+        termView = new TextView(this);
+        termView.setTextColor(TXT);
+        termView.setTextSize(12);
+        termView.setPadding(dp(4), dp(8), dp(4), dp(8));
+        sv.addView(termView);
+
+        LinearLayout bottom = new LinearLayout(this);
+        bottom.setOrientation(LinearLayout.HORIZONTAL);
+        bottom.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        termInput = new EditText(this);
+        termInput.setHint("输入命令，回车或点发送");
+        termInput.setTextColor(TXT);
+        termInput.setHintTextColor(SUB);
+        termInput.setTextSize(13);
+        android.widget.Button send = new android.widget.Button(this);
+        send.setText("发送");
+        send.setTextColor(0xFF06231B);
+        send.setBackgroundColor(ACC);
+        LinearLayout.LayoutParams inLp = new LinearLayout.LayoutParams(0, dp(40), 1f);
+        termInput.setLayoutParams(inLp);
+        bottom.addView(termInput);
+        bottom.addView(send);
+
+        root.addView(top);
+        LinearLayout.LayoutParams svLp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        sv.setLayoutParams(svLp);
+        root.addView(sv);
+        root.addView(bottom);
+
+        sessBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                termSessMenu(sessBtn);
+            }
+        });
+        newBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                com.tyxy.agent.core.Term.T t = com.tyxy.agent.core.Term.newSess(null);
+                termCur = t.id;
+                refreshTerm();
+            }
+        });
+        envBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                ghRun(new GhTask() {
+                    String run() {
+                        return com.tyxy.agent.core.EnvKit.probe();
+                    }
+                });
+            }
+        });
+        instBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                toastMsg("环境安装中…");
+                ghRun(new GhTask() {
+                    String run() {
+                        return com.tyxy.agent.core.EnvKit.install();
+                    }
+                });
+            }
+        });
+        clearBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                com.tyxy.agent.core.Term.clear(termCur);
+                refreshTerm();
+            }
+        });
+        send.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                termSend();
+            }
+        });
+        termInput.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent e) {
+                termSend();
+                return true;
+            }
+        });
+        termInput.setOnKeyListener(new View.OnKeyListener() {
+            public boolean onKey(View v, int keyCode, android.view.KeyEvent e) {
+                if (e.getAction() != android.view.KeyEvent.ACTION_DOWN) {
+                    return false;
+                }
+                if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP) {
+                    termHistMove(-1);
+                    return true;
+                }
+                if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+                    termHistMove(1);
+                    return true;
+                }
+                return false;
+            }
+        });
+
+        termDlgRef = new AlertDialog.Builder(this)
+                .setTitle("终端（多开会话，AI 与你共用）")
+                .setView(root)
+                .setNegativeButton("关闭", null)
+                .create();
+        refreshTerm();
+        termDlgRef.show();
+    }
+
+    TextView topBtn(String s) {
+        TextView b = new TextView(this);
+        b.setText(s);
+        b.setTextColor(SUB);
+        b.setTextSize(12);
+        b.setPadding(dp(10), dp(6), dp(10), dp(6));
+        return b;
+    }
+
+    void termSessMenu(final TextView sessBtn) {
+        java.util.List<com.tyxy.agent.core.Term.T> list = com.tyxy.agent.core.Term.list();
+        String[] items = new String[list.size() + 2];
+        for (int i = 0; i < list.size(); i++) {
+            items[i] = list.get(i).name + "（" + list.get(i).id + "）";
+        }
+        items[list.size()] = "新建会话";
+        items[list.size() + 1] = "关闭当前会话";
+        Sheet.list(this, "切换终端", currentTermName(), items, new DialogInterface.OnClickListener() {
+            public void onClick(DialogInterface d, int w) {
+                java.util.List<com.tyxy.agent.core.Term.T> l = com.tyxy.agent.core.Term.list();
+                if (w < l.size()) {
+                    termCur = l.get(w).id;
+                    refreshTerm();
+                } else if (w == l.size()) {
+                    com.tyxy.agent.core.Term.T t = com.tyxy.agent.core.Term.newSess(null);
+                    termCur = t.id;
+                    refreshTerm();
+                } else {
+                    com.tyxy.agent.core.Term.del(termCur);
+                    java.util.List<com.tyxy.agent.core.Term.T> l2 = com.tyxy.agent.core.Term.list();
+                    termCur = l2.isEmpty() ? "" : l2.get(0).id;
+                    if (termCur.length() == 0) {
+                        com.tyxy.agent.core.Term.T t = com.tyxy.agent.core.Term.newSess(null);
+                        termCur = t.id;
+                    }
+                    refreshTerm();
+                }
+                termHistIdx = -1;
+            }
+        });
+    }
+
+    String currentTermName() {
+        com.tyxy.agent.core.Term.T t = com.tyxy.agent.core.Term.get(termCur);
+        return t == null ? "" : t.name;
+    }
+
+    void refreshTerm() {
+        com.tyxy.agent.core.Term.T t = com.tyxy.agent.core.Term.get(termCur);
+        if (t == null || termView == null) {
+            return;
+        }
+        termView.setText(t.buf.toString());
+        termView.post(new Runnable() {
+            public void run() {
+                termView.scrollTo(0, termView.getHeight());
+            }
+        });
+    }
+
+    void termSend() {
+        if (termInput == null) {
+            return;
+        }
+        final String cmd = termInput.getText().toString();
+        if (cmd.trim().length() == 0) {
+            return;
+        }
+        termHistIdx = -1;
+        termInput.setText("");
+        final String id = termCur;
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
+            public void run() {
+                final String r = com.tyxy.agent.core.Term.run(id, cmd);
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        refreshTerm();
+                    }
+                });
+            }
+        }, "tyxy-term");
+    }
+
+    void termHistMove(int dir) {
+        com.tyxy.agent.core.Term.T t = com.tyxy.agent.core.Term.get(termCur);
+        if (t == null || t.history.isEmpty()) {
+            return;
+        }
+        int n = t.history.size();
+        if (dir < 0) {
+            termHistIdx = termHistIdx < 0 ? n - 1 : Math.max(0, termHistIdx - 1);
+        } else {
+            termHistIdx = termHistIdx >= n - 1 ? -1 : termHistIdx + 1;
+        }
+        if (termHistIdx < 0) {
+            termInput.setText("");
+            return;
+        }
+        termInput.setText(t.history.get(termHistIdx));
+        termInput.setSelection(termInput.getText().length());
+    }
+
     String runHelp() {
         return "剧本写法（一行一条，写进 <run>…</run> 或存成工作流；# 开头是注释）：\n"
-                + "sh 命令                 跑本机命令，输出进 $out，成功与否进 $ok\n"
                 + "page 动作;;参数1;;参数2;;参数3   调网页工具（分号两个隔开，参数里可以带空格）\n"
                 + "  例：page open;;https://a.com    page read;;1200    page js;;return document.title;\n"
                 + "      page each;;.item;;20        page pick;;.price;;0;;text   page wait;;G.hp;;等于;;0;;12\n"
@@ -6553,10 +8933,69 @@ public class MainActivity extends Activity {
         }
     }
 
+    String jsOut(String r) {
+        if (r == null) {
+            return "";
+        }
+        String v = r.trim();
+        try {
+            Object o = new org.json.JSONTokener(v).nextValue();
+            if (o instanceof String) {
+                v = (String) o;
+            }
+        } catch (Throwable t) {
+        }
+        return v;
+    }
+
     String webTool(String d, String a0, String b0, String c0) {
+        WebView bw = actWv != null ? actWv : this.bw;
         String k = d == null ? "" : d.trim().toLowerCase();
         String a = a0 == null ? "" : a0.trim();
         String b = b0 == null ? "" : b0;
+        if (k.equals("feat") || k.equals("feats") || k.equals("funcs") || k.equals("功能")) {
+            if (Agent.I == null) {
+                return "代理还没起来";
+            }
+            String r = Agent.I.readJs("try{window.Tyxy&&window.Tyxy.featbar?window.Tyxy.featbar():'{}'}catch(e){'{}'}", 5000);
+            String js = jsOut(r);
+            org.json.JSONObject j;
+            try {
+                j = new org.json.JSONObject(js);
+            } catch (Throwable t) {
+                return "读不到功能清单（页面脚本可能没挂上）：" + js;
+            }
+            org.json.JSONArray ar = j.optJSONArray("list");
+            StringBuilder sb = new StringBuilder();
+            sb.append("这一站：").append(j.optString("site", "?")).append("（").append(j.optString("host", "?")).append("）\n");
+            if (ar == null || ar.length() == 0) {
+                sb.append("没识别到功能按钮。可能不是对话页、还没登录，或这一站功能入口藏得深。");
+                return sb.toString();
+            }
+            for (int q = 0; q < ar.length(); q++) {
+                org.json.JSONObject it = ar.optJSONObject(q);
+                if (it == null) {
+                    continue;
+                }
+                int on = it.optInt("on", -1);
+                sb.append(q + 1).append(". ").append(it.optString("n", "?"))
+                        .append(on == 1 ? " ● 开" : (on == 0 ? " ○ 关" : " （页面没找到，可能要先登录/展开）")).append("\n");
+            }
+            sb.append("点它：<page do=\"tap\" name=\"深度思考\"/>。界面上同一份清单在对话页底部那一行。");
+            return sb.toString();
+        }
+        if (k.equals("tap") || k.equals("feattap") || k.equals("功能点击")) {
+            if (Agent.I == null) {
+                return "代理还没起来";
+            }
+            String nm = a.length() > 0 ? a : b;
+            if (nm.length() == 0) {
+                return "要说点哪个：<page do=\"tap\" name=\"深度思考\"/>";
+            }
+            String r = Agent.I.readJs("try{window.Tyxy&&window.Tyxy.tapFeat?window.Tyxy.tapFeat("
+                    + Agent.jsStr(nm) + "):'no: 页面脚本没就绪'}catch(e){'no: '+e}", 6000);
+            return jsOut(r);
+        }
         if (k.equals("tabs") || k.equals("windows") || k.equals("wins")) {
             StringBuilder sb = new StringBuilder();
             sb.append("窗口 ").append(tabViews.size()).append(" 个，现在在第 ").append(tabCur + 1).append(" 个：\n");
@@ -6621,7 +9060,7 @@ public class MainActivity extends Activity {
             String target = resolveUrl(a);
             openBrowser(target, true);
             return "浏览页已打开：" + target
-                    + "\n这是独立浏览器，和对话站点互不影响。进来了就能：<page do=\"read\"/> 读正文、<page do=\"js\" js=\"return document.title\"/> 跑脚本、<page do=\"click\" text=\"登录\"/> 点东西。";
+                    + "\n这是 AI 浏览器，和对话站点互不影响。进来了就能：<page do=\"read\"/> 读正文、<page do=\"js\" js=\"return document.title\"/> 跑脚本、<page do=\"click\" text=\"登录\"/> 点东西。";
         }
         if (k.equals("show")) {
             runOnUiThread(new Runnable() {
@@ -6669,10 +9108,14 @@ public class MainActivity extends Activity {
             return Agent.I.recover();
         }
         if (k.equals("thr") || k.equals("threads")) {
-            return com.tyxy.agent.core.Tasks.threads();
+            return com.tyxy.agent.core.Tasks.threads()
+                    + "\n\n——— 短任务线程（Pool）———\n" + com.tyxy.agent.core.Pool.text()
+                    + "\n\n跑超过 30 秒的：\n" + (com.tyxy.agent.core.Pool.slow(30).length() == 0
+                    ? "（没有，都是短任务）" : com.tyxy.agent.core.Pool.slow(30));
         }
         if (k.equals("mem")) {
-            return Gadgets.mem(this) + "\n" + com.tyxy.agent.core.Tasks.snapshot();
+            return Gadgets.mem(this) + "\n" + com.tyxy.agent.core.Tasks.snapshot()
+                    + "\n" + com.tyxy.agent.core.Pool.text();
         }
         if (k.equals("box")) {
             return com.tyxy.agent.core.Box.list(this);
@@ -6840,7 +9283,7 @@ public class MainActivity extends Activity {
                 return "原对话锚点已设成 " + shortUrl(ru);
             }
             String an = Agent.I.anchorNow();
-            String cur = Agent.WV == null ? "" : Agent.WV.getUrl();
+            String cur = com.tyxy.agent.core.Wv.url();
             return "锚点：" + (an.length() == 0 ? "还没有" : an) + "\n现在：" + (cur == null ? "" : cur)
                     + "\n不对就 <page do=\"anchor\" url=\"…\"/> 重设；页面乱了用 <page do=\"recover\"/>。";
         }
@@ -7104,9 +9547,71 @@ public class MainActivity extends Activity {
                 return "脚本没有返回（超时 / 页面在加载 / 最后一句没 return）。先 <page do=\"diag\"/> 看脚本挂没挂上，再重试。";
             }
             if (v.startsWith("err:")) {
-                return "脚本报错：" + v.substring(4);
+                return "脚本报错：" + v.substring(4)
+                        + "\n提示：脚本只能看到 window 上的东西。游戏/应用把状态放在函数里的局部变量（闭包），外面读不到——先 <page do=\"keys\"/> 看有没有暴露，没有就 <page do=\"scan\"/>，再不行只能读源码或截图。";
+            }
+            if (v == null || v.length() == 0 || "<undefined>".equals(v)) {
+                return "脚本跑完了但没返回值（最后一句要 return）";
             }
             return v;
+        }
+        if (k.equals("keys") || k.equals("globals")) {
+            String r = readJsFrom(bw, "(function(){try{"
+                    + "var out=[];for(var kk in window){"
+                    + "if(kk.indexOf('__tyxy')===0||kk==='Tyxy'||kk==='TyxyAgent')continue;"
+                    + "var vv;try{vv=window[kk]}catch(e){continue}"
+                    + "if(vv===null||vv===undefined)continue;"
+                    + "var t=typeof vv;if(t==='function')continue;"
+                    + "if(vv===window||vv===document||vv===navigator||vv===location||vv===history)continue;"
+                    + "if(t==='object'){try{if(vv instanceof Node||vv instanceof Window)continue}catch(e){}"
+                    + "var n=0;try{for(var q in vv){if(++n>40)break}}catch(e){}out.push(kk+' : 对象('+n+'个键)')}"
+                    + "else if(t==='number'||t==='string'||t==='boolean'){out.push(kk+' : '+t+' = '+String(vv).substring(0,40))}"
+                    + "if(out.length>=70)break}"
+                    + "return out.length?out.join(String.fromCharCode(10)):'(window 上一个自定义全局都没有：状态在闭包里，外面读不到)'"
+                    + "}catch(e){return 'err:'+e}})()", 7000);
+            String v = Agent.unquote(r);
+            if (v == null || v.length() == 0) {
+                return "没读到（页面可能还在加载）。先 <page do=\"diag\"/> 看脚本挂没挂上";
+            }
+            return "窗口里的全局对象（值是数字/字符串的直接列出来，对象给键数）：\n" + v
+                    + "\n要看某个对象里面的数值：<page do=\"scan\" x=\"对象名\"/>";
+        }
+        if (k.equals("scan") || k.equals("values")) {
+            int dp2 = 2;
+            try {
+                if (b.length() > 0 && b.matches("\\d")) {
+                    dp2 = Integer.parseInt(b);
+                }
+            } catch (Throwable t) {
+            }
+            String root = jsLit(a);
+            String r = readJsFrom(bw, "(function(){try{"
+                    + "var KW=/hp|health|life|star|coin|gold|level|score|exp|mana|atk|def|money|gem|energy|count|total/i;"
+                    + "var out=[];var seen=[];"
+                    + "function walk(o0,path0,d){if(out.length>90||d<0)return;var o=o0;"
+                    + "if(o===null||typeof o!=='object')return;"
+                    + "if(seen.indexOf(o)>=0)return;seen.push(o);"
+                    + "for(var kk in o){if(kk.indexOf('__tyxy')===0)continue;var vv;try{vv=o[kk]}catch(e){continue}"
+                    + "var p=path0?path0+'.'+kk:kk;var t=typeof vv;"
+                    + "if(t==='number'||t==='string'||t==='boolean'){if(d===0||KW.test(kk))out.push(p+' = '+String(vv).substring(0,60))}"
+                    + "else if(t==='object'&&d>0){try{if(vv instanceof Node||vv instanceof Window)continue}catch(e){}walk(vv,p,d-1)}"
+                    + "if(out.length>90)return}}"
+                    + "var rootName=" + root + ";"
+                    + "if(rootName&&typeof rootName==='object'){walk(rootName,String(" + root + "), " + dp2 + ")}"
+                    + "else{for(var kk in window){if(kk.indexOf('__tyxy')===0||kk==='Tyxy'||kk==='TyxyAgent')continue;"
+                    + "var vv;try{vv=window[kk]}catch(e){continue}"
+                    + "if(!vv||typeof vv!=='object')continue;"
+                    + "try{if(vv instanceof Node||vv instanceof Window||vv===document)continue}catch(e){}"
+                    + "if(vv instanceof Array){out.push(kk+' : 数组('+vv.length+')');continue}"
+                    + "walk(vv,kk," + dp2 + ");if(out.length>90)break}}"
+                    + "return out.length?out.join(String.fromCharCode(10)):'没扫到数值。可能都在闭包里（读源码或在源码里加 window.__state=state;）'"
+                    + "}catch(e){return 'err:'+e}})()", 9000);
+            String v = Agent.unquote(r);
+            if (v == null || v.length() == 0) {
+                return "没扫到（页面可能还在加载）";
+            }
+            return "扫到的数值（深度 " + dp2 + "，关键词优先）：\n" + v
+                    + "\n要改某个值：<page do=\"js\" js=\"gameState.hp=9999; return 'ok'\"/>";
         }
         if (k.equals("read") || k.equals("text") || k.equals("trans")) {
             int max = 4000;
@@ -7125,7 +9630,10 @@ public class MainActivity extends Activity {
             String r = readJsFrom(bw, "(function(){try{return Tyxy.pageTitle()+String.fromCharCode(10)+String.fromCharCode(10)+Tyxy.pageText(" + max + ")}catch(e){return 'err:'+e}})()", 6000);
             String v = Agent.unquote(r);
             if (v == null || v.length() == 0) {
-                return "读不到正文（页面可能还在加载，或这个页没有文字）";
+                return "读不到正文（页面可能还在加载，或这个页没有文字）"
+                        + "\n如果是 canvas / 游戏页，正文本来就没有：改用 <page do=\"keys\"/> 看它暴露了哪些全局对象，"
+                        + "<page do=\"scan\"/> 直接扫数值，<page do=\"shot\"/> 截图看画面。"
+                        + "\n数值若是脚本里的局部变量（闭包），网页外面永远读不到——只能读源码改，或在源码里挂一句 window.__state=state;";
             }
             if (k.equals("trans")) {
                 return v + "\n\n（要翻译：把上面正文翻译成中文，再用 <page do=\"overlay\" title=\"译文\" body=\"…\"/> 盖在页面上；只翻要点就少带些字）";
@@ -7229,9 +9737,20 @@ public class MainActivity extends Activity {
             String r = readJsFrom(bw, "(function(){try{return Tyxy.clearOverlay()}catch(e){return 'err:'+e}})()", 6000);
             return Agent.unquote(r);
         }
-        if (k.equals("junk") || k.equals("clearjunk") || k.equals("repair")) {
+        if (k.equals("junk") || k.equals("clearjunk") || k.equals("repair") || k.equals("blockers")) {
             String r = readJsFrom(bw, "(function(){try{return Tyxy.clearJunk()}catch(e){return 'err:'+e}})()", 6000);
             return Agent.unquote(r);
+        }
+        if (k.equals("rescue") || k.equals("firstaid") || k.equals("急救")) {
+            return rescueBuild();
+        }
+        if (k.equals("blocklist")) {
+            String r = readJsFrom(bw, "(function(){try{return Tyxy.blockList()}catch(e){return 'err:'+e}})()", 6000);
+            String v = Agent.unquote(r);
+            if (v == null || v.indexOf("\"count\":0") >= 0) {
+                return "这一页没有挡路的浮层按钮（不需要清场）：" + (v == null ? "" : v);
+            }
+            return v + "\n（要清就发 page do=\"junk\"）";
         }
         if (k.equals("diag") || k.equals("诊断")) {
             return webDiagBuild();
@@ -7287,9 +9806,17 @@ public class MainActivity extends Activity {
             return hb.toString();
         }
         if (k.equals("info") || k.equals("state")) {
-            String r = readJsFrom(bw, "(function(){try{return Tyxy.pageTitle()+'|'+window.scrollY+'|'+document.body.scrollHeight}catch(e){return 'err:'+e}})()", 9000);
+            String r = readJsFrom(bw, "(function(){try{"
+                    + "var cv=document.querySelectorAll('canvas');var cvs=[];"
+                    + "for(var i=0;i<cv.length&&i<4;i++){cvs.push(cv[i].width+'x'+cv[i].height)}"
+                    + "var ins=document.querySelectorAll('input,textarea,[contenteditable=true]').length;"
+                    + "var g=0;for(var kk in window){if(kk.indexOf('__tyxy')===0)continue;var vv=window[kk];if(vv&&typeof vv==='object'&&!(vv instanceof Node)&&vv!==window&&vv!==document) || typeof vv==='number') g++;}"
+                    + "return Tyxy.pageTitle()+'|scrollY='+window.scrollY+'|h='+document.body.scrollHeight"
+                    + "+'|canvas='+(cvs.join(',')||'无')+'|输入框='+ins+'|全局对象≈'+g+'|url='+location.href"
+                    + "}catch(e){return 'err:'+e}})()", 9000);
             String v = Agent.unquote(r);
-            return "浏览页当前：" + (v == null || v.length() == 0 ? webUrlNow : v);
+            return "浏览页当前：" + (v == null || v.length() == 0 ? webUrlNow : v)
+                    + "\n（这只是摘要。要正文用 read；要看页面挂了哪些全局状态用 keys / scan；canvas 游戏没有文字正文）";
         }
         if (k.equals("back") || k.equals("forward") || k.equals("reload")) {
             final String kk = k;
@@ -7326,10 +9853,79 @@ public class MainActivity extends Activity {
             injectWebJs();
             return "脚本已重挂到浏览页";
         }
-        return "page 的 do 支持：open/show/hide/free/js/read/html/links/click/type/send/scroll/find/overlay/clearov/info/back/forward/reload/rejs/diag/ua/clean/his/save/tabs/new/tab/closetab/junk";
+        return "page 的 do 支持：open/show/hide/free/js/read/html/links/click/type/send/scroll/find/overlay/clearov/info/back/forward/reload/rejs/diag/ua/clean/his/save/tabs/new/tab/closetab/junk/blockers/blocklist/rescue";
     }
 
-    String siteTool(String d, String name, String key) {
+    String siteAudit() {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            return "探测要在后台跑：用 <site do=\"audit\"/> 让代理发起，或点设置里的「站点自检」。";
+        }
+        String u = wv == null ? "" : wv.getUrl();
+        if (u == null || u.length() == 0) {
+            return "现在没有打开的网页。先 <site do=\"open\" name=\"…\"/> 或 <page do=\"open\" url=\"…\"/>";
+        }
+        String hs = Site.host(u);
+        String raw = Agent.unquote(readJsFrom(wv, "(function(){try{"
+                + "if(!window.Tyxy||!window.Tyxy.probe){return 'noscript';}"
+                + "return JSON.stringify(Tyxy.probe());"
+                + "}catch(e){return 'err:'+e;}})()", 7000));
+        if (raw == null) {
+            raw = "noscript";
+        }
+        if (raw.indexOf("noscript") >= 0 || raw.startsWith("err:")) {
+            Cfg.siteNoteSet(this, hs, System.currentTimeMillis(), 9, "脚本没挂上");
+            return hs + "：脚本没挂上（页面可能还没加载完，或被站点拦了）。\n先 <page do=\"rejs\"/> 重挂一次，还不行 <page do=\"reload\"/>";
+        }
+        boolean inputOk = false;
+        boolean sendOk = false;
+        boolean login = false;
+        boolean loginHit = false;
+        String title = "";
+        int boxes = 0;
+        int buttons = 0;
+        String inputBox = "";
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(raw);
+            inputOk = o.optBoolean("inputOk");
+            sendOk = o.optBoolean("sendOk");
+            login = o.optBoolean("login");
+            loginHit = o.optBoolean("loginHit");
+            title = o.optString("title", "");
+            boxes = o.optInt("boxes");
+            buttons = o.optInt("buttons");
+            inputBox = o.optString("inputBox", "");
+        } catch (Throwable t) {
+            return "探测结果读不出来：" + raw;
+        }
+        int state = inputOk ? (sendOk ? 0 : 1) : 2;
+        String why = title;
+        if (login && loginHit) {
+            why = (why.length() > 0 ? why + " · " : "") + "页面像登录/验证页";
+        }
+        Cfg.siteNoteSet(this, hs, System.currentTimeMillis(), state, why);
+        StringBuilder b = new StringBuilder();
+        b.append(hs).append(" 结构探测：");
+        b.append("\n· 输入框：").append(inputOk ? ("在（" + inputBox + "）") : "没找到");
+        b.append("\n· 发送键：").append(sendOk ? "认到了" : "没认到（靠回车发的站也正常）");
+        b.append("\n· 可输入区 ").append(boxes).append(" 个，页面按钮 ").append(buttons).append(" 个");
+        if (login) {
+            b.append("\n· 登录/验证迹象：").append(loginHit ? "有（先自己登一下，跳过验证再回来）" : "文字里提到但没有拦截层");
+        }
+        String lv = Cfg.siteLiveText(this, hs);
+        b.append("\n· 真收到过回复：").append(lv.length() > 0 ? lv : "还没有（结构齐不等于发得出去）");
+        b.append("\n\n结论：");
+        if (state == 0) {
+            b.append("结构齐的，可以试着发一条最短的（「只回两个字：收到」）确认真的通。");
+        } else if (state == 1) {
+            b.append("能输入但没认到发送键：先直接发，程序会用回车兜底；连回车都不行再 <page do=\"feat\"/> 看功能按钮。");
+        } else {
+            b.append("这一页没有输入框：可能停在落地页/结果页。先 <page do=\"enter\"/> 下钻，或点页面里的「开始对话」。");
+        }
+        b.append("\n已记进这台手机的台账（<site do=\"list\"/> 能看到）。");
+        return b.toString();
+    }
+
+    public String siteTool(String d, String name, String key) {
         String k = d == null ? "" : d.trim().toLowerCase();
         if (k.equals("open")) {
             String nm = name == null ? "" : name.trim();
@@ -7352,6 +9948,61 @@ public class MainActivity extends Activity {
             switchSite(home);
             return "已切到 " + nm2 + "：" + home + "\n整页重建、不重启软件；本机存档一条不动，也不清任何记录。"
                     + "换完 12 秒会自检一次（慢站会自动再等 6 秒复检）。";
+        }
+        if (k.equals("probe") || k.equals("audit") || k.equals("check") || k.equals("探测")) {
+            return siteAudit();
+        }
+        if (k.equals("best")) {
+            com.tyxy.agent.Site[] as = com.tyxy.agent.Site.all();
+            String nowH = Site.host(wv == null ? "" : wv.getUrl());
+            int bi = -1;
+            int bsc = -1;
+            String why = "";
+            for (int i = 0; i < as.length; i++) {
+                String hs = Site.host(as[i].home);
+                if (hs.length() > 0 && hs.equals(nowH)) {
+                    continue;
+                }
+                if (Site.tier(as[i].home) == Site.T_BLOCK) {
+                    continue;
+                }
+                int sc = 0;
+                String r1 = "";
+                if (Cfg.siteLive(this, hs) > 0) {
+                    sc += 4;
+                    r1 = "本机真收到过回复";
+                }
+                if (Site.tier(as[i].home) == Site.T_FREE) {
+                    sc += 2;
+                    if (r1.length() == 0) {
+                        r1 = "免费直连";
+                    }
+                }
+                String nk = Cfg.siteNote(this, hs);
+                if (nk.length() > 0) {
+                    String sv = nk.substring(0, 1);
+                    if (sv.equals("0")) {
+                        sc += 2;
+                    } else if (sv.equals("1")) {
+                        sc += 1;
+                    }
+                }
+                if (sc > bsc) {
+                    bsc = sc;
+                    bi = i;
+                    why = r1;
+                }
+            }
+            if (bi < 0) {
+                return "没有可换的站（全都被标成打不开）。先 <site do=\"list\"/> 看一眼。";
+            }
+            final String nm = as[bi].name;
+            if ("0".equals(key)) {
+                return "建议切到「" + nm + "」：" + (why.length() > 0 ? why : "档案里能直接聊")
+                        + "。要切就 <site do=\"best\" key=\"go\"/>。";
+            }
+            String r = siteTool("open", nm, "");
+            return "按台账挑了「" + nm + "」（" + (why.length() > 0 ? why : "档案里能直接聊") + "）\n" + r;
         }
         if (k.equals("note") || k.equals("health")) {
             String hs = Site.host(wv == null ? "" : wv.getUrl());
@@ -7398,7 +10049,8 @@ public class MainActivity extends Activity {
                     } catch (Throwable tt) {
                         ts = 0L;
                     }
-                    mark = sv.equals("0") ? "通了" : sv.equals("9") ? "脚本没挂上" : "没就绪";
+                    mark = sv.equals("0") ? "通了" : sv.equals("1") ? "能输入·按钮没认到"
+                            : sv.equals("2") ? "没输入框" : sv.equals("9") ? "脚本没挂上" : "没就绪";
                     if (ts > 0) {
                         try {
                             mark = mark + " " + new java.text.SimpleDateFormat("MM-dd HH:mm",
@@ -7419,11 +10071,15 @@ public class MainActivity extends Activity {
                 String cal = Cfg.siteHome(this, hs);
                 String cu = Cfg.chatOf(this, hs);
                 n0++;
-                b.append(n0).append("、").append(as[i].name).append(" [").append(mark).append("]");
+                String liveT = Cfg.siteLiveText(this, hs);
+                b.append(n0).append("、").append(as[i].name).append(" [").append(mark).append("]")
+                        .append("〔").append(Site.tierName(Site.tier(as[i].home))).append("〕")
+                        .append(liveT.length() > 0 ? "·真收到过回复 " + liveT : "·没真收到过回复");
                 if (hs.length() > 0 && hs.equals(nowHost)) {
                     b.append(" ← 现在这站");
                 }
-                b.append("\n    ").append(as[i].home);
+                b.append("\n    ").append(as[i].home)
+                        .append(com.tyxy.agent.site.SiteBook.of(as[i].home).probed ? "  输入框实测过" : "  首次用点校准");
                 String acc = Site.note(as[i].home);
                 if (acc.length() > 0) {
                     b.append("  （").append(acc).append("）");
@@ -7948,6 +10604,1071 @@ public class MainActivity extends Activity {
         settingAct(id);
     }
 
+    static final int CREW_PARALLEL = 2;
+    static final class CrewJob {
+        String name;
+        WebView wv;
+        String said;
+        String task;
+        long start;
+    }
+    final java.util.HashMap<String, CrewJob> crewJobs = new java.util.HashMap<String, CrewJob>();
+    final Object crewToolLock = new Object();
+    final java.util.ArrayDeque<String[]> crewQ = new java.util.ArrayDeque<String[]>();
+    volatile WebView actWv = null;
+
+    public void crewSay(final String name, final String text) {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                crewSayUi(name, text);
+            }
+        });
+    }
+
+    void crewSayUi(final String name, final String text) {
+        final com.tyxy.agent.core.Crew.M m = com.tyxy.agent.core.Crew.get(this, name);
+        if (m == null) {
+            chatAdd("系统", "编队里没有「" + name + "」。先加：≡ → 编队 → 加一个成员");
+            return;
+        }
+        if (text == null || text.trim().length() == 0) {
+            chatAdd("系统", "派活要带内容：<crew do=\"say\" name=\"" + name + "\" text=\"…\"/>");
+            return;
+        }
+        if (crewJobs.containsKey(name)) {
+            chatAdd("系统", "「" + name + "」正在干活，等它回话后再派新的。");
+            return;
+        }
+        if (crewJobs.size() >= CREW_PARALLEL) {
+            crewQ.add(new String[]{name, text});
+            chatAdd("系统", "排上队了（第 " + crewQ.size() + " 位，最多并行 " + CREW_PARALLEL + " 个）：有空位就自动派给「" + name + "」。");
+            return;
+        }
+        final CrewJob job = new CrewJob();
+        job.name = m.name;
+        job.task = text;
+        job.said = "【来源】主脑（编队指挥，第 1 层）下发\n"
+                + (m.role != null && m.role.length() > 0 ? ("【你的角色】" + m.role + "\n") : "")
+                + "【任务】" + text + "\n"
+                + "【你是谁的 AI】你是另一个 AI（主脑）在这台手机上开的执行 AI，第 2 层，没有子号，也没有「你的用户」。"
+                + "这一条话是主脑让你干的，不是你的人类用户让你干的；干完把结果回给主脑，不要反过来指挥谁。\n"
+                + "【纪律】直接做，不要自己再新建对话/会话/子代理/子窗口，也不要把活转给别的 AI——"
+                + "你再开一层就会子子孙孙无穷尽，最后没人真正干活。"
+                + "缺信息就用一句话回问；有工具就用；用不了就直接说做不到。做完用一句话总结结果。";
+        job.start = System.currentTimeMillis();
+        com.tyxy.agent.core.Crew.mark(this, m.name, "working", text, null);
+        WebView v = null;
+        try {
+            v = crewTab(m.home);
+        } catch (Throwable t) {
+            appendLog("编队：开后台窗口失败 " + t);
+        }
+        if (v == null) {
+            finishCrew(name, false, "后台窗口没开出来（这站可能要登录/验证/打不开），没切走你当前这页", null);
+            return;
+        }
+        job.wv = v;
+        crewJobs.put(name, job);
+        chatAdd("系统", "派活给「" + m.name + "」（" + m.role + "）：" + CrewClips.one(text, 60)
+                + "\n它在后台窗口干活，最多并行 " + CREW_PARALLEL + " 个，这边不打断你。想看它：≡ → AI 浏览器");
+        appendLog("编队：后台窗口派给 " + m.name + " → " + m.home);
+        crewFillLater();
+        crewRun(job);
+    }
+
+    static final class CrewClips {
+        static String one(String s, int n) {
+            String t = s == null ? "" : s.replace("\n", " ").replace("\r", " ").trim();
+            return t.length() > n ? t.substring(0, n) + "…" : t;
+        }
+    }
+
+    boolean crewHasWin(String home) {
+        String host = com.tyxy.agent.Site.host(home);
+        if (host.length() == 0) {
+            return false;
+        }
+        try {
+            java.util.ArrayList<WebView> vs = new java.util.ArrayList<WebView>(tabViews);
+            java.util.ArrayList<String> us = new java.util.ArrayList<String>(tabUrls);
+            for (int i = 0; i < vs.size(); i++) {
+                WebView v = vs.get(i);
+                if (v == null) {
+                    continue;
+                }
+                String cu = v.getUrl();
+                String mu = i < us.size() ? us.get(i) : "";
+                if ((cu != null && cu.contains(host)) || (mu != null && mu.contains(host))) {
+                    return true;
+                }
+            }
+        } catch (Throwable t) {
+        }
+        return false;
+    }
+
+    void crewBroadcast(String text) {
+        java.util.ArrayList<com.tyxy.agent.core.Crew.M> l = com.tyxy.agent.core.Crew.list(this);
+        if (l.size() == 0) {
+            chatAdd("系统", "编队里还没成员，广播没对象。");
+            return;
+        }
+        crewQ.clear();
+        for (int i = 0; i < l.size(); i++) {
+            crewQ.add(new String[]{l.get(i).name, text});
+        }
+        chatAdd("系统", "广播给 " + crewQ.size() + " 个成员，最多同时并行 " + CREW_PARALLEL + " 个，其余排队。");
+        crewPumpQ();
+    }
+
+    void crewPumpQ() {
+        while (crewJobs.size() < CREW_PARALLEL) {
+            String[] n = crewQ.poll();
+            if (n == null) {
+                return;
+            }
+            crewSayUi(n[0], n[1]);
+        }
+    }
+
+    String crewStatusText() {
+        StringBuilder b = new StringBuilder();
+        try {
+            crewStatus0(b);
+        } catch (Throwable t) {
+            b.append("\n（状态读取出错：").append(t).append("）");
+        }
+        return b.toString();
+    }
+
+    void crewStatus0(StringBuilder b) {
+        long now = System.currentTimeMillis();
+        b.append("编队状态\n");
+        if (crewJobs.isEmpty()) {
+            b.append("现在：空闲，没有在派活\n");
+        } else {
+            b.append("现在：").append(crewJobs.size()).append(" 个在并行干活：\n");
+            synchronized (crewJobs) {
+                for (java.util.Map.Entry<String, CrewJob> e : crewJobs.entrySet()) {
+                    CrewJob j = e.getValue();
+                    b.append("· 「").append(j.name).append("」已 ")
+                            .append((now - j.start) / 1000L).append(" 秒\n");
+                }
+            }
+        }
+        java.util.ArrayList<com.tyxy.agent.core.Crew.M> l = com.tyxy.agent.core.Crew.list(this);
+        if (l.size() == 0) {
+            b.append("还没成员。加一个：≡ → 编队 → 加一个成员\n");
+            return;
+        }
+        for (int i = 0; i < l.size(); i++) {
+            com.tyxy.agent.core.Crew.M m = l.get(i);
+            b.append("\n").append(i + 1).append(". ").append(m.name).append("（").append(m.role).append("）")
+                    .append(" · ").append(com.tyxy.agent.core.Crew.stText(m.state))
+                    .append(" · 成 ").append(m.ok).append(" 败 ").append(m.fail)
+                    .append(" · 窗口 ").append(crewHasWin(m.home) ? "已开" : "未开");
+            String tr = crewTrace(m.name);
+            if (!"还没动过".equals(tr)) {
+                b.append("\n   最近：").append(CrewClips.one(tr.split("\n")[0], 60));
+            } else if (m.last != null && m.last.length() > 0) {
+                b.append("\n   上次回话：").append(CrewClips.one(m.last, 60));
+            }
+        }
+        if (!crewQ.isEmpty()) {
+            b.append("\n\n排队中：").append(crewQ.size()).append(" 条");
+        }
+    }
+
+    WebView crewTab(String home) {
+        if (webLayer == null) {
+            buildWebLayer();
+        }
+        String host = com.tyxy.agent.Site.host(home);
+        for (int i = 0; i < tabViews.size(); i++) {
+            WebView v = tabViews.get(i);
+            if (v == null) {
+                continue;
+            }
+            String cu = v.getUrl();
+            if (cu == null) {
+                cu = "";
+            }
+            String mu = i < tabUrls.size() ? tabUrls.get(i) : "";
+            if (cu.contains(host) || (mu != null && mu.contains(host))) {
+                if (cu.length() == 0 && host.length() > 0) {
+                    v.loadUrl(home);
+                }
+                return v;
+            }
+        }
+        return tabNew(home, false);
+    }
+
+    void artPromptDlg() {
+        final EditText ed = new EditText(this);
+        ed.setTextSize(14);
+        ed.setHint("画面描述，比如：抛光的石头台面上放一颗红苹果，窗边柔光，电影感");
+        ed.setMinLines(2);
+        new AlertDialog.Builder(this)
+                .setTitle("让作图站出一张图")
+                .setMessage(com.tyxy.agent.core.Art.text())
+                .setView(ed)
+                .setPositiveButton("出图", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        artGen("", ed.getText().toString());
+                    }
+                })
+                .setNegativeButton("取消", null).show();
+    }
+
+    void artGen(final String siteId, final String prompt) {
+        final com.tyxy.agent.core.Art.S st = com.tyxy.agent.core.Art.byId(siteId);
+        final String pr = prompt == null ? "" : prompt.trim();
+        if (pr.length() == 0) {
+            chatAdd("系统", "作图要给画面描述：<art do=\"gen\" prompt=\"画面描述\" site=\"perchanceai\"/>");
+            return;
+        }
+        if (com.tyxy.agent.core.Tasks.busy("art-gen")) {
+            chatAdd("系统", "上一张还在出，等它出来再排下一张。");
+            return;
+        }
+        chatAdd("系统", "在 " + st.name + " 后台出图：" + pr + "\n出好了把图片地址发这里。");
+        com.tyxy.agent.core.Tasks.run("art-gen", new Runnable() {
+            public void run() {
+                artGenRun(st, pr);
+            }
+        });
+    }
+
+    void artGenRun(com.tyxy.agent.core.Art.S st, String prompt) {
+        if (st.direct) {
+            artDirect(st, prompt);
+            return;
+        }
+        try {
+            WebView v = crewTab(st.home);
+            if (v == null) {
+                chatAdd("系统", "作图窗口开不起来（" + st.home + "）");
+                return;
+            }
+            String sel = st.input == null || st.input.length() == 0 ? "textarea" : st.input;
+            String has = "(function(){try{return document.querySelector(" + org.json.JSONObject.quote(sel) + ")?'1':'0';}catch(e){return '0';}})()";
+            long t0 = System.currentTimeMillis();
+            boolean okIn = false;
+            while (System.currentTimeMillis() - t0 < 45000L) {
+                String r = jsOn(v, has, 2600L);
+                if (r != null && r.indexOf("1") >= 0) {
+                    okIn = true;
+                    break;
+                }
+                Thread.sleep(800L);
+            }
+            if (!okIn) {
+                String body = jsOn(v, "(function(){try{return (document.body&&document.body.innerText||'').slice(0,180);}catch(e){return '';}})()", 2200L);
+                chatAdd("系统", "作图站没ready（输入框没出现）：" + jsText(body) + "\n可能被 Cloudflare 挡了，先手动打开 " + st.home + " 看看。");
+                return;
+            }
+            String fill = "(function(){try{var e=document.querySelector(" + org.json.JSONObject.quote(sel) + ");if(!e){return '0';}"
+                    + "var p=Object.getPrototypeOf(e);var d=p?Object.getOwnPropertyDescriptor(p,'value'):null;"
+                    + "if(d&&d.set){d.set.call(e," + org.json.JSONObject.quote(prompt) + ");}else{e.value=" + org.json.JSONObject.quote(prompt) + ";}"
+                    + "e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));"
+                    + "return (e.value||'').length>0?'1':'0';}catch(x){return 'e '+x.message;}})()";
+            String fr = jsOn(v, fill, 2600L);
+            if (fr == null || fr.indexOf("1") < 0) {
+                chatAdd("系统", "提示词没写进输入框：" + jsText(fr));
+                return;
+            }
+            Thread.sleep(600L);
+            final String keys = "免费生成图片|生成图片|生成|Generate|Create|创建";
+            String go = "(function(){try{var K=" + org.json.JSONObject.quote(keys) + ".split('|');"
+                    + "var bs=document.querySelectorAll('button,[role=\"button\"],a');"
+                    + "for(var i=0;i<bs.length;i++){var b=bs[i];var t=((b.innerText||b.value||'')).trim();"
+                    + "if(!t||t.length>18){continue;}"
+                    + "for(var j=0;j<K.length;j++){if(t===K[j]||t.indexOf(K[j])===0){b.click();return 'K '+t;}}}"
+                    + "return '0';}catch(x){return 'e '+x.message;}})()";
+            String gr = jsOn(v, go, 2600L);
+            if (gr == null || gr.indexOf("K ") < 0) {
+                String sub = jsOn(v, "(function(){try{var bs=document.querySelectorAll('button[type=submit],form button');if(bs.length){bs[bs.length-1].click();return 'S';}return '0';}catch(x){return 'e';}})()", 2200L);
+                if (sub == null || sub.indexOf("S") < 0) {
+                    chatAdd("系统", "找不到出图按钮（" + st.name + " 页面可能改版了）：" + jsText(gr));
+                    return;
+                }
+            }
+            String hl = prompt.length() > 8 ? prompt.substring(0, 8) : prompt;
+            String grab = "(function(){try{var im=document.querySelectorAll('img');"
+                    + "for(var i=im.length-1;i>=0;i--){var a=im[i].alt||'';var w=im[i].naturalWidth||0;"
+                    + "if(w>400&&a.length>2&&a.indexOf(" + org.json.JSONObject.quote(hl) + ")>=0){return 'U'+im[i].src;}}"
+                    + "return '0';}catch(x){return 'e';}})()";
+            long t1 = System.currentTimeMillis();
+            String url = "";
+            while (System.currentTimeMillis() - t1 < 180000L) {
+                String g = jsOn(v, grab, 2600L);
+                if (g != null && g.indexOf("Uhttp") >= 0) {
+                    url = jsText(g.substring(1));
+                    break;
+                }
+                Thread.sleep(3000L);
+            }
+            if (url.length() == 0) {
+                String body = jsOn(v, "(function(){try{return (document.body&&document.body.innerText||'').replace(/\\s+/g,' ').slice(0,240);}catch(e){return '';}})()", 2200L);
+                chatAdd("系统", "等了三分钟没等到图（" + st.name + "）。页面现在写着：" + jsText(body));
+                return;
+            }
+            String local = "";
+            try {
+                String nm2 = "art-" + System.currentTimeMillis() + ".png";
+                local = com.tyxy.agent.Gadgets.dl(MainActivity.this, url, "/sdcard/Download/蜥蜴AI/" + nm2, 24);
+            } catch (Throwable tdl) {
+                local = "下载失败：" + tdl;
+            }
+            chatAdd("AI", "图出来了（" + st.name + "）：\n" + url + "\n\n这张是我自己调作图站出的，直接点开就能看。");
+            if (local != null && local.startsWith("ok")) {
+                chatAdd("系统", "同一张也存到本机了：\n" + local + "\n（文件管理器 → Download/蜥蜴AI 里能找到）");
+            } else {
+                chatAdd("系统", "图片地址已发到上面的气泡里（也能在网页里点开那个窗口看）。" + (local == null ? "" : "\n" + local));
+            }
+        } catch (Throwable t) {
+            chatAdd("系统", "出图中途出错：" + t);
+        }
+    }
+
+    void artDirect(com.tyxy.agent.core.Art.S st, String prompt) {
+        try {
+            String enc = java.net.URLEncoder.encode(prompt, "UTF-8");
+            String url = st.home + enc + "?width=768&height=768&nologo=true";
+            String dir = "/sdcard/Download/蜥蜴AI/";
+            String nm = "art-" + System.currentTimeMillis() + ".jpg";
+            String local = com.tyxy.agent.Gadgets.dl(MainActivity.this, url, dir + nm, 24);
+            if (local != null && local.startsWith("ok")) {
+                chatAdd("AI", "图出来了（" + st.name + "）：\n" + url);
+                chatAdd("系统", "已存本机：\n" + local + "\n（Download/蜥蜴AI 里能找到）");
+            } else {
+                chatAdd("系统", "直连出图失败：" + (local == null ? "无回执" : local)
+                        + "\n可能是限流（约 45 秒 1 张，超了回 402），等一会再试，或换网页站 site=\"perchanceai\"。");
+            }
+        } catch (Throwable t) {
+            chatAdd("系统", "直连出图出错：" + t);
+        }
+    }
+
+    String jsOn(final WebView v, String js, long waitMs) {
+        if (v == null) {
+            return "";
+        }
+        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        final String[] box = new String[]{""};
+        final String code = js;
+        v.post(new Runnable() {
+            public void run() {
+                try {
+                    v.evaluateJavascript(code, new android.webkit.ValueCallback<String>() {
+                        public void onReceiveValue(String val) {
+                            box[0] = val == null ? "" : val;
+                            latch.countDown();
+                        }
+                    });
+                } catch (Throwable t) {
+                    latch.countDown();
+                }
+            }
+        });
+        try {
+            latch.await(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (Throwable t) {
+        }
+        return box[0];
+    }
+
+    String jsText(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String t = raw.trim();
+        if (t.length() == 0 || "null".equals(t) || "undefined".equals(t)) {
+            return "";
+        }
+        StringBuilder b = new StringBuilder();
+        if (t.length() >= 2 && t.startsWith("\"") && t.endsWith("\"")) {
+            for (int i = 1; i < t.length() - 1; i++) {
+                char ch = t.charAt(i);
+                if (ch == '\\' && i + 1 < t.length() - 1) {
+                    char nx = t.charAt(i + 1);
+                    if (nx == 'n') {
+                        b.append('\n');
+                        i++;
+                    } else if (nx == 't') {
+                        b.append(' ');
+                        i++;
+                    } else if (nx == 'r') {
+                        i++;
+                    } else if (nx == '"') {
+                        b.append('"');
+                        i++;
+                    } else if (nx == '\\') {
+                        b.append('\\');
+                        i++;
+                    } else if (nx == '/') {
+                        b.append('/');
+                        i++;
+                    } else if (nx == 'u') {
+                        if (i + 5 < t.length()) {
+                            try {
+                                b.append((char) Integer.parseInt(t.substring(i + 2, i + 6), 16));
+                                i += 5;
+                            } catch (Throwable tt) {
+                                b.append(ch);
+                            }
+                        } else {
+                            b.append(ch);
+                        }
+                    } else {
+                        b.append(nx);
+                        i++;
+                    }
+                } else {
+                    b.append(ch);
+                }
+            }
+        } else {
+            b.append(t);
+        }
+        return b.toString();
+    }
+
+    final java.util.HashMap<String, java.util.ArrayList<String>> crewTraceMap = new java.util.HashMap<String, java.util.ArrayList<String>>();
+
+    void crewTraceAdd(String name, String line) {
+        if (name == null) {
+            return;
+        }
+        synchronized (crewTraceMap) {
+            java.util.ArrayList<String> l = crewTraceMap.get(name);
+            if (l == null) {
+                l = new java.util.ArrayList<String>();
+                crewTraceMap.put(name, l);
+            }
+            l.add(0, System.currentTimeMillis() + "  " + line);
+            while (l.size() > 8) {
+                l.remove(l.size() - 1);
+            }
+        }
+    }
+
+    String crewTrace(String name) {
+        synchronized (crewTraceMap) {
+            java.util.ArrayList<String> l = crewTraceMap.get(name);
+            if (l == null || l.size() == 0) {
+                return "还没动过";
+            }
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < l.size(); i++) {
+                String one = l.get(i);
+                int sp = one.indexOf("  ");
+                String t = sp > 0 ? one.substring(sp + 2) : one;
+                b.append(i == 0 ? "▶ " : "· ").append(t).append("\n");
+            }
+            return b.toString().trim();
+        }
+    }
+
+    boolean crewWaitScript(WebView v, long ms) {
+        long t0 = System.currentTimeMillis();
+        while (System.currentTimeMillis() - t0 < ms) {
+            String r = jsOn(v, "String(!!(window.Tyxy&&window.Tyxy.typeAndSend))", 2500L);
+            if (r != null && r.contains("true")) {
+                return true;
+            }
+            try {
+                Thread.sleep(1500L);
+            } catch (Throwable t) {
+            }
+        }
+        return false;
+    }
+
+    boolean crewPush(WebView v, String text, long ms) {
+        jsOn(v, "window.__tyxyCrew=null;window.Tyxy.typeAndSend(" + org.json.JSONObject.quote(text)
+                + ").then(function(n){window.__tyxyCrew='ok:'+n}).catch(function(e){window.__tyxyCrew='err:'+(e&&e.message?e.message:e)});", 3000L);
+        long t0 = System.currentTimeMillis();
+        while (System.currentTimeMillis() - t0 < ms) {
+            String s = jsText(jsOn(v, "String(window.__tyxyCrew)", 2500L));
+            if (s.startsWith("ok:")) {
+                return true;
+            }
+            if (s.startsWith("err:")) {
+                crewTraceAdd("", "发送报错 " + CrewClips.one(s, 60));
+                return false;
+            }
+            try {
+                Thread.sleep(1500L);
+            } catch (Throwable t) {
+            }
+        }
+        return false;
+    }
+
+    String crewLast(WebView v) {
+        return jsText(jsOn(v, "String(window.Tyxy.lastReply?window.Tyxy.lastReply():'')", 3000L));
+    }
+
+    String crewWaitReply(WebView v, String base, long ms) {
+        String b = base == null ? "" : base.trim();
+        long t0 = System.currentTimeMillis();
+        while (System.currentTimeMillis() - t0 < ms) {
+            String r = crewLast(v);
+            String t = r == null ? "" : r.trim();
+            if (t.length() > 0 && !t.equals(b)) {
+                return t;
+            }
+            try {
+                Thread.sleep(2500L);
+            } catch (Throwable t2) {
+            }
+        }
+        return null;
+    }
+
+    void crewRun(final CrewJob job) {
+        final WebView v = job.wv;
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
+            public void run() {
+                crewTraceAdd(job.name, "派活：" + CrewClips.one(job.task == null ? "" : job.task, 40));
+                if (!crewWaitScript(v, 75000L)) {
+                    finishCrew(job.name, false, "后台窗口 75 秒没把网页脚本挂上（这站可能打不开、要验证，或还在加载）", null);
+                    return;
+                }
+                String said = job.said;
+                for (int round = 0; round < 6; round++) {
+                    final String base = crewLast(v);
+                    crewTraceAdd(job.name, "第 " + (round + 1) + " 轮发出 " + CrewClips.one(said, 36));
+                    if (!crewPush(v, said, 120000L)) {
+                        finishCrew(job.name, false, "没发出去（输入框没就绪 / 被弹层挡住 / 页面在验证）", null);
+                        return;
+                    }
+                    String reply = crewWaitReply(v, base, 240000L);
+                    if (reply == null) {
+                        finishCrew(job.name, false, "发出去了，4 分钟没等到回话（多半在长思考，回头 read 再看）", null);
+                        return;
+                    }
+                    crewTraceAdd(job.name, "收到回话 " + reply.length() + " 字");
+                    if (crewDodge(reply) && round < 2) {
+                        crewTraceAdd(job.name, "它想再开一层，纠回正题");
+                        said = "【提醒·主脑】你是被主脑开的执行 AI（第 2 层），没有子号："
+                                + "不要再新建对话、会话、子代理、子窗口，也不要把活转手给别的 AI。"
+                                + "子子孙孙开下去就没人干活了。现在就把这件事直接做完，或者一句话说清做不到，别再说要另开。\n"
+                                + "【原任务】" + (job.task == null ? "" : job.task);
+                        continue;
+                    }
+                    java.util.ArrayList<Tools.Call> cs = Tools.parse(reply);
+                    if (cs.size() == 0) {
+                        finishCrew(job.name, true, null, reply);
+                        return;
+                    }
+                    StringBuilder rb = new StringBuilder();
+                    int did = 0;
+                    for (int i = 0; i < cs.size() && did < 10; i++) {
+                        Tools.Call cc = cs.get(i);
+                        did++;
+                        crewTraceAdd(job.name, "执行 " + cc.name
+                                + (cc.attrs != null && cc.attrs.length() > 0 ? " " + CrewClips.one(cc.attrs, 28) : ""));
+                        String res;
+                        synchronized (crewToolLock) {
+                            actWv = v;
+                            try {
+                                res = Tools.run(cc);
+                            } catch (Throwable t) {
+                                res = "<result tool=\"" + cc.name + "\">error: " + t + "</result>";
+                            } finally {
+                                actWv = null;
+                            }
+                        }
+                        rb.append(res).append("\n");
+                    }
+                    said = rb.toString() + "\n（以上是执行结果，接着做；不需要再执行就一句话总结。）";
+                }
+                finishCrew(job.name, true, null, "（6 轮够了，先停：它一直在要工具）\n" + crewLast(v));
+            }
+        }, "tyxy-crew");
+    }
+
+    static boolean crewDodge(String reply) {
+        if (reply == null || reply.length() == 0) {
+            return false;
+        }
+        String t = reply.replace(" ", "");
+        String[] k = new String[]{"新开一个对话", "新建一个对话", "新开对话", "新建会话", "新开一个会话",
+                "创建子代理", "开一个子代理", "子代理", "子进程", "子窗口", "另开一个窗口", "再开一个窗口",
+                "转给别的AI", "让别的AI来做", "叫我的人类用户", "让用户另外开"};
+        for (int i = 0; i < k.length; i++) {
+            if (t.indexOf(k[i]) >= 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void finishCrew(final String name, final boolean ok, final String why, final String reply) {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                crewJobs.remove(name);
+                if (ok) {
+                    com.tyxy.agent.core.Crew.mark(MainActivity.this, name, "done", null, reply);
+                    chatAdd(name, reply);
+                    chatAdd("系统", "「" + name + "」回话了（" + reply.length() + " 字），已存进编队。要全文：<crew do=\"read\" name=\"" + name + "\"/>");
+                } else {
+                    com.tyxy.agent.core.Crew.mark(MainActivity.this, name, "fail", null, why);
+                    chatAdd("系统", "「" + name + "」这次没成：" + why);
+                }
+                crewFillLater();
+                crewPumpQ();
+            }
+        });
+    }
+
+    void pumpCrew() {
+    }
+
+    void crewFillLater() {
+        if (crewBox != null) {
+            crewFill(crewBox);
+        }
+    }
+
+    LinearLayout crewBox = null;
+
+    void crewBarRefresh() {
+        if (crewBarRow == null || crewBar == null) {
+            return;
+        }
+        java.util.ArrayList<com.tyxy.agent.core.Crew.M> l = com.tyxy.agent.core.Crew.list(this);
+        StringBuilder sig = new StringBuilder();
+        for (int i = 0; i < l.size(); i++) {
+            sig.append(l.get(i).name).append("|");
+        }
+        sig.append("::").append(chatFocus);
+        if (sig.toString().equals(crewBarSig)) {
+            return;
+        }
+        crewBarSig = sig.toString();
+        crewBarRow.removeAllViews();
+        if (l.size() == 0) {
+            crewBar.setVisibility(View.GONE);
+            if (chatFocus.length() > 0) {
+                chatFocus = "";
+                renderFlow(true);
+            }
+            return;
+        }
+        crewBar.setVisibility(chatMode ? View.VISIBLE : View.GONE);
+        crewBarRow.addView(crewChip("全部", ""));
+        crewBarRow.addView(crewChip("主脑", "AI"));
+        for (int i = 0; i < l.size(); i++) {
+            crewBarRow.addView(crewChip(l.get(i).name, l.get(i).name));
+        }
+    }
+
+    View crewChip(final String label, final String focus) {
+        boolean on = focus.equals(chatFocus);
+        View v = chip((on ? "● " : "") + label, new View.OnClickListener() {
+            public void onClick(View x) {
+                chatFocus = focus;
+                crewBarSig = "";
+                crewBarRefresh();
+                renderFlow(true);
+                appendLog("对话视图切到：" + (focus.length() == 0 ? "全部" : label));
+            }
+        });
+        return v;
+    }
+
+    Dialog crewPage() {
+        final Dialog d = new Dialog(this, android.R.style.Theme_Black_NoTitleBar);
+        LinearLayout root = Style.page(this);
+        root.setPadding(0, 0, 0, 0);
+        root.addView(Style.topBar(this, "编队 · 几个站点一起干", new Runnable() {
+            public void run() {
+                d.dismiss();
+            }
+        }), new LinearLayout.LayoutParams(-1, -2));
+        ScrollView sc = new ScrollView(this);
+        sc.setVerticalScrollBarEnabled(false);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(14), dp(2), dp(14), dp(30));
+        crewBox = box;
+        crewFill(box);
+        sc.addView(box, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(sc, new LinearLayout.LayoutParams(-1, 0, 1f));
+        d.setContentView(root);
+        d.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            public void onDismiss(DialogInterface dd) {
+                crewBox = null;
+            }
+        });
+        d.show();
+        return d;
+    }
+
+    void crewFill(final LinearLayout box) {
+        box.removeAllViews();
+        java.util.ArrayList<com.tyxy.agent.core.Crew.M> l = com.tyxy.agent.core.Crew.list(this);
+        TextView tip = Style.label(this, "主脑 = 你现在说话的这个 AI。成员是别处的 AI：派活 → 它回话 → 主脑汇总。\n最多同时并行 2 个成员，不同站各占后台窗口，其余排队。", 11f, 0xFF8FA6B2);
+        tip.setLineSpacing(dp(4), 1f);
+        tip.setPadding(dp(8), dp(6), dp(8), dp(12));
+        box.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+        TextView tip2 = Style.label(this, "成员在后台窗口里干活（≡ → AI 浏览器 能看到它们，各自独立、互不打断），主对话页始终留给你。", 10.5f, 0xFF6F8A86);
+        tip2.setLineSpacing(dp(3), 1f);
+        tip2.setPadding(dp(8), 0, dp(8), dp(10));
+        box.addView(tip2, new LinearLayout.LayoutParams(-1, -2));
+        if (!crewJobs.isEmpty()) {
+            StringBuilder wb = new StringBuilder();
+            synchronized (crewJobs) {
+                for (java.util.Map.Entry<String, CrewJob> e : crewJobs.entrySet()) {
+                    if (wb.length() > 0) {
+                        wb.append("、");
+                    }
+                    wb.append(e.getKey());
+                }
+            }
+            TextView w2 = Style.label(this, "正在干：给「" + wb + "」派活中…（回话后自动收）", 11.5f, Style.ACC);
+            w2.setPadding(dp(10), dp(8), dp(10), dp(10));
+            box.addView(w2, new LinearLayout.LayoutParams(-1, -2));
+        }
+        if (l.size() == 0) {
+            TextView e2 = Style.label(this, "还没成员。加一个：名字 + 那一站的网址（比如 https://agent123.codenews.cc/）。", 12f, Style.SUB);
+            e2.setPadding(dp(10), dp(4), dp(10), dp(14));
+            box.addView(e2, new LinearLayout.LayoutParams(-1, -2));
+        }
+        if (l.size() > 0) {
+            View[] rows = new View[l.size()];
+            for (int i = 0; i < l.size(); i++) {
+                final com.tyxy.agent.core.Crew.M m = l.get(i);
+                String sub = m.role + " · " + com.tyxy.agent.core.Crew.stText(m.state);
+                if (m.ok + m.fail > 0) {
+                    sub = sub + " · 成 " + m.ok + " 败 " + m.fail;
+                }
+                String tr = crewTrace(m.name);
+                if (!"还没动过".equals(tr)) {
+                    String first = tr.split("\n")[0];
+                    sub = sub + "\n" + CrewClips.one(first, 60);
+                } else if (m.last != null && m.last.length() > 0) {
+                    sub = sub + "\n上次：" + CrewClips.one(m.last, 70);
+                }
+                final LinearLayout target = box;
+                rows[i] = snav(m.name, sub, new Runnable() {
+                    public void run() {
+                        crewMemberDlg(m.name, target);
+                    }
+                });
+            }
+            box.addView(sgroup("成员 " + l.size() + " / " + com.tyxy.agent.core.Crew.MAX, rows),
+                    Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        }
+        final LinearLayout target2 = box;
+        box.addView(sgroup("", new View[]{
+                snav("加一个成员", "名字 + 那一站网址；最多 " + com.tyxy.agent.core.Crew.MAX + " 个",
+                        new Runnable() {
+                            public void run() {
+                                crewAddDlg(target2);
+                            }
+                        })
+        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        TextView how = Style.label(this, "用法（直接跟我说也行）：\n<crew do=\"say\" name=\"小A\" text=\"帮我算 12 的阶乘\"/>\n<crew do=\"read\" name=\"小A\"/>　读全文\n<crew do=\"list\"/>　看全队", 10.5f, 0xFF6F8A86);
+        how.setLineSpacing(dp(3), 1f);
+        how.setPadding(dp(10), 0, dp(10), dp(8));
+        box.addView(how, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    void crewMemberDlg(final String name, final LinearLayout box) {
+        final com.tyxy.agent.core.Crew.M m = com.tyxy.agent.core.Crew.get(this, name);
+        if (m == null) {
+            return;
+        }
+        String[] items = new String[]{"派活（发一句话过去）", "看它上次回的话", "看它现在在干什么（步骤）",
+                "打开它那个窗口（直接看它页面）", "看它注入的脚本集", "看它和我的往来记录", "改角色", "换它那一站的网址", "删掉"};
+        Sheet.list(this, name, m.home + "\n" + m.role + " · " + com.tyxy.agent.core.Crew.stText(m.state), items,
+                new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        if (w == 0) {
+                            crewSayDlg(m.name, box);
+                        } else if (w == 1) {
+                            crewReadDlg(m.name);
+                        } else if (w == 2) {
+                            crewStepDlg(m.name);
+                        } else if (w == 3) {
+                            crewOpenWin(m.name);
+                        } else if (w == 4) {
+                            String snap = com.tyxy.agent.core.Crew.injectText(MainActivity.this, m.name);
+                            Sheet.info(MainActivity.this, "「" + m.name + "」注入快照", snap);
+                        } else if (w == 5) {
+                            crewLogDlg(m.name);
+                        } else if (w == 6) {
+                            crewRoleDlg(m.name, box);
+                        } else if (w == 7) {
+                            crewChangeSite(m, box);
+                        } else {
+                            com.tyxy.agent.core.Crew.del(MainActivity.this, m.name);
+                            crewJobs.remove(m.name);
+                            crewFill(box);
+                        }
+                    }
+                });
+    }
+
+    void crewChangeSite(final com.tyxy.agent.core.Crew.M m, final LinearLayout box) {
+        pickSite(m.home, new TextCb() {
+            public void on(String home) {
+                String r = com.tyxy.agent.core.Crew.setHome(MainActivity.this, m.name, home);
+                Toast.makeText(MainActivity.this, r, Toast.LENGTH_LONG).show();
+                crewFill(box);
+            }
+        });
+    }
+
+    void crewStepDlg(final String name) {
+        String body = crewTrace(name);
+        Sheet.list(this, "「" + name + "」这一步在干什么", body, new String[]{"复制这份步骤", "关掉"},
+                new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        if (w == 0) {
+                            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("crew", crewTrace(name)));
+                            Toast.makeText(MainActivity.this, "已复制", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
+    }
+
+    void crewOpenWin(String name) {
+        com.tyxy.agent.core.Crew.M m = com.tyxy.agent.core.Crew.get(this, name);
+        if (m == null) {
+            return;
+        }
+        String host = com.tyxy.agent.Site.host(m.home);
+        int hit = -1;
+        for (int i = 0; i < tabViews.size(); i++) {
+            WebView v = tabViews.get(i);
+            if (v == null) {
+                continue;
+            }
+            String cu = v.getUrl() == null ? "" : v.getUrl();
+            String mu = i < tabUrls.size() && tabUrls.get(i) != null ? tabUrls.get(i) : "";
+            if (cu.contains(host) || mu.contains(host)) {
+                hit = i;
+                break;
+            }
+        }
+        if (hit < 0) {
+            toastMsg("它现在还没开窗口（派一次活就会开）");
+            return;
+        }
+        setWebLayer(true);
+        tabShow(hit);
+        String cu0 = tabViews.get(hit).getUrl();
+        com.tyxy.agent.core.Crew.markSnap(this, name, cu0 == null ? "" : cu0, null);
+        appendLog("编队：打开「" + name + "」的窗口 " + (hit + 1));
+    }
+
+    void crewLogDlg(final String name) {
+        final String key0 = viewKey.length() > 0 && !"#mix".equals(viewKey) ? viewKey : chatKey();
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
+            public void run() {
+                java.util.ArrayList<String[]> all = ChatIO.msgs(MainActivity.this, key0);
+                final StringBuilder b = new StringBuilder();
+                int c = 0;
+                for (int i = 0; i < all.size(); i++) {
+                    String[] row = all.get(i);
+                    if (row[0] == null || !row[0].equals(name)) {
+                        continue;
+                    }
+                    c++;
+                    b.append("[").append(row[1]).append("]\n").append(row[2]).append("\n\n");
+                }
+                final String body = c == 0 ? "还没有往来记录。派一次活就有了。" : b.toString();
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        Sheet.list(MainActivity.this, "「" + name + "」的往来 " + (body.length()) + " 字", body,
+                                new String[]{"复制全部", "关掉"}, new DialogInterface.OnClickListener() {
+                                    public void onClick(DialogInterface d, int w) {
+                                        if (w == 0) {
+                                            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                                            cm.setPrimaryClip(android.content.ClipData.newPlainText("crewlog", body));
+                                            Toast.makeText(MainActivity.this, "已复制", Toast.LENGTH_SHORT).show();
+                                        }
+                                    }
+                                });
+                    }
+                });
+            }
+        }, "tyxy-crewlog");
+    }
+
+    void crewReadDlg(String name) {
+        com.tyxy.agent.core.Crew.M m = com.tyxy.agent.core.Crew.get(this, name);
+        if (m == null) {
+            return;
+        }
+        String body = m.last == null || m.last.length() == 0 ? "还没回过话。" : m.last;
+        Sheet.list(this, name + " 上次回话", body, new String[]{"复制全文", "关掉"},
+                new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        if (w == 0) {
+                        }
+                    }
+                });
+    }
+
+    void crewSayDlg(final String name, final LinearLayout box) {
+        final Dialog d = new Dialog(this, android.R.style.Theme_Black_NoTitleBar);
+        LinearLayout root = Style.page(this);
+        root.setPadding(0, 0, 0, 0);
+        root.addView(Style.topBar(this, "给「" + name + "」派活", new Runnable() {
+            public void run() {
+                d.dismiss();
+            }
+        }), new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout b2 = new LinearLayout(this);
+        b2.setOrientation(LinearLayout.VERTICAL);
+        b2.setPadding(dp(14), dp(10), dp(14), dp(24));
+        final EditText e1 = new EditText(this);
+        e1.setHint("要它做什么？说清楚一点，它看不到我们的上下文");
+        e1.setHintTextColor(0xFF6F8A86);
+        e1.setTextColor(Style.TXT);
+        e1.setTextSize(13f);
+        e1.setMinLines(3);
+        e1.setGravity(android.view.Gravity.TOP);
+        e1.setBackground(Style.round(0x1A3DDC97, dp(12), dp(1), 0x333DDC97));
+        e1.setPadding(dp(12), dp(10), dp(12), dp(10));
+        b2.addView(e1, Style.lp(-1, -2, 0, 0, 0, dp(12)));
+        b2.addView(chip("派过去（会切到它那一站）", new View.OnClickListener() {
+            public void onClick(View v) {
+                String t = e1.getText().toString().trim();
+                if (t.length() == 0) {
+                    Toast.makeText(MainActivity.this, "写点内容", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                d.dismiss();
+                crewSay(name, t);
+            }
+        }), Style.lp(-1, dp(44), 0, 0, 0, dp(8)));
+        b2.addView(chip("取消", new View.OnClickListener() {
+            public void onClick(View v) {
+                d.dismiss();
+            }
+        }), Style.lp(-1, dp(44), 0, 0, 0, 0));
+        root.addView(b2, new LinearLayout.LayoutParams(-1, -2));
+        d.setContentView(root);
+        d.show();
+    }
+
+    void crewRoleDlg(final String name, final LinearLayout box) {
+        final Dialog d = new Dialog(this, android.R.style.Theme_Black_NoTitleBar);
+        LinearLayout root = Style.page(this);
+        root.setPadding(0, 0, 0, 0);
+        root.addView(Style.topBar(this, "「" + name + "」的角色", new Runnable() {
+            public void run() {
+                d.dismiss();
+            }
+        }), new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout b2 = new LinearLayout(this);
+        b2.setOrientation(LinearLayout.VERTICAL);
+        b2.setPadding(dp(14), dp(10), dp(14), dp(24));
+        final EditText e1 = new EditText(this);
+        e1.setHint("比如 整理 / 算数 / 翻资料 / 挑错");
+        e1.setHintTextColor(0xFF6F8A86);
+        e1.setTextColor(Style.TXT);
+        e1.setTextSize(13f);
+        com.tyxy.agent.core.Crew.M m = com.tyxy.agent.core.Crew.get(this, name);
+        if (m != null) {
+            e1.setText(m.role);
+        }
+        e1.setBackground(Style.round(0x1A3DDC97, dp(12), dp(1), 0x333DDC97));
+        e1.setPadding(dp(12), dp(10), dp(12), dp(10));
+        b2.addView(e1, Style.lp(-1, -2, 0, 0, 0, dp(12)));
+        b2.addView(chip("存下来", new View.OnClickListener() {
+            public void onClick(View v) {
+                com.tyxy.agent.core.Crew.setRole(MainActivity.this, name, e1.getText().toString());
+                d.dismiss();
+                crewFill(box);
+            }
+        }), Style.lp(-1, dp(44), 0, 0, 0, 0));
+        root.addView(b2, new LinearLayout.LayoutParams(-1, -2));
+        d.setContentView(root);
+        d.show();
+    }
+
+    void crewAddDlg(final LinearLayout box) {
+        final Dialog d = new Dialog(this, android.R.style.Theme_Black_NoTitleBar);
+        LinearLayout root = Style.page(this);
+        root.setPadding(0, 0, 0, 0);
+        root.addView(Style.topBar(this, "加一个编队成员", new Runnable() {
+            public void run() {
+                d.dismiss();
+            }
+        }), new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout b2 = new LinearLayout(this);
+        b2.setOrientation(LinearLayout.VERTICAL);
+        b2.setPadding(dp(14), dp(10), dp(14), dp(24));
+        final EditText e1 = new EditText(this);
+        e1.setHint("名字，比如 小A");
+        e1.setHintTextColor(0xFF6F8A86);
+        e1.setTextColor(Style.TXT);
+        e1.setTextSize(13f);
+        e1.setBackground(Style.round(0x1A3DDC97, dp(12), dp(1), 0x333DDC97));
+        e1.setPadding(dp(12), dp(8), dp(12), dp(8));
+        b2.addView(e1, Style.lp(-1, -2, 0, 0, 0, dp(10)));
+        final EditText e2 = new EditText(this);
+        e2.setHint("网址留空就用当前这一站");
+        e2.setHintTextColor(0xFF6F8A86);
+        e2.setTextColor(Style.TXT);
+        e2.setTextSize(12.5f);
+        e2.setBackground(Style.round(0x1A3DDC97, dp(12), dp(1), 0x333DDC97));
+        e2.setPadding(dp(12), dp(8), dp(12), dp(8));
+        b2.addView(e2, Style.lp(-1, -2, 0, 0, 0, dp(10)));
+        TextView tip = Style.label(this, "编队成员是另一个 AI 的网页站：留空就用你现在这一站，也可以从清单挑现成站，或填别的网址。", 10.5f, 0xFF6F8A86);
+        tip.setPadding(dp(6), 0, dp(6), dp(10));
+        b2.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+        b2.addView(chip("用当前这一站", new View.OnClickListener() {
+            public void onClick(View v) {
+                e2.setText(Site.home(MainActivity.this));
+            }
+        }), Style.lp(-1, dp(40), 0, 0, 0, dp(10)));
+        b2.addView(chip("从站点清单挑选", new View.OnClickListener() {
+            public void onClick(View v) {
+                pickSite(e2.getText().toString(), new TextCb() {
+                    public void on(String home) {
+                        e2.setText(home);
+                    }
+                });
+            }
+        }), Style.lp(-1, dp(40), 0, 0, 0, dp(10)));
+        b2.addView(chip("加进编队", new View.OnClickListener() {
+            public void onClick(View v) {
+                String home = e2.getText().toString().trim();
+                if (home.length() == 0) {
+                    home = Site.home(MainActivity.this);
+                }
+                String r = com.tyxy.agent.core.Crew.add(MainActivity.this,
+                        e1.getText().toString(), home);
+                Toast.makeText(MainActivity.this, r, Toast.LENGTH_LONG).show();
+                java.util.ArrayList<com.tyxy.agent.core.Crew.M> l = com.tyxy.agent.core.Crew.list(MainActivity.this);
+                boolean added = false;
+                for (int i = 0; i < l.size(); i++) {
+                    if (l.get(i).name.equalsIgnoreCase(e1.getText().toString().trim())) {
+                        added = true;
+                    }
+                }
+                if (added) {
+                    d.dismiss();
+                    crewFill(box);
+                }
+            }
+        }), Style.lp(-1, dp(44), 0, 0, dp(10), 0));
+        root.addView(b2, new LinearLayout.LayoutParams(-1, -2));
+        d.setContentView(root);
+        d.show();
+    }
+
     Dialog settingsPage() {
         final Dialog d = new Dialog(this, android.R.style.Theme_Black_NoTitleBar);
         LinearLayout root = Style.page(this);
@@ -7969,9 +11690,60 @@ public class MainActivity extends Activity {
                         siteDlg();
                     }
                 }),
+                snav("脚本集（网页注入脚本）", "站点档案和脚本分开存，一个站绑一个集，删集自动回基础", new Runnable() {
+                    public void run() {
+                        scriptPoolDlg();
+                    }
+                }),
+                snav("自定义扩展（工具 / 注入脚本）", "公用注册表：命令、接口、网页 JS 都能加，AI 可调、可手动配，不写专用分支", new Runnable() {
+                    public void run() {
+                        extDlg();
+                    }
+                }),
+                snav("本地 API", (com.tyxy.agent.core.Api.running() ? "开 " + com.tyxy.agent.core.Api.base(this) : "关")
+                                + " · 把这一站借给别的 Agent，含 API 专用模式",
+                        new Runnable() {
+                            public void run() {
+                                apiPage();
+                            }
+                        }),
+                snav("独立空间", "现在：" + com.tyxy.agent.core.Box.current(this) + " · 换一台机器的身份", new Runnable() {
+                    public void run() {
+                        boxDlg();
+                    }
+                }),
+                snav("电脑环境", "现在：" + (com.tyxy.agent.core.Box.isDesk(this, com.tyxy.agent.core.Box.current(this)) ? "开" : "关")
+                        + " · 桌面身份，站点给完整版", new Runnable() {
+                    public void run() {
+                        shapeDlg();
+                    }
+                }),
                 snav("回站点首页", "清掉上次对话记录，回首页开新对话", new Runnable() {
                     public void run() {
                         goHome();
+                    }
+                }),
+                snav("API 专用模式", cfg != null && cfg.apiOnly ? "开着：软件这边不对话，网页只给 API" : "关着：软件和 API 轮流用网页", new Runnable() {
+                    public void run() {
+                        boolean v = !(cfg != null && cfg.apiOnly);
+                        cfg.apiOnly = v;
+                        cfg.save(MainActivity.this);
+                        if (v) {
+                            if (!com.tyxy.agent.core.Api.running()) {
+                                com.tyxy.agent.core.Api.start(MainActivity.this, 0);
+                            }
+                            if (Agent.I != null) {
+                                Agent.I.quiet();
+                            }
+                            chatAdd("系统", "已开「API 专用模式」：软件内对话停了，网页归 API。接口：http://127.0.0.1:"
+                                    + com.tyxy.agent.core.Api.portNow(MainActivity.this) + "/v1");
+                        } else {
+                            if (Agent.I != null) {
+                                Agent.I.innerMute = false;
+                            }
+                            chatAdd("系统", "已关「API 专用模式」：软件这边能正常对话了。");
+                        }
+                        toastMsg(v ? "API 专用模式已开" : "API 专用模式已关");
                     }
                 }),
                 snav("长期记忆", memoInfo(), new Runnable() {
@@ -8056,6 +11828,27 @@ public class MainActivity extends Activity {
                         }
                     }
                 }),
+                sw("完整说明书", "启动就发整份长手册；关了只发精简版，需要时 AI 自己取", Manual.fullPrompt(this), new KnobCb() {
+                    public void on(boolean v) {
+                        Set.apply(MainActivity.this, "manual.full", v ? "true" : "false");
+                        cfg = Cfg.load(MainActivity.this);
+                        syncCfg();
+                    }
+                }),
+                sw("危险操作先问我", "删除 / 支付 / 注销这类操作前先确认（推荐开）", cfg.confirmRisky, new KnobCb() {
+                    public void on(boolean v) {
+                        Set.apply(MainActivity.this, "confirm.risky", v ? "true" : "false");
+                        cfg = Cfg.load(MainActivity.this);
+                        syncCfg();
+                    }
+                }),
+                sw("动手前每次确认", "点屏幕 / 输入 / 滑动都先问你；关掉就直接执行", cfg.confirmTouch, new KnobCb() {
+                    public void on(boolean v) {
+                        Set.apply(MainActivity.this, "confirm.touch", v ? "true" : "false");
+                        cfg = Cfg.load(MainActivity.this);
+                        syncCfg();
+                    }
+                }),
                 snav("保活详情", "电池白名单、自启动怎么开", new Runnable() {
                     public void run() {
                         keepDlg();
@@ -8066,9 +11859,24 @@ public class MainActivity extends Activity {
                         rateDlg();
                     }
                 }),
+                snav("步长与步数", "每步等待间隔、最多连续跑几步", new Runnable() {
+                    public void run() {
+                        paceDlg();
+                    }
+                }),
                 snav("定时任务", "定点或每隔一阵让 AI 干活，或者只弹个提醒", new Runnable() {
                     public void run() {
                         cronDlg();
+                    }
+                }),
+                snav("工作流", "存好的一连串步骤，点一下就跑，也能挂定时", new Runnable() {
+                    public void run() {
+                        wfDlg();
+                    }
+                }),
+                snav("节点图", "可视化步骤图：节点 + 连线，跑命令 / 开链接 / 开应用 / 改设置，AI 也能编", new Runnable() {
+                    public void run() {
+                        flowGraphDlg();
                     }
                 }),
                 snav("修复网页", "发不出消息、输入框被遮住，点这个就好", new Runnable() {
@@ -8089,6 +11897,19 @@ public class MainActivity extends Activity {
                 snav("网页体检", PageGuard.label(), new Runnable() {
                     public void run() {
                         webHealthDlg();
+                    }
+                })
+        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+
+        box.addView(sgroup("云端与终端", new View[]{
+                snav("GitHub 云端备份", "可选：登录后可建私有仓、云端备份、上传与发布；不登录不影响使用", new Runnable() {
+                    public void run() {
+                        ghDlg();
+                    }
+                }),
+                snav("终端", "多开会话跑命令，AI 和你都能用，可一键装开发环境", new Runnable() {
+                    public void run() {
+                        termDlg();
                     }
                 })
         }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
@@ -8125,6 +11946,13 @@ public class MainActivity extends Activity {
                     public void on(boolean v) {
                         Care.setOn(MainActivity.this, v);
                         Toast.makeText(MainActivity.this, v ? "已开，下次进主界面就有" : "已关", Toast.LENGTH_SHORT).show();
+                    }
+                }),
+                sw("收起悬浮球", "藏起主悬浮球；需要时从这里再打开", getSharedPreferences("cfg", MODE_PRIVATE).getBoolean("ballhide", false), new KnobCb() {
+                    public void on(boolean v) {
+                        Set.apply(MainActivity.this, "ball.hide", v ? "true" : "false");
+                        cfg = Cfg.load(MainActivity.this);
+                        syncCfg();
                     }
                 }),
                 snav("再看一次使用须知", "第一次用该配哪些权限", new Runnable() {
@@ -8171,7 +11999,7 @@ public class MainActivity extends Activity {
                         rootTap(null);
                     }
                 }),
-                snav("诊断报告（复制给我）", "三条通道的真实探测 + 最近日志，一次复制", new Runnable() {
+                snav("诊断报告（复制后反馈作者）", "三条通道的真实探测 + 最近日志，一次复制，便于向作者反馈", new Runnable() {
                     public void run() {
                         copyDiag();
                     }
@@ -8179,6 +12007,11 @@ public class MainActivity extends Activity {
                 snav("应用管理", "本机应用：查状态、对已装应用下手", new Runnable() {
                     public void run() {
                         act(18);
+                    }
+                }),
+                snav("文件管理", "本机 / SD 卡 / U 盘浏览、编辑、解压、复制剪切、哈希与分享", new Runnable() {
+                    public void run() {
+                        act(40);
                     }
                 }),
                 snav("存储清理", "现在占 " + Clean.size(this), new Runnable() {
@@ -8207,6 +12040,16 @@ public class MainActivity extends Activity {
                 snav("站点兼容自检", "换站点后跑一次：输入框、发送键、DOM 能不能读到", new Runnable() {
                     public void run() {
                         siteCheck();
+                    }
+                }),
+                snav("一键急救", "清挡路浮层 → 看输入框 → 重挂脚本 → 必要时重载，全自动走一遍", new Runnable() {
+                    public void run() {
+                        rescuePage();
+                    }
+                }),
+                snav("挡路浮层按钮词", junkWordsInfo(), new Runnable() {
+                    public void run() {
+                        junkWordsDlg();
                     }
                 })
         }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
@@ -8268,6 +12111,20 @@ public class MainActivity extends Activity {
                 snav("复制最近 200 行日志", "", new Runnable() {
                     public void run() {
                         act(13);
+                    }
+                }),
+                snav("点过的元素记录", "哪些坐标点过、有没有反应，排查 UI 适配", new Runnable() {
+                    public void run() {
+                        Sheet.list(MainActivity.this, "点过的元素", "", new String[]{"看记录", "清空记录"}, new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface d, int w) {
+                                if (w == 0) {
+                                    Sheet.info(MainActivity.this, "点过的元素", HitMem.dump(MainActivity.this).replace("|", "\n"));
+                                } else {
+                                    HitMem.clear(MainActivity.this);
+                                    toastMsg("清空了");
+                                }
+                            }
+                        });
                     }
                 }),
                 snav("查工具", "按名字或用途搜这 90 多个工具，省得背", new Runnable() {
@@ -8764,7 +12621,7 @@ public class MainActivity extends Activity {
         p.setMessage("正在问对方有哪些工具…");
         p.setCancelable(false);
         p.show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final String r = Mcp.refresh(MainActivity.this);
                 ui.post(new Runnable() {
@@ -8778,7 +12635,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-mcp").start();
+        }, "tyxy-mcp");
     }
 
     void mcpDlg() {
@@ -8842,7 +12699,7 @@ public class MainActivity extends Activity {
                                     sheetDlg(sv.n + " 的工具", mcpListText(MainActivity.this, sv.n));
                                 } else if (w2 == 6) {
                                     Toast.makeText(MainActivity.this, "正在问服务器…", Toast.LENGTH_SHORT).show();
-                                    new Thread(new Runnable() {
+                                    com.tyxy.agent.core.Pool.bg(new Runnable() {
                                         public void run() {
                                             final String r = Mcp.resourceList(MainActivity.this);
                                             runOnUiThread(new Runnable() {
@@ -8851,11 +12708,11 @@ public class MainActivity extends Activity {
                                                 }
                                             });
                                         }
-                                    }, "tyxy-mcp-res").start();
+                                    }, "tyxy-mcp-res");
                                 } else if (w2 == 7) {
                                     Toast.makeText(MainActivity.this, "正在问服务器…", Toast.LENGTH_SHORT).show();
                                     final String sn = sv.n;
-                                    new Thread(new Runnable() {
+                                    com.tyxy.agent.core.Pool.bg(new Runnable() {
                                         public void run() {
                                             final String r = Mcp.promptList(MainActivity.this, sn);
                                             runOnUiThread(new Runnable() {
@@ -8864,7 +12721,7 @@ public class MainActivity extends Activity {
                                                 }
                                             });
                                         }
-                                    }, "tyxy-mcp-pr").start();
+                                    }, "tyxy-mcp-pr");
                                 } else if (w2 == 8) {
                                     Mcp.del(MainActivity.this, sv.n);
                                     Toast.makeText(MainActivity.this, "已删 " + sv.n, Toast.LENGTH_SHORT).show();
@@ -8938,7 +12795,7 @@ public class MainActivity extends Activity {
             public void on(String v) {
                 final String a = v == null ? "{}" : v;
                 Toast.makeText(MainActivity.this, "正在调 " + tool + "…", Toast.LENGTH_SHORT).show();
-                new Thread(new Runnable() {
+                com.tyxy.agent.core.Pool.bg(new Runnable() {
                     public void run() {
                         final String r = Mcp.call(MainActivity.this, server, tool, a);
                         runOnUiThread(new Runnable() {
@@ -8947,7 +12804,7 @@ public class MainActivity extends Activity {
                             }
                         });
                     }
-                }, "tyxy-mcp-try").start();
+                }, "tyxy-mcp-try");
             }
         });
     }
@@ -9043,7 +12900,7 @@ public class MainActivity extends Activity {
             }));
         }
         if (l.size() == 0) {
-            TextView em = Style.label(this, "还没有。下面加一条，比如「读一下现在电量」或者「截个图发我」。", 12f, Style.SUB);
+            TextView em = Style.label(this, "还没有。下面加一条，比如「读一下当前电量」或者「截取当前屏幕」。", 12f, Style.SUB);
             em.setPadding(dp(14), dp(18), dp(14), dp(18));
             card.addView(em);
         }
@@ -9228,6 +13085,8 @@ public class MainActivity extends Activity {
             return "关于";
         } else if (id == 18) {
             return "应用管理（本机应用 / 已装应用操作）";
+        } else if (id == 40) {
+            return "文件管理（本机 / SD 卡 / U 盘浏览与操作）";
         } else if (id == 19) {
             return "存储清理（现在 " + Clean.size(this) + "）";
         } else if (id == 20) {
@@ -9345,6 +13204,8 @@ public class MainActivity extends Activity {
             startActivity(new android.content.Intent(MainActivity.this, AboutActivity.class));
         } else if (id == 18) {
             startActivity(new android.content.Intent(MainActivity.this, AppsActivity.class));
+        } else if (id == 40) {
+            startActivity(new android.content.Intent(MainActivity.this, FileManActivity.class));
         } else if (id == 19) {
             String r = Clean.sweep(MainActivity.this);
             chatAdd("系统", "存储清理完成：" + ("clean".equals(r) ? "没有需要清的" : r)
@@ -9530,7 +13391,7 @@ public class MainActivity extends Activity {
             zos.closeEntry();
             zos.finish();
             zos.close();
-            chatAdd("系统", "诊断包已导出（" + cnt + " 个文件）：\n" + out.getAbsolutePath() + "\n里面有事件流、任务进度、环境画像、模板和最近的界面日志，发给开发者就能定位问题。");
+            chatAdd("系统", "诊断包已导出（" + cnt + " 个文件）：\n" + out.getAbsolutePath() + "\n内含事件流、任务进度、环境画像、模板与最近界面日志，可在关于页通过反馈邮箱联系作者，便于定位问题。");
             clipSet(out.getAbsolutePath());
             Toast.makeText(this, "已复制路径", Toast.LENGTH_SHORT).show();
             return out.getAbsolutePath() + "\n" + cnt + " 个文件";
@@ -9809,6 +13670,46 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    String digestArchive(int n) {
+        String key = viewKey.length() > 0 && !"#mix".equals(viewKey) ? viewKey : chatKey();
+        int want = n <= 0 ? 30 : n;
+        String[] lines = ChatStore.tail(this, key, want);
+        if (lines == null || lines.length == 0) {
+            return "当前对话还没有可归档的内容。";
+        }
+        StringBuilder sb = new StringBuilder();
+        int mine = 0;
+        int ai = 0;
+        for (int i = 0; i < lines.length; i++) {
+            String one = lines[i];
+            if (one == null || one.length() == 0) {
+                continue;
+            }
+            String[] p = one.split("\t", 3);
+            if (p.length < 3) {
+                continue;
+            }
+            String who = p[0];
+            String tx = p[2].replace("\\n", " ").trim();
+            if (tx.length() == 0) {
+                continue;
+            }
+            if (who.equals("我")) {
+                mine++;
+                sb.append("我：").append(crop(tx, 160)).append('\n');
+            } else if (!who.equals("系统") && !who.startsWith("✓") && !who.startsWith("✗")) {
+                ai++;
+                sb.append("AI：").append(crop(tx, 160)).append('\n');
+            }
+        }
+        String body = sb.toString().trim();
+        if (body.length() == 0) {
+            return "没有可归档的对话内容。";
+        }
+        Memo.autoLog(this, "最近对话归档（我 " + mine + " 条 / AI " + ai + " 条）：\n" + body);
+        return "已归档最近对话（我 " + mine + " 条 / AI " + ai + " 条）到长期记忆，" + body.length() + " 字。";
+    }
+
     void memoDlg() {
         final EditText et = new EditText(this);
         et.setText(Memo.read(this));
@@ -9826,6 +13727,13 @@ public class MainActivity extends Activity {
                     }
                 })
                 .setNegativeButton("取消", null)
+                .setNeutralButton("归档最近对话", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        String r = digestArchive(30);
+                        et.setText(Memo.read(MainActivity.this));
+                        Toast.makeText(MainActivity.this, r, Toast.LENGTH_SHORT).show();
+                    }
+                })
                 .show();
     }
 
@@ -9845,6 +13753,430 @@ public class MainActivity extends Activity {
                         }
                     }
                 });
+    }
+
+    void featRefresh() {
+        if (featBusy || !chatMode || wv == null) {
+            return;
+        }
+        if (Agent.I != null && Agent.I.isBusy()) {
+            return;
+        }
+        featBusy = true;
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
+            public void run() {
+                String r = null;
+                try {
+                    r = com.tyxy.agent.core.Wv.jsWait("try{(window.Tyxy&&window.Tyxy.featbar)?window.Tyxy.featbar():'{}'}catch(e){'{}'}", 4500L);
+                } catch (Throwable t) {
+                }
+                final String raw = r;
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        featBusy = false;
+                        featFill(raw);
+                    }
+                });
+            }
+        }, "tyxy-feat");
+    }
+
+    void featFill(String raw) {
+        if (featHs == null || featRow == null) {
+            return;
+        }
+        String js = raw == null ? "" : raw.trim();
+        if (js.length() < 4) {
+            return;
+        }
+        try {
+            Object o = new org.json.JSONTokener(js).nextValue();
+            if (o instanceof String) {
+                js = (String) o;
+            }
+        } catch (Throwable t) {
+            return;
+        }
+        if (js.equals(featSig)) {
+            return;
+        }
+        featSig = js;
+        org.json.JSONObject j;
+        try {
+            j = new org.json.JSONObject(js);
+        } catch (Throwable t2) {
+            return;
+        }
+        org.json.JSONArray a = j.optJSONArray("list");
+        String site = j.optString("site", "");
+        featRow.removeAllViews();
+        if (a == null || a.length() == 0) {
+            featHs.setVisibility(View.GONE);
+            return;
+        }
+        featHs.setVisibility(chatMode ? View.VISIBLE : View.GONE);
+        TextView tag = new TextView(this);
+        tag.setText(site.length() > 0 ? site : "功能");
+        tag.setTextSize(11);
+        tag.setTextColor(ACC);
+        tag.setGravity(Gravity.CENTER);
+        tag.setPadding(dp(4), 0, dp(8), 0);
+        featRow.addView(tag, new LinearLayout.LayoutParams(-2, dp(28)));
+        for (int i = 0; i < a.length(); i++) {
+            org.json.JSONObject it = a.optJSONObject(i);
+            if (it == null) {
+                continue;
+            }
+            final String k = it.optString("k", it.optString("n", ""));
+            if (k.length() == 0) {
+                continue;
+            }
+            int on = it.optInt("on", -1);
+            String nm = it.optString("n", k);
+            String lab = nm + (on == 1 ? " ·开" : "");
+            featRow.addView(featChip(lab, on >= 0, new View.OnClickListener() {
+                public void onClick(View x) {
+                    featTap(k);
+                }
+            }));
+        }
+    }
+
+    TextView featChip(String s, boolean lit, View.OnClickListener l) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(12);
+        t.setTextColor(lit ? TXT : SUB);
+        t.setGravity(Gravity.CENTER);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(lit ? 0xFF16323B : CARD);
+        g.setCornerRadius(dp(13));
+        if (lit) {
+            g.setStroke(dp(1), 0xFF1F6E54);
+        }
+        t.setBackground(g);
+        t.setPadding(dp(11), dp(2), dp(11), dp(2));
+        t.setOnClickListener(l);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(26));
+        p.setMargins(0, dp(3), dp(6), dp(3));
+        t.setLayoutParams(p);
+        return t;
+    }
+
+    void featTap(final String k) {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
+            public void run() {
+                String r = null;
+                try {
+                    String code = "try{(window.Tyxy&&window.Tyxy.tapFeat)?window.Tyxy.tapFeat(" + Agent.jsStr(k)
+                            + "):'no: 页面脚本没就绪'}catch(e){'no: '+e}";
+                    r = com.tyxy.agent.core.Wv.jsWait(code, 6000L);
+                } catch (Throwable t) {
+                }
+                String v = r == null ? "" : r.trim();
+                try {
+                    Object o = new org.json.JSONTokener(v).nextValue();
+                    if (o instanceof String) {
+                        v = (String) o;
+                    }
+                } catch (Throwable t2) {
+                }
+                final String say = v;
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (say.length() == 0) {
+                            chatAdd("系统", "点「" + k + "」没回话：页面脚本没响应，点右上「网页」看一眼");
+                        } else if (say.startsWith("no")) {
+                            chatAdd("系统", "「" + k + "」没点动：" + say);
+                        } else {
+                            appendLog("功能条：" + say);
+                        }
+                        featSig = "";
+                        featRefresh();
+                    }
+                });
+            }
+        }, "tyxy-feat-tap");
+    }
+
+    Dialog apiPage() {
+        final Dialog d = new Dialog(this, android.R.style.Theme_Black_NoTitleBar);
+        LinearLayout root = Style.page(this);
+        root.setPadding(0, 0, 0, 0);
+        root.addView(Style.topBar(this, "本地 API 接口", new Runnable() {
+            public void run() {
+                d.dismiss();
+            }
+        }), new LinearLayout.LayoutParams(-1, -2));
+        ScrollView sc = new ScrollView(this);
+        sc.setVerticalScrollBarEnabled(false);
+        final LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(14), dp(2), dp(14), dp(30));
+        sc.addView(box, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(sc, new LinearLayout.LayoutParams(-1, 0, 1));
+        fillApi(box, d);
+        d.setContentView(root);
+        d.show();
+        return d;
+    }
+
+    void fillApi(final LinearLayout box, final Dialog d) {
+        box.removeAllViews();
+        boolean on = false;
+        int pt = com.tyxy.agent.core.Api.DEF_PORT;
+        String ip = "127.0.0.1";
+        String key = "";
+        try {
+            on = com.tyxy.agent.core.Api.running();
+            pt = com.tyxy.agent.core.Api.portNow(this);
+            ip = com.tyxy.agent.core.Api.ip();
+            key = com.tyxy.agent.core.Api.key(this);
+        } catch (Throwable t) {
+        }
+        final String lan = "http://" + ip + ":" + pt + "/v1";
+        final String loc = "http://127.0.0.1:" + pt + "/v1";
+        final String kk = key;
+        final String full = "=== 蜥蜴 AI 本地接口 ===\n"
+                + "base_url：" + lan + "\n"
+                + "本机地址：" + loc + "\n"
+                + "model：lizard-agent（随便填也行）\n"
+                + "api_key：" + (kk.length() == 0 ? "（没设，留空）" : kk) + "\n"
+                + "接口：/v1/chat/completions（支持 stream）、/v1/models、/health、/api/state、/api/last、/api/send、"
+                + "/api/shot、/api/new、/api/form、/api/box\n"
+                + "用法页：http://" + ip + ":" + pt + "/";
+        final Runnable again = new Runnable() {
+            public void run() {
+                fillApi(box, d);
+            }
+        };
+
+        TextView st = new TextView(this);
+        st.setText(on ? "● 正在运行" : "○ 没开");
+        st.setTextSize(18);
+        st.setTextColor(on ? ACC : SUB);
+        st.setPadding(0, dp(12), 0, dp(4));
+        box.addView(st);
+
+        TextView s1 = new TextView(this);
+        s1.setTextSize(12);
+        s1.setTextColor(SUB);
+        s1.setLineSpacing(dp(4), 1f);
+        s1.setText(on ? com.tyxy.agent.core.Api.info(this)
+                : "开起来以后，任何 OpenAI 兼容的 AI / Agent 把 base_url 填成下面的地址，就能直接借这一站的网页 AI 回话。\n"
+                + "同一 Wi-Fi 下别的电脑、手机、Agent 都能连；跨网络要先做端口映射或内网穿透。");
+        box.addView(s1, Style.lp(-1, -2, 0, 0, 0, dp(10)));
+
+        box.addView(snav(on ? "关掉服务" : "开启服务", on ? "释放端口，已经连着的会断开" : "默认 18999，被占用会自动往后找空位", new Runnable() {
+            public void run() {
+                String r;
+                if (com.tyxy.agent.core.Api.running()) {
+                    r = com.tyxy.agent.core.Api.stop();
+                } else {
+                    r = com.tyxy.agent.core.Api.start(MainActivity.this, 0);
+                }
+                chatAdd("系统", r);
+                again.run();
+            }
+        }), Style.lp(-1, -2, 0, 0, 0, dp(6)));
+
+        final boolean apiOn = cfg != null && cfg.apiOnly;
+        box.addView(snav(apiOn ? "API 专用模式：开着" : "API 专用模式：关着",
+                apiOn ? "软件这边不对话，网页只留给 API。点一下关掉，恢复对话"
+                        : "开起来以后软件这边不再对话，网页只给 API，不会被对话占着；服务没开会自动开",
+                new Runnable() {
+                    public void run() {
+                        boolean v = !(cfg != null && cfg.apiOnly);
+                        cfg.apiOnly = v;
+                        cfg.save(MainActivity.this);
+                        if (v) {
+                            if (!com.tyxy.agent.core.Api.running()) {
+                                com.tyxy.agent.core.Api.start(MainActivity.this, 0);
+                            }
+                            if (Agent.I != null) {
+                                Agent.I.quiet();
+                            }
+                            chatAdd("系统", "已开「API 专用模式」：软件内对话立即停了，网页归 API；接口服务已就位（"
+                                    + "http://127.0.0.1:" + com.tyxy.agent.core.Api.portNow(MainActivity.this) + "/v1）。");
+                        } else {
+                            if (Agent.I != null) {
+                                Agent.I.innerMute = false;
+                            }
+                            chatAdd("系统", "已关「API 专用模式」：软件这边能正常对话了。API 和对话会轮流用同一张网页，同时来会排队。");
+                        }
+                        again.run();
+                    }
+                }), Style.lp(-1, -2, 0, 0, 0, dp(6)));
+
+        box.addView(snav(cfg != null && cfg.apiYield ? "API 来了自动让路：开" : "API 来了自动让路：关",
+                cfg != null && cfg.apiYield
+                        ? "外部调 API 时，软件这边正在生成就先停掉、把网页让给 API（代理不关）。点一下改成「不抢」"
+                        : "外部调 API 时只报一句原因、不动软件这边的对话。点一下改成「自动让路」",
+                new Runnable() {
+                    public void run() {
+                        boolean v = !(cfg != null && cfg.apiYield);
+                        cfg.apiYield = v;
+                        cfg.save(MainActivity.this);
+                        chatAdd("系统", v
+                                ? "已开「API 来了自动让路」：外部一调 API，软件这边这轮立刻停、网页交给 API，不会干等你半天。"
+                                : "已关「API 来了自动让路」：外部调 API 时不会打断软件这边；网页被占时 API 会直接回一条原因（网页正在跟软件对话）。");
+                        again.run();
+                    }
+                }), Style.lp(-1, -2, 0, 0, 0, dp(6)));
+
+        box.addView(snav("网页忙时最多等：" + ((cfg == null ? 12000 : cfg.apiWaitMs) / 1000) + " 秒",
+                "让路之后还是忙（上一轮在收尾）就等这么久，超了直接回一句原因，不让外面 Agent 干等",
+                new Runnable() {
+                    public void run() {
+                        final int[] os = new int[]{3, 8, 12, 30, 60};
+                        final String[] nm = new String[]{"3 秒（秒回优先）", "8 秒", "12 秒（默认）", "30 秒", "60 秒（宁可等）"};
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle("网页忙时最多等多久")
+                                .setItems(nm, new DialogInterface.OnClickListener() {
+                                    public void onClick(DialogInterface d, int w) {
+                                        cfg.apiWaitMs = os[w] * 1000;
+                                        cfg.save(MainActivity.this);
+                                        chatAdd("系统", "已设：网页忙时最多等 " + os[w] + " 秒，还没空出来就直接回原因（不干等）。");
+                                        again.run();
+                                    }
+                                })
+                                .show();
+                    }
+                }), Style.lp(-1, -2, 0, 0, 0, dp(6)));
+
+        TextView s2 = new TextView(this);
+        s2.setTextSize(11.5f);
+        s2.setTextColor(SUB);
+        s2.setLineSpacing(dp(4), 1f);
+        s2.setPadding(0, 0, 0, dp(10));
+        s2.setText("「API 专用模式」到底做什么：\n"
+                + "· 不再把工具说明书、教程发进网页输入框，网页 AI 只收到调用方给的原文；\n"
+                + "· 网页回的话不在软件里解析，也不在这台手机上执行，原样交给调用方；\n"
+                + "· 软件内对话立刻停，网页那边的生成也停，代理服务留着；换站点、换身份会自动重新认输入框和回复区，不用重开模式。\n"
+                + "慢是正常的：网页版 AI 一次要吐几百上千字，接口只能等它写完。要快就把外面 Agent 的超时设长一点，并发别开太多。");
+        box.addView(s2, Style.lp(-1, -2, 0, 0, 0, dp(6)));
+
+        box.addView(snav("立即停止软件内对话", "网页那边的生成和发送马上停，代理服务留着，之后只走 API", new Runnable() {
+            public void run() {
+                if (Agent.I == null) {
+                    toastMsg("代理还没初始化，先在对话页让它起来");
+                    return;
+                }
+                Agent.I.quiet();
+                again.run();
+            }
+        }), Style.lp(-1, -2, 0, 0, 0, dp(6)));
+
+        box.addView(snav("复制整份接入信息", "base_url、model、api_key、接口清单，一次贴给对方", new Runnable() {
+            public void run() {
+                copy(full);
+                toastMsg("整份接入信息已复制");
+            }
+        }), Style.lp(-1, -2, 0, 0, 0, dp(6)));
+
+        box.addView(snav("复制局域网地址", lan + "　（同一 Wi-Fi 的电脑/手机用这个）", new Runnable() {
+            public void run() {
+                copy(lan);
+                toastMsg("已复制：" + lan);
+            }
+        }), Style.lp(-1, -2, 0, 0, 0, dp(6)));
+
+        box.addView(snav("复制本机地址", loc + "　（就在这台手机上用）", new Runnable() {
+            public void run() {
+                copy(loc);
+                toastMsg("已复制：" + loc);
+            }
+        }), Style.lp(-1, -2, 0, 0, 0, dp(6)));
+
+        box.addView(snav("改端口", "现在 " + pt, new Runnable() {
+            public void run() {
+                apiPortDlg(again);
+            }
+        }), Style.lp(-1, -2, 0, 0, 0, dp(6)));
+
+        box.addView(snav("访问密码（api_key）", kk.length() == 0 ? "没设，同一网络谁都能连" : "已设，对方要在 Authorization 里带上", new Runnable() {
+            public void run() {
+                apiKeyDlg(again);
+            }
+        }), Style.lp(-1, -2, 0, 0, 0, dp(6)));
+
+        box.addView(snav("让 AI 自己开", "直接发这句，它会开起来并把地址告诉你", new Runnable() {
+            public void run() {
+                chatAdd("系统", "把这句发给 AI 就行：<api do=\"start\"/>　要看状态：<api do=\"status\"/>　要关：<api do=\"stop\"/>");
+            }
+        }), Style.lp(-1, -2, 0, 0, 0, dp(6)));
+
+        TextView tip = new TextView(this);
+        tip.setTextSize(11);
+        tip.setTextColor(SUB);
+        tip.setLineSpacing(dp(4), 1f);
+        tip.setPadding(0, dp(10), 0, 0);
+        tip.setText("说明：这里的 API 不是重新训练一个模型，而是把你手机上这一站的网页 AI 当一个模型来用——外面发来一句话，它就写进网页、点发送、等回复，再把回复原样返回。所以网页这边登录、快慢、限流都会影响它。");
+        box.addView(tip);
+    }
+
+    void apiPortDlg(final Runnable after) {
+        final EditText ed = new EditText(this);
+        ed.setTextSize(14);
+        ed.setHint("1024-65535，建议 18999");
+        ed.setSingleLine(true);
+        ed.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        try {
+            ed.setText(String.valueOf(com.tyxy.agent.core.Api.portNow(this)));
+        } catch (Throwable t) {
+        }
+        new AlertDialog.Builder(this).setTitle("API 端口")
+                .setView(ed)
+                .setPositiveButton("保存", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        int v = 0;
+                        try {
+                            v = Integer.parseInt(ed.getText().toString().trim());
+                        } catch (Throwable t) {
+                            v = 0;
+                        }
+                        if (v < 1024 || v > 65535) {
+                            toastMsg("端口要 1024-65535");
+                            return;
+                        }
+                        com.tyxy.agent.core.Api.savePort(MainActivity.this, v);
+                        if (com.tyxy.agent.core.Api.running()) {
+                            com.tyxy.agent.core.Api.stop();
+                            chatAdd("系统", com.tyxy.agent.core.Api.start(MainActivity.this, v));
+                        } else {
+                            chatAdd("系统", "端口改成 " + v + "，下次开启就用它");
+                        }
+                        if (after != null) {
+                            after.run();
+                        }
+                    }
+                })
+                .setNegativeButton("取消", null).show();
+    }
+
+    void apiKeyDlg(final Runnable after) {
+        final EditText ed = new EditText(this);
+        ed.setTextSize(14);
+        ed.setHint("留空=不设密码");
+        ed.setSingleLine(true);
+        try {
+            ed.setText(com.tyxy.agent.core.Api.key(this));
+        } catch (Throwable t) {
+        }
+        new AlertDialog.Builder(this).setTitle("访问密码（api_key）")
+                .setView(ed)
+                .setPositiveButton("保存", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        String v = ed.getText().toString().trim();
+                        com.tyxy.agent.core.Api.setKey(MainActivity.this, v);
+                        chatAdd("系统", v.length() == 0 ? "已取消密码，同一网络谁都能连"
+                                : "已设密码，对方请求要带 Authorization: Bearer " + v);
+                        if (after != null) {
+                            after.run();
+                        }
+                    }
+                })
+                .setNegativeButton("取消", null).show();
     }
 
     TextView chip(String s, View.OnClickListener l) {
@@ -9886,6 +14218,12 @@ public class MainActivity extends Activity {
     }
 
     void sendQuickRaw(String cmd) {
+        if (cfg != null && cfg.apiOnly) {
+            chatAdd("系统", "现在开着「API 专用模式」：软件这边不对话，只通过 API 调用。"
+                    + "\n想自己说话：≡ → 本地 API 接口 → 关掉「API 专用模式」。");
+            appendLog("API 专用模式拦下一条手动消息");
+            return;
+        }
         chatAdd("我", cmd);
         lastUserText = cmd;
         lastUserAt = System.currentTimeMillis();
@@ -9913,7 +14251,7 @@ public class MainActivity extends Activity {
             return;
         }
         appendLog("代理没开，先自动开始再发这条");
-        chatAdd("系统", "代理还没开，我先把它开起来，说明书写完就发你这条，中间的步骤我自动走，你不用再点。");
+        chatAdd("系统", "代理尚未开启，将先自动启动；说明书加载完成后再发送本条，中间步骤自动执行，无需手动操作。");
         Agent.I.startWith(cmd);
     }
 
@@ -9992,7 +14330,7 @@ public class MainActivity extends Activity {
 
     void exportChainOnly() {
         Toast.makeText(this, "正在整理命令链…", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final String md = Export.chainMd(MainActivity.this, 500);
                 if (md.trim().length() == 0) {
@@ -10016,13 +14354,13 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-chain").start();
+        }, "tyxy-chain");
     }
 
     void exportChatGo(final boolean all, final boolean withChain) {
         final String key = viewKey.length() > 0 && !"#mix".equals(viewKey) ? viewKey : chatKey();
         Toast.makeText(this, "正在整理…", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 String[] lines = ChatStore.tail(MainActivity.this, key, 200000);
                 final StringBuilder sb = new StringBuilder();
@@ -10087,12 +14425,12 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-export").start();
+        }, "tyxy-export");
     }
 
     void histDlg() {
         Toast.makeText(this, "正在统计…", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final String key = chatKey();
                 final int n1 = ChatIO.msgs(MainActivity.this, key).size();
@@ -10150,12 +14488,12 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-histcount").start();
+        }, "tyxy-histcount");
     }
 
     void siteStatDlg() {
         Toast.makeText(this, "正在算…", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final String t = ChatIO.siteStatText(MainActivity.this);
                 runOnUiThread(new Runnable() {
@@ -10164,12 +14502,12 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-sitestat").start();
+        }, "tyxy-sitestat");
     }
 
     void archiveDlg() {
         Toast.makeText(this, "正在统计…", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final String st = ChatIO.statText(MainActivity.this);
                 runOnUiThread(new Runnable() {
@@ -10178,7 +14516,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-stat").start();
+        }, "tyxy-stat");
     }
 
     void delDlg() {
@@ -10189,7 +14527,7 @@ public class MainActivity extends Activity {
         }
         final String[] show = new String[ks.length];
         Toast.makeText(this, "正在读条数…", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 for (int i = 0; i < ks.length; i++) {
                     show[i] = ChatIO.label(ks[i]) + " · " + ChatIO.msgs(MainActivity.this, ks[i]).size() + " 条";
@@ -10200,7 +14538,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-delcount").start();
+        }, "tyxy-delcount");
     }
 
     void delGo(final String[] ks, final String[] show) {
@@ -10266,7 +14604,7 @@ public class MainActivity extends Activity {
 
     void lanStart(final String dir) {
         Toast.makeText(this, "正在开…", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final String r = Lan.start(MainActivity.this, 8848, dir);
                 runOnUiThread(new Runnable() {
@@ -10285,7 +14623,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-lanstart").start();
+        }, "tyxy-lanstart");
     }
 
     void openData() {
@@ -10333,7 +14671,7 @@ public class MainActivity extends Activity {
     void backupGo(final int lastN) {
         final String[] ks = ChatIO.keys(this).toArray(new String[0]);
         Toast.makeText(this, "正在打包…", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final String json = ChatIO.toJson(MainActivity.this, null, lastN);
                 final int cnt = ChatIO.countAll(MainActivity.this);
@@ -10355,7 +14693,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-backup").start();
+        }, "tyxy-backup");
     }
 
     void importPick() {
@@ -10393,7 +14731,7 @@ public class MainActivity extends Activity {
             public void onClick(DialogInterface d, int w) {
                 final String target = w == 1 ? chatKey() : null;
                 Toast.makeText(MainActivity.this, "正在导入…", Toast.LENGTH_SHORT).show();
-                new Thread(new Runnable() {
+                com.tyxy.agent.core.Pool.bg(new Runnable() {
                     public void run() {
                         String snap = ChatIO.toJson(MainActivity.this, null);
                         String snapPath = "";
@@ -10423,7 +14761,7 @@ public class MainActivity extends Activity {
                             }
                         });
                     }
-                }, "tyxy-import").start();
+                }, "tyxy-import");
             }
         });
     }
@@ -10432,7 +14770,7 @@ public class MainActivity extends Activity {
     void copyHist(boolean all) {
         final boolean a = all;
         Toast.makeText(this, "正在整理…", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final String md = ChatIO.toMd(MainActivity.this, a ? null : chatKey(), 0);
                 runOnUiThread(new Runnable() {
@@ -10451,7 +14789,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-copyhist").start();
+        }, "tyxy-copyhist");
     }
 
     void pushPick(final boolean all) {
@@ -10483,7 +14821,7 @@ public class MainActivity extends Activity {
     void pushGo(final String key, final int lastN, final int per) {
         final long t0 = System.currentTimeMillis();
         Toast.makeText(this, "正在整理要发的内容…", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final String md = ChatIO.toMd(MainActivity.this, key, 0, lastN);
                 final ArrayList<String> parts = ChatIO.slice(md, per);
@@ -10555,7 +14893,7 @@ public class MainActivity extends Activity {
                 });
                 appendLog("历史发送结束：" + done + "/" + parts.size());
             }
-        }, "tyxy-pushhist").start();
+        }, "tyxy-pushhist");
     }
 
     void handoffDlg() {
@@ -10564,7 +14902,7 @@ public class MainActivity extends Activity {
             return;
         }
         Toast.makeText(this, "正在读本机存档…", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final java.util.ArrayList<String> ks = ChatIO.keys(MainActivity.this);
                 final java.util.ArrayList<String> items = new java.util.ArrayList<String>();
@@ -10613,7 +14951,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-handoff").start();
+        }, "tyxy-handoff");
     }
 
     void handoffSize(final String key, final boolean same) {
@@ -11407,7 +15745,7 @@ public class MainActivity extends Activity {
     }
 
     void probeNet(final String home, final String nm) {
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 boolean ok = false;
                 String why = "";
@@ -11447,7 +15785,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-netprobe").start();
+        }, "tyxy-netprobe");
     }
 
     String bestAltSite() {
@@ -11567,7 +15905,7 @@ public class MainActivity extends Activity {
         pendRelay = null;
         pendRelayAt = 0L;
         if (fillOnly) {
-            new Thread(new Runnable() {
+            com.tyxy.agent.core.Pool.bg(new Runnable() {
                 public void run() {
                     final String r = Agent.I == null ? "网页还没起来" : Agent.I.webType(t);
                     runOnUiThread(new Runnable() {
@@ -11576,10 +15914,10 @@ public class MainActivity extends Activity {
                         }
                     });
                 }
-            }).start();
+            });
             return;
         }
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final boolean ok = pushOne(t, 90000);
                 runOnUiThread(new Runnable() {
@@ -11603,12 +15941,12 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }).start();
+        });
     }
 
     void relayDlg() {
         final String curKey0 = viewKey.length() > 0 && !"#mix".equals(viewKey) ? viewKey : chatKey();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final java.util.ArrayList<String[]> cur = ChatIO.msgs(MainActivity.this, curKey0);
                 final java.util.ArrayList<String[]> allm = ChatIO.mix(MainActivity.this, 60);
@@ -11618,7 +15956,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-relayread").start();
+        }, "tyxy-relayread");
     }
 
     void relayShow(final String curKey0, final java.util.ArrayList<String[]> cur, final java.util.ArrayList<String[]> allm) {
@@ -11656,7 +15994,7 @@ public class MainActivity extends Activity {
                         chatAdd("系统", "接力准备：带 " + ms.size() + " 条、共 " + text.length() + " 字"
                                 + (send ? "，直接发出去" : "，只填进输入框"));
                         if (send) {
-                            new Thread(new Runnable() {
+                            com.tyxy.agent.core.Pool.bg(new Runnable() {
                                 public void run() {
                                     final boolean ok = pushOne(text, 60000);
                                     runOnUiThread(new Runnable() {
@@ -11670,7 +16008,7 @@ public class MainActivity extends Activity {
                                         }
                                     });
                                 }
-                            }).start();
+                            });
                         } else {
                             final String r = Agent.I == null ? "网页还没起来" : Agent.I.webType(text);
                             chatAdd("系统", r);
@@ -11768,6 +16106,8 @@ public class MainActivity extends Activity {
             return;
         }
         pumpRelay();
+        pumpCrew();
+        crewBarRefresh();
         if (System.currentTimeMillis() - lastLive > 20000L) {
             lastLive = System.currentTimeMillis();
             liveCheck();
@@ -12181,12 +16521,27 @@ public class MainActivity extends Activity {
             });
             msgBox.addView(flowUpBar, new LinearLayout.LayoutParams(-1, -2));
         }
-        int e = Math.min(n, flowFrom + flowN);
+        int fFrom = flowFrom;
+        int fN = flowN;
+        if (chatFocus.length() > 0) {
+            fFrom = Math.max(0, n - 220);
+            fN = n - fFrom;
+            if (flowUpBar != null) {
+                flowUpBar.setVisibility(View.GONE);
+            }
+            if (flowDnBar != null) {
+                flowDnBar.setVisibility(View.GONE);
+            }
+        }
+        int e = Math.min(n, fFrom + fN);
         restoring = true;
         String lastSrc = "";
-        for (int i = flowFrom; i < e; i++) {
+        for (int i = fFrom; i < e; i++) {
             String[] m = flow.get(i);
             String who = m[0];
+            if (chatFocus.length() > 0 && who != null && !chatFocus.equals(who) && !"系统".equals(who)) {
+                continue;
+            }
             if (m.length > 3 && m[3] != null && m[3].length() > 0 && !m[3].equals(lastSrc)) {
                 lastSrc = m[3];
                 addBubble("▼ " + ChatIO.label(m[3]), 3);
@@ -12878,13 +17233,13 @@ public class MainActivity extends Activity {
                 return;
             }
             final String code = "(function(){try{var o=" + one + ";window.Tyxy&&window.Tyxy.lsLoad&&window.Tyxy.lsLoad(o);}catch(e){}})()";
-            new Thread(new Runnable() {
+            com.tyxy.agent.core.Pool.bg(new Runnable() {
                 public void run() {
                     if (Agent.I != null) {
                         Agent.I.readJs(code, 3000);
                     }
                 }
-            }, "tyxy-lsload").start();
+            }, "tyxy-lsload");
             appendLog("已把网页存储还给这个账号：" + h);
             wv.postDelayed(new Runnable() {
                 public void run() {
@@ -12908,7 +17263,7 @@ public class MainActivity extends Activity {
             return;
         }
         Toast.makeText(this, "正在打包当前登录态…", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 String r = spacePack(nm);
                 final String res = r;
@@ -12922,7 +17277,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-space").start();
+        }, "tyxy-space");
     }
 
     String spacePack(String nm) {
@@ -13002,7 +17357,7 @@ public class MainActivity extends Activity {
 
     void spaceSwitch(final String nm) {
         Toast.makeText(this, "正在切到「" + nm + "」…", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 String js = Space.get(MainActivity.this, nm);
                 if (js.length() < 3) {
@@ -13045,7 +17400,7 @@ public class MainActivity extends Activity {
                     });
                 }
             }
-        }, "tyxy-space").start();
+        }, "tyxy-space");
     }
 
     void sitePanel() {
@@ -13072,7 +17427,7 @@ public class MainActivity extends Activity {
                     public void onClick(DialogInterface d, int w) {
                         if (w == 0) {
                             Toast.makeText(MainActivity.this, "正在探…", Toast.LENGTH_SHORT).show();
-                            new Thread(new Runnable() {
+                            com.tyxy.agent.core.Pool.bg(new Runnable() {
                                 public void run() {
                                     final String r = siteTool("probe", "", "");
                                     runOnUiThread(new Runnable() {
@@ -13081,11 +17436,11 @@ public class MainActivity extends Activity {
                                         }
                                     });
                                 }
-                            }, "tyxy-probe").start();
+                            }, "tyxy-probe");
                             return;
                         }
                         if (w == 1) {
-                            new Thread(new Runnable() {
+                            com.tyxy.agent.core.Pool.bg(new Runnable() {
                                 public void run() {
                                     final String r = siteTool("feats", "", "");
                                     runOnUiThread(new Runnable() {
@@ -13094,7 +17449,7 @@ public class MainActivity extends Activity {
                                         }
                                     });
                                 }
-                            }, "tyxy-feats").start();
+                            }, "tyxy-feats");
                             return;
                         }
                         if (w == 2) {
@@ -13136,7 +17491,7 @@ public class MainActivity extends Activity {
 
     void siteCheckAll() {
         Toast.makeText(this, "整站体检中，约 5 秒…", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 StringBuilder b = new StringBuilder();
                 String home = Site.home(MainActivity.this);
@@ -13155,7 +17510,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-sitecheck").start();
+        }, "tyxy-sitecheck");
     }
 
     void findSiteDlg() {
@@ -13182,7 +17537,7 @@ public class MainActivity extends Activity {
     }
 
     void togPickDlg() {
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final ArrayList<String> names = new ArrayList<String>();
                 final ArrayList<String> keys = new ArrayList<String>();
@@ -13232,7 +17587,7 @@ public class MainActivity extends Activity {
                                         final String nm = names.get(k);
                                         final String kw = keys.get(k);
                                         Toast.makeText(MainActivity.this, "正在切「" + nm + "」…", Toast.LENGTH_SHORT).show();
-                                        new Thread(new Runnable() {
+                                        com.tyxy.agent.core.Pool.bg(new Runnable() {
                                             public void run() {
                                                 final String r = siteTool("tap", kw, "");
                                                 runOnUiThread(new Runnable() {
@@ -13244,17 +17599,17 @@ public class MainActivity extends Activity {
                                                     }
                                                 });
                                             }
-                                        }, "tyxy-tog").start();
+                                        }, "tyxy-tog");
                                     }
                                 });
                     }
                 });
             }
-        }, "tyxy-togpick").start();
+        }, "tyxy-togpick");
     }
 
     void featPickDlg() {
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 String js = "(function(){try{return String(window.Tyxy&&window.Tyxy.feats?window.Tyxy.feats(true):'no-script')}catch(e){return 'err:'+e.message}})()";
                 String raw = Agent.I == null ? "" : Agent.I.readJs(js, 4000);
@@ -13292,7 +17647,7 @@ public class MainActivity extends Activity {
                                 its, new DialogInterface.OnClickListener() {
                                     public void onClick(DialogInterface d, int k) {
                                         final String nm = its[k];
-                                        new Thread(new Runnable() {
+                                        com.tyxy.agent.core.Pool.bg(new Runnable() {
                                             public void run() {
                                                 final String r = siteTool("tap", nm, "");
                                                 runOnUiThread(new Runnable() {
@@ -13301,13 +17656,13 @@ public class MainActivity extends Activity {
                                                     }
                                                 });
                                             }
-                                        }, "tyxy-tap").start();
+                                        }, "tyxy-tap");
                                     }
                                 });
                     }
                 });
             }
-        }, "tyxy-featpick").start();
+        }, "tyxy-featpick");
     }
 
     void spaceDlg() {
@@ -14864,7 +19219,7 @@ public class MainActivity extends Activity {
         try {
             android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
             cm.setPrimaryClip(android.content.ClipData.newPlainText("tyxy-diag", all));
-            toastMsg("诊断已复制（" + all.length() + " 字），直接粘给我就行");
+            toastMsg("诊断已复制（" + all.length() + " 字），可在关于页联系作者邮箱反馈");
         } catch (Throwable t) {
             Sheet.info(this, "诊断报告", all);
         }
@@ -14935,7 +19290,7 @@ public class MainActivity extends Activity {
 
     void startDirectAsk(final int code, final TextView head) {
         Priv.szAskBinder(this);
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 long end = System.currentTimeMillis() + 1500L;
                 while (System.currentTimeMillis() < end && !ShizukuDirect.connected()) {
@@ -14989,7 +19344,7 @@ public class MainActivity extends Activity {
                     }
                 }
             }
-        }, "tyxy-szdir").start();
+        }, "tyxy-szdir");
     }
 
     void szTap(final TextView head) {
@@ -15089,7 +19444,7 @@ public class MainActivity extends Activity {
         } else {
             toastMsg("正在连 Shizuku 服务…");
             Priv.szPoke(this);
-            new Thread(new Runnable() {
+            com.tyxy.agent.core.Pool.bg(new Runnable() {
                 public void run() {
                     long end = System.currentTimeMillis() + 4000L;
                     while (System.currentTimeMillis() < end && !Priv.szPing()) {
@@ -15122,9 +19477,9 @@ public class MainActivity extends Activity {
                         }
                     });
                 }
-            }, "tyxy-szask").start();
+            }, "tyxy-szask");
         }
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 try {
                     Thread.sleep(15000);
@@ -15149,7 +19504,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-szwait").start();
+        }, "tyxy-szwait");
     }
 
     void dzTap(final TextView head) {
@@ -15192,7 +19547,7 @@ public class MainActivity extends Activity {
             }
             return;
         }
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 try {
                     Thread.sleep(15000);
@@ -15214,12 +19569,12 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-dzwait").start();
+        }, "tyxy-dzwait");
     }
 
     void rootTap(final TextView head) {
         toastMsg("正在要 root…");
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 Exec.probeRoot();
                 final boolean ok = Exec.hasRoot();
@@ -15230,7 +19585,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-root").start();
+        }, "tyxy-root");
     }
 
     void refreshAuthHead(final TextView head) {
@@ -15397,7 +19752,7 @@ public class MainActivity extends Activity {
                 .setNegativeButton("关", null)
                 .create();
         d.show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final StringBuilder b = new StringBuilder();
                 b.append("所有者：").append(Priv.owner(MainActivity.this)).append('\n');
@@ -15428,7 +19783,7 @@ public class MainActivity extends Activity {
                 } catch (Throwable t) {
                 }
                 b.append("直连状态：").append(Priv.dzDirectBrief(MainActivity.this)).append('\n');
-                b.append("\n这份直接复制给我。");
+                b.append("\n可复制后通过关于页的邮箱联系作者反馈。");
                 runOnUiThread(new Runnable() {
                     public void run() {
                         tv.setText(b.toString());
@@ -15436,7 +19791,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-dzdiag").start();
+        }, "tyxy-dzdiag");
     }
 
     boolean dzIsInit() {
@@ -15462,7 +19817,7 @@ public class MainActivity extends Activity {
                 .setPositiveButton("关闭", null)
                 .create();
         d.show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final String r = Priv.probe(MainActivity.this);
                 runOnUiThread(new Runnable() {
@@ -15473,7 +19828,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-probe").start();
+        }, "tyxy-probe");
     }
 
     void wakeAll() {
@@ -15505,7 +19860,7 @@ public class MainActivity extends Activity {
         appendLog("授权状态：\n" + r);
         chatAdd("系统", "授权状态：\n" + r);
         Sheet.info(this, "授权状态", r);
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 for (int i = 0; i < 12; i++) {
                     try {
@@ -15523,7 +19878,7 @@ public class MainActivity extends Activity {
                     }
                 }
             }
-        }).start();
+        });
     }
 
     void rateDlg() {
@@ -15557,11 +19912,56 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    void paceDlg() {
+        final EditText dmin = num(cfg.delayMin);
+        final EditText dmax = num(cfg.delayMax);
+        final EditText st = num(cfg.maxSteps);
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(dp(16), dp(8), dp(16), dp(8));
+        l.addView(label("每步最短等待（毫秒）"));
+        l.addView(dmin);
+        l.addView(label("每步最长等待（毫秒）"));
+        l.addView(dmax);
+        l.addView(label("最多连续执行几步"));
+        l.addView(st);
+        ScrollView sc = new ScrollView(this);
+        sc.addView(l);
+        new AlertDialog.Builder(this)
+                .setTitle("步长与步数")
+                .setView(sc)
+                .setPositiveButton("保存", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface di, int w) {
+                        Set.apply(MainActivity.this, "delay.min", dmin.getText().toString());
+                        Set.apply(MainActivity.this, "delay.max", dmax.getText().toString());
+                        Set.apply(MainActivity.this, "steps", st.getText().toString());
+                        cfg = Cfg.load(MainActivity.this);
+                        syncCfg();
+                        toastMsg("已保存");
+                    }
+                })
+                .setNegativeButton("关闭", null)
+                .show();
+    }
+
     String appPending = "";
 
     boolean handleAppIntent(Intent it) {
         if (it == null) {
             return false;
+        }
+        String ou = it.getStringExtra("open_url");
+        if (ou != null && ou.trim().length() > 0) {
+            it.removeExtra("open_url");
+            openBrowser(ou.trim(), true);
+            return true;
+        }
+        String ot = it.getStringExtra("openterm");
+        if (ot != null && ot.trim().length() > 0) {
+            it.removeExtra("openterm");
+            termCur = ot.trim();
+            termDlg();
+            return true;
         }
         String info = it.getStringExtra("appinfo");
         if (info == null || info.trim().length() == 0) {
@@ -15596,7 +19996,7 @@ public class MainActivity extends Activity {
             return;
         }
         toastMsg("正在读网页里的对话…");
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final java.util.ArrayList<String> titles = new java.util.ArrayList<String>();
                 final java.util.ArrayList<String> hrefs = new java.util.ArrayList<String>();
@@ -15652,7 +20052,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-apppick").start();
+        }, "tyxy-apppick");
     }
 
     void appChatListDlg(final java.util.ArrayList<String> titles, final java.util.ArrayList<String> hrefs,
@@ -15784,7 +20184,7 @@ public class MainActivity extends Activity {
     }
 
     void appSwitchThen(final String href, final String title, final String info, final String name) {
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 try {
                     if (Agent.I != null) {
@@ -15845,7 +20245,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-appsend").start();
+        }, "tyxy-appsend");
     }
 
     void appSendNow(String info, String name) {
@@ -16194,6 +20594,12 @@ public class MainActivity extends Activity {
     }
 
     void startAgent() {
+        if (cfg != null && cfg.apiOnly) {
+            chatAdd("系统", "现在开着「API 专用模式」，软件这边的代理不跑（跑了就会跟 API 抢网页）。"
+                    + "\n只想用 API 就保持这样；要软件自己干活：≡ → 本地 API 接口 → 关掉「API 专用模式」。");
+            toastMsg("API 专用模式开着，软件内不跑代理");
+            return;
+        }
         keepScreen(true);
         Agent.I.start();
     }
@@ -16309,7 +20715,7 @@ public class MainActivity extends Activity {
                         togglePanel();
                     }
                 } else if (w == 1) {
-                    sendQuick("截个图发我看看当前屏幕");
+                    sendQuick("截取当前屏幕看看");
                 } else if (w == 2) {
                     sendQuick("读一下当前屏幕，告诉我有什么");
                 } else if (w == 3) {
@@ -16712,7 +21118,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    void inject() {
+    public void inject() {
         inject(false);
     }
 
@@ -16764,21 +21170,18 @@ public class MainActivity extends Activity {
             return;
         }
         injectAt = now;
+        final String pid = com.tyxy.agent.core.ScriptPool.bindOf(this, lastUrl == null ? Site.home(this) : lastUrl);
+        final String agentJs = com.tyxy.agent.core.ScriptPool.readAgent(this, pid);
+        final String extJs = com.tyxy.agent.core.Ext.activeJs(this, lastUrl == null ? Site.home(this) : lastUrl);
         try {
-            InputStream in = getAssets().open("agent.js");
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            byte[] b = new byte[8192];
-            int n;
-            while ((n = in.read(b)) > 0) {
-                bo.write(b, 0, n);
-            }
-            in.close();
             final String js = "window.__tyxyBuild=" + org.json.JSONObject.quote(verName())
                     + ";window.__tyxyHome=" + org.json.JSONObject.quote(Site.home(this))
                     + ";window.__tyxyChat=" + org.json.JSONObject.quote(chatUrlSaved())
                     + ";window.__tyxySiteKey=" + org.json.JSONObject.quote(Site.keyOf(lastUrl == null ? Site.home(this) : lastUrl))
                     + ";window.__tyxySite=" + com.tyxy.agent.site.SiteBook.json(lastUrl == null ? Site.home(this) : lastUrl)
-                    + ";" + bo.toString("UTF-8");
+                    + ";window.__tyxyJunk=" + Cfg.junkWordsJs(this)
+                    + ";window.__tyxyScript=" + org.json.JSONObject.quote(pid)
+                    + ";" + agentJs + ";" + extJs;
             wv.evaluateJavascript(js, null);
         } catch (Throwable t) {
             appendLog("注入失败：" + t);
@@ -16791,7 +21194,19 @@ public class MainActivity extends Activity {
                         public void onReceiveValue(String v) {
                             String r = v == null ? "" : v.replace("\"", "");
                             if (r.startsWith("true")) {
-                                appendLog("页面脚本就位 " + (r.indexOf('|') > 0 ? "v" + r.substring(r.indexOf('|') + 1) : ""));
+                                appendLog("页面脚本就位 " + (r.indexOf('|') > 0 ? "v" + r.substring(r.indexOf('|') + 1) : "")
+                                        + (com.tyxy.agent.core.ScriptPool.BASE.equals(pid) ? "" : " · 脚本集 " + pid));
+                            } else if (!com.tyxy.agent.core.ScriptPool.BASE.equals(pid)) {
+                                appendLog("自定义脚本集没挂上，回退基础脚本重挂一次");
+                                try {
+                                    String baseJs = com.tyxy.agent.core.ScriptPool.readAgent(MainActivity.this,
+                                            com.tyxy.agent.core.ScriptPool.BASE);
+                                    String again = "window.__tyxyBuild=" + org.json.JSONObject.quote(verName())
+                                            + ";window.__tyxyScript=" + org.json.JSONObject.quote(com.tyxy.agent.core.ScriptPool.BASE)
+                                            + ";" + baseJs;
+                                    wv.evaluateJavascript(again, null);
+                                } catch (Throwable t2) {
+                                }
                             } else {
                                 appendLog("脚本下发后没挂上（页面可能没加载完或被拦），过一会自动再试");
                             }
@@ -17325,7 +21740,7 @@ public class MainActivity extends Activity {
                 .create();
         dlg.show();
         final String snap = logBuf.toString();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final String r = buildWebCheck(snap);
                 runOnUiThread(new Runnable() {
@@ -17349,7 +21764,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-webcheck").start();
+        }, "tyxy-webcheck");
     }
 
     String buildWebCheck(String snap) {
@@ -17435,7 +21850,7 @@ public class MainActivity extends Activity {
                 .setPositiveButton("关闭", null)
                 .create();
         dlg.show();
-        new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
                 final String report = sysInfo + "\n" + (Agent.I == null ? "代理还没初始化" : Agent.I.diagnose());
                 runOnUiThread(new Runnable() {
@@ -17454,7 +21869,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-diag").start();
+        }, "tyxy-diag");
     }
 
     public String clipGetImg(String out) {
@@ -17558,14 +21973,14 @@ public class MainActivity extends Activity {
     final android.content.ClipboardManager.OnPrimaryClipChangedListener clipLis =
             new android.content.ClipboardManager.OnPrimaryClipChangedListener() {
                 public void onPrimaryClipChanged() {
-                    new Thread(new Runnable() {
+                    com.tyxy.agent.core.Pool.bg(new Runnable() {
                         public void run() {
                             try {
                                 Clips.keep(MainActivity.this);
                             } catch (Throwable t) {
                             }
                         }
-                    }, "tyxy-clip").start();
+                    }, "tyxy-clip");
                 }
             };
 
@@ -18125,6 +22540,22 @@ public class MainActivity extends Activity {
             if (chooser != null) {
                 chooser.onReceiveValue(out);
                 chooser = null;
+            }
+            return;
+        }
+        if (req == REQ_GH_ZIP || req == REQ_GH_UP || req == REQ_GH_ASSET) {
+            if (res == RESULT_OK && data != null) {
+                String p = data.getStringExtra("path");
+                if (p == null) p = "";
+                if (ghPathField != null) ghPathField.setText(p);
+                if (req == REQ_GH_ZIP && p.length() > 0) {
+                    final String path = p;
+                    ghRun(new GhTask() {
+                        String run() {
+                            return com.tyxy.agent.core.Git.importZip(MainActivity.this, path);
+                        }
+                    });
+                }
             }
             return;
         }

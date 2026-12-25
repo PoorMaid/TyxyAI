@@ -1,5 +1,7 @@
 package com.tyxy.agent;
 
+import com.tyxy.agent.core.Pool;
+
 import android.content.Context;
 import android.os.Build;
 
@@ -47,7 +49,7 @@ public class Env {
         if (cx == null) {
             return;
         }
-        new Thread(new Runnable() {
+        Pool.bg(new Runnable() {
             public void run() {
                 try {
                     String s = probe();
@@ -62,7 +64,7 @@ public class Env {
                     Evt.add("env", "探测失败 " + t);
                 }
             }
-        }, "tyxy-env").start();
+        }, "tyxy-env");
     }
 
     static String probe() {

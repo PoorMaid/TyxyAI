@@ -119,7 +119,7 @@ public class Tools {
             "sysinfo", "find", "vol", "sleep", "wake", "appinfo", "intent", "http", "zip", "unzip", "shrink",
             "say", "shutup", "rm", "rmdir", "mkdir", "cp", "mv", "grep", "replace", "alarm", "cap",
             "torch", "notify", "settings", "regen", "copy", "cron", "loc", "ask", "dismiss", "env", "plan", "bak",
-            "mcp", "stop", "self", "cfg", "quick", "priv", "steps", "history", "task", "ctx", "battery", "net", "scrollto", "log", "hitmem", "pm", "act", "hash", "calc", "time", "du", "mem", "img", "dl", "diff", "count", "csv", "b64", "regex", "json", "sort", "webtext", "units", "rand", "hashdir", "md", "view", "share", "rec", "pdf", "stats", "flow", "rate", "draft", "manual", "setting", "web", "panel", "doctor", "serve", "site", "page", "run", "wf", "replay", "resend", "box"};
+            "mcp", "stop", "self", "cfg", "quick", "priv", "steps", "history", "task", "ctx", "battery", "net", "scrollto", "log", "hitmem", "pm", "act", "hash", "calc", "time", "du", "mem", "img", "dl", "diff", "count", "csv", "b64", "regex", "json", "sort", "webtext", "units", "rand", "hashdir", "md", "view", "share", "rec", "pdf", "stats", "flow", "rate", "draft", "manual", "setting", "web", "panel", "doctor", "serve", "api", "site", "page", "run", "wf", "replay", "resend", "box", "crew", "art", "script", "ext", "digest", "gh", "term", "toolchain", "flowgraph"};
 
     static final Pattern TAGISH = buildTagish();
 
@@ -829,7 +829,7 @@ public class Tools {
         }
         Matcher m = ATTR.matcher(attrs);
         while (m.find()) {
-            if (key.equals(m.group(1))) {
+            if (key.equalsIgnoreCase(m.group(1))) {
                 if (m.group(2) != null) {
                     return m.group(2);
                 }
@@ -873,6 +873,14 @@ public class Tools {
     static long num(String s, long def) {
         try {
             return Long.parseLong(s.trim());
+        } catch (Throwable t) {
+            return def;
+        }
+    }
+
+    static int num(String s, int def) {
+        try {
+            return Integer.parseInt(s.trim());
         } catch (Throwable t) {
             return def;
         }
@@ -1018,6 +1026,9 @@ public class Tools {
 
     public static String run(Call c) {
         try {
+            if (c.name.equals("ext")) {
+                return extRun(c);
+            }
             if (c.name.equals("rate")) {
                 return wrap("rate", "ok", Rate.status());
             }
@@ -1195,6 +1206,60 @@ public class Tools {
                     return wrap("wf", "do=cron name=" + wn + " every=" + ev, Agent.UI.wfCron(wn, ev));
                 }
                 return wrap("wf", "error", "do 支持 save/run/list/show/del/cron");
+            }
+            if (c.name.equals("flowgraph")) {
+                if (Agent.UI == null) {
+                    return wrap("flowgraph", "error", "界面还没起来");
+                }
+                String gd = attr(c.attrs, "do").trim().toLowerCase();
+                String gn = attr(c.attrs, "name").trim();
+                if (gd.length() == 0) {
+                    gd = "list";
+                }
+                if (gd.equals("list") || gd.equals("列")) {
+                    java.util.ArrayList<String> l = com.tyxy.agent.core.FlowGraph.list(Agent.UI);
+                    StringBuilder sb = new StringBuilder("工作流图 " + l.size() + " 个：\n");
+                    for (int i = 0; i < l.size(); i++) {
+                        sb.append("· ").append(l.get(i)).append("\n");
+                    }
+                    sb.append("看节点：<flowgraph do=\"show\" name=\"…\"/>");
+                    return wrap("flowgraph", "do=list", sb.toString());
+                }
+                if (gn.length() == 0) {
+                    return wrap("flowgraph", "error", "要带 name=\"图名\"");
+                }
+                com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(Agent.UI, gn);
+                String id = attr(c.attrs, "id").trim();
+                String title = attr(c.attrs, "title");
+                String body = c.body == null ? "" : c.body;
+                String kind = attr(c.attrs, "kind");
+                String arg = attr(c.attrs, "arg");
+                String state = attr(c.attrs, "state");
+                String r;
+                if (gd.equals("node") || gd.equals("addnode")) {
+                    r = g.addNode(id, title, body, kind, arg, state);
+                } else if (gd.equals("nodeup") || gd.equals("updnode") || gd.equals("edit")) {
+                    r = g.updNode(id, title, body, kind, arg, state);
+                } else if (gd.equals("nodedel") || gd.equals("delnode")) {
+                    r = g.delNode(id);
+                } else if (gd.equals("edge") || gd.equals("link")) {
+                    r = g.addEdge(id, attr(c.attrs, "to").trim(), attr(c.attrs, "dir"), attr(c.attrs, "label"));
+                } else if (gd.equals("edgedel") || gd.equals("deledge")) {
+                    r = g.delEdge(id, attr(c.attrs, "to").trim());
+                } else if (gd.equals("show") || gd.equals("describe") || gd.equals("get")) {
+                    return wrap("flowgraph", "do=show name=" + gn, g.describe());
+                } else if (gd.equals("run") || gd.equals("跑")) {
+                    g.save(Agent.UI);
+                    Tools.Call cc = new Tools.Call();
+                    cc.name = "flow";
+                    cc.attrs = "";
+                    cc.body = g.toText();
+                    return wrap("flowgraph", "do=run name=" + gn, Flow.run(Agent.UI, cc));
+                } else {
+                    return wrap("flowgraph", "error", "do 支持 list/show/node/nodeup/nodedel/edge/edgedel/run");
+                }
+                g.save(Agent.UI);
+                return wrap("flowgraph", "do=" + gd + " name=" + gn, r);
             }
             if (c.name.equals("steps")) {
                 if (Agent.I == null) {
@@ -1594,6 +1659,18 @@ public class Tools {
                 if (p.length() == 0) {
                     return wrap(c.name, "error", "要指定 path");
                 }
+                String fs = attr(c.attrs, "from");
+                String ts = attr(c.attrs, "to");
+                if (fs.length() > 0) {
+                    int from = num(fs, 1);
+                    int to = num(ts, 0);
+                    String rd = Files.readLines(p, from, to);
+                    String age = staleNote(p);
+                    if (age.length() > 0) {
+                        rd = rd + age;
+                    }
+                    return wrap(c.name, "path=" + p, rd);
+                }
                 long start = num(attr(c.attrs, "start"), 0);
                 long len = num(attr(c.attrs, "len"), 8192);
                 String rd = Files.read(p, start, (int) len);
@@ -1611,6 +1688,23 @@ public class Tools {
                 String body = c.body;
                 if (body.length() > WRITE_MAX) {
                     return wrap(c.name, "error", "内容超过 " + WRITE_MAX + " 字符，分几次写，用 append=\"1\" 追加");
+                }
+                String op = attr(c.attrs, "op").trim().toLowerCase();
+                String fs = attr(c.attrs, "from");
+                String ts = attr(c.attrs, "to");
+                if (fs.length() > 0 || op.equals("replace") || op.equals("insert") || op.equals("delete")) {
+                    int from = num(fs, 1);
+                    int to = num(ts, 0);
+                    String r;
+                    if (op.equals("insert")) {
+                        int after = num(attr(c.attrs, "after"), from);
+                        r = Files.insertAfter(p, after, body);
+                    } else if (op.equals("delete")) {
+                        r = Files.deleteLines(p, from, to);
+                    } else {
+                        r = Files.replaceLines(p, from, to, body);
+                    }
+                    return wrap(c.name, "path=" + p, r);
                 }
                 boolean app = "1".equals(attr(c.attrs, "append"));
                 String bk = "";
@@ -1829,6 +1923,80 @@ public class Tools {
                 }
                 String m = Memo.read(Agent.UI);
                 return wrap(c.name, "len=" + m.length(), m.length() == 0 ? "（记忆是空的）" : m);
+            }
+            if (c.name.equals("digest")) {
+                int n = (int) num(attr(c.attrs, "n"), 30);
+                return wrap(c.name, "archive", Agent.UI.digestArchive(n));
+            }
+            if (c.name.equals("gh")) {
+                String gd = attr(c.attrs, "do").trim().toLowerCase();
+                String r;
+                if (gd.equals("login") || gd.equals("token")) {
+                    com.tyxy.agent.core.Git.setToken(Agent.UI, attr(c.attrs, "token"));
+                    r = com.tyxy.agent.core.Git.status(Agent.UI);
+                } else if (gd.equals("repos") || gd.equals("list")) {
+                    r = com.tyxy.agent.core.Git.repos(Agent.UI);
+                } else if (gd.equals("new")) {
+                    String priv = attr(c.attrs, "private");
+                    r = com.tyxy.agent.core.Git.newRepo(Agent.UI, attr(c.attrs, "name"),
+                            "1".equals(priv) || "priv".equals(priv) || "true".equals(priv));
+                } else if (gd.equals("upload") || gd.equals("push")) {
+                    r = com.tyxy.agent.core.Git.uploadLocalFile(Agent.UI, attr(c.attrs, "repo"),
+                            attr(c.attrs, "path"), attr(c.attrs, "remote"), attr(c.attrs, "msg"));
+                } else if (gd.equals("releases") || gd.equals("release")) {
+                    r = com.tyxy.agent.core.Git.releases(Agent.UI, attr(c.attrs, "repo"));
+                } else if (gd.equals("asset") || gd.equals("uploadasset")) {
+                    r = com.tyxy.agent.core.Git.uploadAsset(Agent.UI, attr(c.attrs, "repo"),
+                            attr(c.attrs, "path"), attr(c.attrs, "tag"), attr(c.attrs, "asset"), attr(c.attrs, "msg"));
+                } else if (gd.equals("importzip") || gd.equals("credential") || gd.equals("loginzip")) {
+                    r = com.tyxy.agent.core.Git.importZip(Agent.UI, attr(c.attrs, "path"));
+                } else if (gd.equals("workflows") || gd.equals("wf")) {
+                    r = com.tyxy.agent.core.Git.workflows(Agent.UI, attr(c.attrs, "repo"));
+                } else if (gd.equals("dispatch") || gd.equals("trigger")) {
+                    r = com.tyxy.agent.core.Git.actionsDispatch(Agent.UI, attr(c.attrs, "repo"),
+                            attr(c.attrs, "workflow"), attr(c.attrs, "ref"));
+                } else if (gd.equals("runs") || gd.equals("history")) {
+                    r = com.tyxy.agent.core.Git.runs(Agent.UI, attr(c.attrs, "repo"));
+                } else {
+                    r = com.tyxy.agent.core.Git.status(Agent.UI);
+                }
+                return wrap(c.name, "do=" + gd, r);
+            }
+            if (c.name.equals("term")) {
+                String td = attr(c.attrs, "do").trim().toLowerCase();
+                String tr;
+                if (td.equals("list")) {
+                    StringBuilder sb = new StringBuilder("终端会话：\n");
+                    for (com.tyxy.agent.core.Term.T t : com.tyxy.agent.core.Term.list()) {
+                        sb.append("· ").append(t.id).append(" ").append(t.name).append("\n");
+                    }
+                    tr = sb.toString();
+                } else if (td.equals("new")) {
+                    com.tyxy.agent.core.Term.T t = com.tyxy.agent.core.Term.newSess(attr(c.attrs, "name"));
+                    tr = "已开终端 " + t.id + " " + t.name;
+                } else if (td.equals("del")) {
+                    tr = com.tyxy.agent.core.Term.del(attr(c.attrs, "id"));
+                } else if (td.equals("clear")) {
+                    tr = com.tyxy.agent.core.Term.clear(attr(c.attrs, "id"));
+                } else if (td.equals("history")) {
+                    tr = com.tyxy.agent.core.Term.history(attr(c.attrs, "id"));
+                } else {
+                    int sec = (int) num(attr(c.attrs, "sec"), 30);
+                    tr = com.tyxy.agent.core.Term.run(attr(c.attrs, "id"), c.body.trim(), sec);
+                }
+                return wrap(c.name, "do=" + td, tr);
+            }
+            if (c.name.equals("toolchain")) {
+                String ed = attr(c.attrs, "do").trim().toLowerCase();
+                String er;
+                if (ed.equals("install")) {
+                    er = com.tyxy.agent.core.EnvKit.install();
+                } else if (ed.equals("guide")) {
+                    er = com.tyxy.agent.core.EnvKit.guide();
+                } else {
+                    er = com.tyxy.agent.core.EnvKit.probe();
+                }
+                return wrap(c.name, "do=" + ed, er);
             }
             if (c.name.equals("scroll")) {
                 String dir = attr(c.attrs, "dir");
@@ -2343,6 +2511,22 @@ public class Tools {
                 }
                 return wrap("site", "do=" + sd, Agent.UI.siteTool(sd, attr(c.attrs, "name"), sk));
             }
+            if (c.name.equals("script")) {
+                if (Agent.UI == null) {
+                    return wrap("script", "error", "代理还没初始化");
+                }
+                String sd = attr(c.attrs, "do").trim().toLowerCase();
+                if (sd.length() == 0) {
+                    sd = "list";
+                }
+                String tx = c.body == null ? "" : c.body;
+                String r = Agent.UI.scriptTool(sd,
+                        attr(c.attrs, "id"), attr(c.attrs, "part"), tx,
+                        attr(c.attrs, "host"), attr(c.attrs, "name"), attr(c.attrs, "desc"),
+                        attr(c.attrs, "start"), attr(c.attrs, "len"), attr(c.attrs, "file"),
+                        attr(c.attrs, "version"), attr(c.attrs, "author"), attr(c.attrs, "upurl"), attr(c.attrs, "sites"));
+                return wrap("script", "do=" + sd, r);
+            }
             if (c.name.equals("box")) {
                 if (Agent.UI == null) {
                     return wrap("box", "error", "代理还没初始化");
@@ -2364,15 +2548,7 @@ public class Tools {
                 }
                 if (bd.equals("switch") || bd.equals("use")) {
                     String r0 = com.tyxy.agent.core.Box.switchTo(bc, bn);
-                    try {
-                        if (Agent.WV != null) {
-                            boolean dk = com.tyxy.agent.core.Box.isDesk(bc, com.tyxy.agent.core.Box.current(bc));
-                            android.webkit.WebSettings ws2 = Agent.WV.getSettings();
-                            ws2.setUseWideViewPort(dk);
-                            ws2.setLoadWithOverviewMode(dk);
-                        }
-                    } catch (Throwable ts) {
-                    }
+                    com.tyxy.agent.core.Wv.wide(com.tyxy.agent.core.Box.isDesk(bc, com.tyxy.agent.core.Box.current(bc)));
                     String r1 = com.tyxy.agent.core.Box.probeQuota(bc, -1, false);
                     return wrap("box", "do=switch", r0 + "\n" + r1);
                 }
@@ -2381,6 +2557,25 @@ public class Tools {
                 }
                 if (bd.equals("persona") || bd.equals("who")) {
                     return wrap("box", "do=persona", com.tyxy.agent.core.Box.personaText(bc));
+                }
+                if (bd.equals("set") || bd.equals("改")) {
+                    String kk = attr(c.attrs, "key").trim();
+                    if (kk.length() == 0) {
+                        kk = attr(c.attrs, "k").trim();
+                    }
+                    String vv = attr(c.attrs, "value").trim();
+                    if (vv.length() == 0) {
+                        vv = attr(c.attrs, "v").trim();
+                    }
+                    if (kk.length() == 0) {
+                        return wrap("box", "do=set", "要给 key 和 value。例：<box do=\"set\" key=\"ua\" value=\"Mozilla/5.0 …\"/>\n"
+                                + "能改：ua / model / android / chrome / sw / sh / dpr / cores / mem / plat / touch / mobile / uap / uapv / gpu / desk\n"
+                                + "看现在这套：<box do=\"persona\"/>");
+                    }
+                    return wrap("box", "do=set", com.tyxy.agent.core.Box.setField(bc, com.tyxy.agent.core.Box.current(bc), kk, vv));
+                }
+                if (bd.equals("reset") || bd.equals("clearov")) {
+                    return wrap("box", "do=reset", com.tyxy.agent.core.Box.ovClear(bc, com.tyxy.agent.core.Box.current(bc)));
                 }
                 if (bd.equals("form") || bd.equals("shape") || bd.equals("desk") || bd.equals("phone")) {
                     String box = bd.equals("form") || bd.equals("shape") ? com.tyxy.agent.core.Box.current(bc) : com.tyxy.agent.core.Box.current(bc);
@@ -2397,15 +2592,8 @@ public class Tools {
                         return wrap("box", "do=" + bd, "空间「" + box + "」已经是" + (cur ? "桌面身份" : "手机身份") + "，没动。");
                     }
                     com.tyxy.agent.core.Box.setDesk(bc, box, w);
-                    try {
-                        if (Agent.WV != null) {
-                            android.webkit.WebSettings ws = Agent.WV.getSettings();
-                            ws.setUseWideViewPort(w);
-                            ws.setLoadWithOverviewMode(w);
-                        }
-                        com.tyxy.agent.core.Box.applyUa(bc, box);
-                    } catch (Throwable tw) {
-                    }
+                    com.tyxy.agent.core.Wv.wide(w);
+                    com.tyxy.agent.core.Box.applyUa(bc, box);
                     com.tyxy.agent.core.Box.reload();
                     return wrap("box", "do=" + bd, "已切到" + (w ? "桌面身份（电脑环境）" : "手机身份") + "：空间「" + box + "」\n"
                             + com.tyxy.agent.core.Box.now(bc).brief() + "\n页面已重开，登录态不变。");
@@ -2416,7 +2604,7 @@ public class Tools {
                             + "\n额度原文：" + (Agent.I == null ? "" : Agent.I.quotaText())
                             + "\n判定：" + com.tyxy.agent.core.Box.quotaAfter(bc, bq));
                 }
-                return wrap("box", "do=" + bd, "能用的 do：list / new / switch / del / test / persona / form（form 要 value=\"desk\" 或 \"phone\"）");
+                return wrap("box", "do=" + bd, "能用的 do：list / new / switch / del / test / persona / form（value=desk|phone） / set（key=… value=…） / reset");
             }
             if (c.name.equals("resend")) {
                 if (Agent.I == null) {
@@ -2517,13 +2705,48 @@ public class Tools {
                 if (Agent.UI == null) {
                     return wrap("page", "error", "代理还没初始化");
                 }
-                String pd = attr(c.attrs, "do").trim().toLowerCase();
-                if (pd.length() == 0) {
-                    pd = "info";
+                String pdRaw = attr(c.attrs, "do");
+                if (pdRaw.length() == 0) {
+                    pdRaw = attr(c.attrs, "method");
+                }
+                if (pdRaw.length() == 0) {
+                    pdRaw = attr(c.attrs, "action");
+                }
+                if (pdRaw.length() == 0) {
+                    pdRaw = attr(c.attrs, "act");
+                }
+                pdRaw = pdRaw.trim().toLowerCase();
+                String fmt0 = attr(c.attrs, "format").trim().toLowerCase();
+                String jsAttr0 = attr(c.attrs, "js");
+                if (jsAttr0.length() == 0) {
+                    jsAttr0 = attr(c.attrs, "code");
+                }
+                if (jsAttr0.length() == 0) {
+                    jsAttr0 = attr(c.attrs, "expr");
+                }
+                String pd = pdRaw;
+                if (pd.length() == 0 || pd.equals("info") || pd.equals("state")) {
+                    if (jsAttr0.length() > 0) {
+                        pd = "js";
+                    } else if (fmt0.length() > 0) {
+                        if (fmt0.equals("html")) {
+                            pd = "html";
+                        } else if (fmt0.equals("links") || fmt0.equals("link")) {
+                            pd = "links";
+                        } else if (fmt0.equals("text") || fmt0.equals("plain") || fmt0.equals("markdown") || fmt0.equals("md")) {
+                            pd = "read";
+                        } else if (fmt0.equals("json") || fmt0.equals("state") || fmt0.equals("globals")) {
+                            pd = "keys";
+                        } else {
+                            pd = "read";
+                        }
+                    } else if (pd.length() == 0) {
+                        pd = "info";
+                    }
                 }
                 String pa = attr(c.attrs, "url");
                 if (pa.length() == 0) {
-                    pa = attr(c.attrs, "js");
+                    pa = jsAttr0;
                 }
                 if (pa.length() == 0) {
                     pa = attr(c.attrs, "sel");
@@ -2601,6 +2824,188 @@ public class Tools {
                     }
                 }
                 return wrap("web", "do=" + (d.length() == 0 ? "state" : d), Agent.UI.webTool(d, u));
+            }
+            if (c.name.equals("crew")) {
+                android.content.Context cw = Agent.ctx;
+                if (cw == null) {
+                    return wrap("crew", "error", "还没有界面上下文");
+                }
+                String d3 = attr(c.attrs, "do").trim().toLowerCase();
+                if (d3.length() == 0 || d3.equals("list") || d3.equals("show")) {
+                    return wrap("crew", "list", com.tyxy.agent.core.Crew.text(cw));
+                }
+                if (d3.equals("add") || d3.equals("new")) {
+                    String ch = attr(c.attrs, "home");
+                    if (ch == null || ch.trim().length() == 0) {
+                        ch = Site.home(cw);
+                    }
+                    return wrap("crew", "add", com.tyxy.agent.core.Crew.add(cw, attr(c.attrs, "name"), ch));
+                }
+                if (d3.equals("del") || d3.equals("remove")) {
+                    return wrap("crew", "del", com.tyxy.agent.core.Crew.del(cw, attr(c.attrs, "name")));
+                }
+                if (d3.equals("role")) {
+                    return wrap("crew", "role", com.tyxy.agent.core.Crew.setRole(cw, attr(c.attrs, "name"), attr(c.attrs, "value")));
+                }
+                if (d3.equals("digest") || d3.equals("sum")) {
+                    return wrap("crew", "digest", com.tyxy.agent.core.Crew.digest(cw));
+                }
+                if (d3.equals("read")) {
+                    com.tyxy.agent.core.Crew.M cm = com.tyxy.agent.core.Crew.get(cw, attr(c.attrs, "name"));
+                    if (cm == null) {
+                        return wrap("crew", "error", "没这个成员：" + attr(c.attrs, "name"));
+                    }
+                    if (cm.last.length() == 0) {
+                        return wrap("crew", "read", "「" + cm.name + "」还没回过话。派活：<crew do=\"say\" name=\"" + cm.name + "\" text=\"…\"/>");
+                    }
+                    return wrap("crew", "read", "「" + cm.name + "」（" + cm.role + "）上次回话：\n" + cm.last);
+                }
+                if (d3.equals("status") || d3.equals("now") || d3.equals("状态")) {
+                    return wrap("crew", "status", Agent.UI.crewStatusText());
+                }
+                if (d3.equals("inject") || d3.equals("js") || d3.equals("script")) {
+                    return wrap("crew", "inject", com.tyxy.agent.core.Crew.injectText(cw, attr(c.attrs, "name")));
+                }
+                if (d3.equals("step") || d3.equals("trace") || d3.equals("steps")) {
+                    final String nm4 = attr(c.attrs, "name");
+                    Agent.UI.runOnUiThread(new Runnable() {
+                        public void run() {
+                            Agent.UI.crewStepDlg(nm4);
+                        }
+                    });
+                    return wrap("crew", "step", "已打开「" + (nm4.length() == 0 ? "全队" : nm4) + "」的步骤面板");
+                }
+                if (d3.equals("open") || d3.equals("win")) {
+                    final String nm5 = attr(c.attrs, "name");
+                    Agent.UI.runOnUiThread(new Runnable() {
+                        public void run() {
+                            Agent.UI.crewOpenWin(nm5);
+                        }
+                    });
+                    return wrap("crew", "open", "已把「" + nm5 + "」那个窗口打开");
+                }
+                if (d3.equals("say") || d3.equals("ask")) {
+                    boolean all = "1".equals(attr(c.attrs, "all")) || "all".equals(attr(c.attrs, "to"));
+                    if (all) {
+                        java.util.ArrayList<com.tyxy.agent.core.Crew.M> ls = com.tyxy.agent.core.Crew.list(Agent.UI);
+                        String tx = attr(c.attrs, "text");
+                        if (tx.length() == 0) {
+                            return wrap("crew", "error", "广播要给 text：<crew do=\"say\" all=\"1\" text=\"…\"/>");
+                        }
+                        Agent.UI.crewBroadcast(tx);
+                        return wrap("crew", "say", "广播已排队：" + ls.size() + " 个成员最多并行 2 个，其余排队。\n"
+                                + "用 <crew do=\"status\"/> 看进度，全跑完用 <crew do=\"digest\"/> 收汇总。");
+                    }
+
+                    String nm = attr(c.attrs, "name");
+                    String tx = attr(c.attrs, "text");
+                    if (tx.length() == 0) {
+                        tx = attr(c.attrs, "t");
+                    }
+                    if (tx.length() == 0 && c.body != null) {
+                        tx = c.body.trim();
+                    }
+                    if (nm.length() == 0 || tx.length() == 0) {
+                        return wrap("crew", "error", "要 name 和 text：<crew do=\"say\" name=\"小A\" text=\"…\"/>");
+                    }
+                    if (Agent.UI == null) {
+                        return wrap("crew", "error", "还没有界面");
+                    }
+                    Agent.UI.crewSay(nm, tx);
+                    return wrap("crew", "say", "已提交给「" + nm + "」：切过去、发出去、等回话（前面还有活就自动排队）。"
+                            + "回来后你自己 <crew do=\"read\" name=\"" + nm + "\"/> 读全文，"
+                            + "或用 <crew do=\"status\"/> 看谁在干、谁在排。");
+                }
+                return wrap("crew", "error", "不认识的 do=" + d3);
+            }
+            if (c.name.equals("art")) {
+                if (Agent.UI == null) {
+                    return wrap("art", "error", "还没有界面上下文");
+                }
+                String adr = attr(c.attrs, "do").trim().toLowerCase();
+                if (adr.length() == 0) {
+                    adr = attr(c.attrs, "method").trim().toLowerCase();
+                }
+                if (adr.equals("list") || adr.equals("sites") || adr.equals("站")) {
+                    return wrap("art", "list", com.tyxy.agent.core.Art.text());
+                }
+                String pr = attr(c.attrs, "prompt");
+                if (pr.length() == 0) {
+                    pr = attr(c.attrs, "text");
+                }
+                if (pr.length() == 0) {
+                    pr = attr(c.attrs, "q");
+                }
+                if (pr.length() == 0) {
+                    return wrap("art", "error", "要给 prompt：<art do=\"gen\" prompt=\"画面描述\" site=\"perchanceai\"/>");
+                }
+                String sid = attr(c.attrs, "site");
+                if (sid.length() == 0) {
+                    sid = attr(c.attrs, "id");
+                }
+                Agent.UI.artGen(sid, pr);
+                return wrap("art", "gen", "已经在后台出了：" + pr + "（站：" + com.tyxy.agent.core.Art.byId(sid).name + "）\n"
+                        + "出好会把图片地址发到对话里，你接着干别的；想看进度就点开那个站的后台窗口。");
+            }
+            if (c.name.equals("api")) {
+                if (Agent.UI == null) {
+                    return wrap("api", "error", "还没有界面上下文");
+                }
+                String ad = attr(c.attrs, "do").trim().toLowerCase();
+                android.content.Context ac = Agent.ctx;
+                if (ac == null) {
+                    return wrap("api", "error", "还没有界面上下文");
+                }
+                if (ad.equals("stop") || ad.equals("off") || ad.equals("关闭") || ad.equals("关")) {
+                    return wrap("api", "off", com.tyxy.agent.core.Api.stop());
+                }
+                if (ad.equals("status") || ad.equals("state") || ad.equals("状态") || ad.length() == 0) {
+                    return wrap("api", com.tyxy.agent.core.Api.running() ? "on" : "off", com.tyxy.agent.core.Api.info(ac));
+                }
+                if (ad.equals("port")) {
+                    int pv = 0;
+                    try {
+                        pv = Integer.parseInt(attr(c.attrs, "value").trim());
+                    } catch (Throwable tp) {
+                        pv = 0;
+                    }
+                    if (pv < 1024 || pv > 65500) {
+                        return wrap("api", "error", "端口要给 1024~65500 之间，现在是 " + com.tyxy.agent.core.Api.savedPort(ac) + "。用法：<api do=\"port\" value=\"19050\"/>");
+                    }
+                    com.tyxy.agent.core.Api.savePort(ac, pv);
+                    return wrap("api", "do=port", "端口记成 " + pv + "。下次 <api do=\"start\"/> 用它"
+                            + (com.tyxy.agent.core.Api.running() ? "（现在正跑着，得先 stop 再 start 才换）" : ""));
+                }
+                if (ad.equals("idle") || ad.equals("空闲")) {
+                    int iv = 0;
+                    try {
+                        iv = Integer.parseInt(attr(c.attrs, "value").trim());
+                    } catch (Throwable ti) {
+                        iv = -1;
+                    }
+                    if (iv < 0) {
+                        return wrap("api", "error", "现在空闲自动关：" + (com.tyxy.agent.core.Api.idleMin(ac) == 0 ? "没开" : com.tyxy.agent.core.Api.idleMin(ac) + " 分钟")
+                                + "。要开写成 <api do=\"idle\" value=\"30\"/>，要关 value=\"0\"。");
+                    }
+                    com.tyxy.agent.core.Api.setIdle(ac, iv);
+                    return wrap("api", "do=idle", iv == 0 ? "空闲自动关关掉了" : "空闲 " + iv + " 分钟没请求就自动关服务（省电，也防忘关）");
+                }
+                if (ad.equals("key")) {
+                    String kv = attr(c.attrs, "value").trim();
+                    com.tyxy.agent.core.Api.setKey(ac, kv);
+                    return wrap("api", "do=key", kv.length() == 0 ? "密码清掉了，现在谁都能连（局域网内）"
+                            : "密码设成 " + kv + "，调用方要带 Authorization: Bearer " + kv);
+                }
+                if (ad.equals("start") || ad.equals("on") || ad.equals("开")) {
+                    int sp = 0;
+                    try {
+                        sp = Integer.parseInt(attr(c.attrs, "port").trim());
+                    } catch (Throwable tq) {
+                        sp = 0;
+                    }
+                    return wrap("api", "on", com.tyxy.agent.core.Api.start(ac, sp));
+                }
+                return wrap("api", "do=" + ad, "能用的 do：start / stop / status / port value=… / key value=…");
             }
             if (c.name.equals("serve")) {
                 if (Agent.UI == null) {
@@ -3311,22 +3716,20 @@ public class Tools {
                     return wrap("ask", "error", "没有界面，问不了");
                 }
                 String q = attr(c.attrs, "q");
-                if (q.length() == 0) {
-                    q = attr(c.attrs, "text");
-                }
-                if (q.length() == 0) {
-                    q = c.body.trim();
-                }
+                if (q.length() == 0) q = attr(c.attrs, "text");
+                if (q.length() == 0) q = attr(c.attrs, "question");
+                if (q.length() == 0) q = attr(c.attrs, "title");
+                if (q.length() == 0) q = attr(c.attrs, "ask");
+                if (q.length() == 0) q = attr(c.attrs, "body");
+                if (q.length() == 0) q = c.body.trim();
                 if (q.length() == 0) {
                     return wrap("ask", "error", "没写要问什么");
                 }
                 String op = attr(c.attrs, "opts");
-                if (op.length() == 0) {
-                    op = attr(c.attrs, "options");
-                }
-                if (op.length() == 0) {
-                    op = attr(c.attrs, "choose");
-                }
+                if (op.length() == 0) op = attr(c.attrs, "options");
+                if (op.length() == 0) op = attr(c.attrs, "choose");
+                if (op.length() == 0) op = attr(c.attrs, "choices");
+                if (op.length() == 0) op = attr(c.attrs, "items");
                 String ans;
                 if (op.length() > 0) {
                     String[] parts = op.split("\\|");
@@ -3524,6 +3927,117 @@ public class Tools {
             return wrap(c.name, "error", "工具执行抛异常：" + t);
         }
         return wrap(c.name, "error", "不认识这个工具");
+    }
+
+    private static java.util.Map<String, String> attrMap(String attrs) {
+        java.util.Map<String, String> m = new java.util.HashMap<String, String>();
+        Matcher mm = ARGKV.matcher(attrs == null ? "" : attrs);
+        while (mm.find()) {
+            String k = mm.group(1);
+            String v = mm.group(2) != null ? mm.group(2) : (mm.group(3) != null ? mm.group(3) : "");
+            m.put(k == null ? "" : k.toLowerCase(), v);
+        }
+        return m;
+    }
+
+    private static String extRun(Call c) {
+        if (Agent.UI == null) {
+            return wrap("ext", "error", "代理还没初始化");
+        }
+        android.content.Context ctx = Agent.UI;
+        String d = attr(c.attrs, "do").trim().toLowerCase();
+        if (d.length() == 0) {
+            d = "call";
+        }
+        if (d.equals("list")) {
+            StringBuilder b = new StringBuilder();
+            java.util.List<com.tyxy.agent.core.Ext.Item> l = com.tyxy.agent.core.Ext.list(ctx);
+            b.append("自定义扩展 · ").append(l.size()).append(" 个");
+            for (com.tyxy.agent.core.Ext.Item it : l) {
+                b.append("\n· [").append(it.kind).append("/").append(it.target).append("] ")
+                        .append(it.name).append(it.enabled ? "" : "（停用）")
+                        .append(" · ").append(it.id);
+                if (it.desc.length() > 0) {
+                    b.append("\n  ").append(it.desc);
+                }
+            }
+            if (l.size() == 0) {
+                b.append("\n还没有自定义扩展。加一个：<ext do=\"add\" kind=\"tool\" target=\"shell\" name=\"名字\" desc=\"说明\">命令</ext>");
+            }
+            return wrap("ext", "list", b.toString());
+        }
+        if (d.equals("get")) {
+            com.tyxy.agent.core.Ext.Item it = com.tyxy.agent.core.Ext.get(ctx, attr(c.attrs, "name"));
+            if (it == null) {
+                it = com.tyxy.agent.core.Ext.get(ctx, attr(c.attrs, "id"));
+            }
+            if (it == null) {
+                return wrap("ext", "error", "没找到这个扩展");
+            }
+            return wrap("ext", it.name,
+                    "id=" + it.id + "\nkind=" + it.kind + "\ntarget=" + it.target + "\nhost=" + it.host
+                            + "\nenabled=" + it.enabled + "\n说明：" + it.desc + "\n配置：" + it.cfg.toString());
+        }
+        if (d.equals("add") || d.equals("new")) {
+            String kind = attr(c.attrs, "kind");
+            if (kind.length() == 0) {
+                kind = com.tyxy.agent.core.Ext.KIND_TOOL;
+            }
+            String target = attr(c.attrs, "target");
+            if (target.length() == 0) {
+                target = "tool".equals(kind) ? "shell" : "global";
+            }
+            String name = attr(c.attrs, "name");
+            if (name.length() == 0) {
+                return wrap("ext", "error", "要给扩展起个 name，例如 <ext do=\"add\" kind=\"tool\" target=\"shell\" name=\"备份\"/>");
+            }
+            String desc = attr(c.attrs, "desc");
+            String host = attr(c.attrs, "host");
+            org.json.JSONObject cfg = new org.json.JSONObject();
+            String body = c.body == null ? "" : c.body.trim();
+            try {
+                if ("http".equals(target)) {
+                    String u = attr(c.attrs, "url");
+                    if (u.length() > 0) {
+                        cfg.put("url", u);
+                    }
+                    String m = attr(c.attrs, "method");
+                    cfg.put("method", m.length() > 0 ? m : "GET");
+                    cfg.put("body", body);
+                    String t = attr(c.attrs, "type");
+                    cfg.put("type", t.length() > 0 ? t : "application/json");
+                } else if ("js".equals(target) || com.tyxy.agent.core.Ext.KIND_JS.equals(kind)) {
+                    cfg.put("code", body);
+                } else {
+                    cfg.put("cmd", body);
+                }
+            } catch (Throwable je) {
+            }
+            com.tyxy.agent.core.Ext.Item it = com.tyxy.agent.core.Ext.add(ctx, name, desc, kind, target, host, cfg);
+            return wrap("ext", "add", "已加自定义扩展 " + it.id + "（" + it.name + "，" + it.kind + "/" + it.target + "）；调用：<ext name=\"" + it.name + "\"/>");
+        }
+        if (d.equals("del") || d.equals("remove")) {
+            String id = attr(c.attrs, "id");
+            if (id.length() == 0) {
+                id = attr(c.attrs, "name");
+            }
+            com.tyxy.agent.core.Ext.remove(ctx, id);
+            return wrap("ext", "del", "已删 " + id);
+        }
+        if (d.equals("enable") || d.equals("disable")) {
+            String id = attr(c.attrs, "id");
+            if (id.length() == 0) {
+                id = attr(c.attrs, "name");
+            }
+            com.tyxy.agent.core.Ext.setEnabled(ctx, id, d.equals("enable"));
+            return wrap("ext", d, (d.equals("enable") ? "已启用 " : "已停用 ") + id);
+        }
+        String tn = attr(c.attrs, "name");
+        com.tyxy.agent.core.Ext.Item it = com.tyxy.agent.core.Ext.toolByName(ctx, tn);
+        if (it == null) {
+            return wrap("ext", "error", "没有启用的自定义工具「" + tn + "」；<ext do=\"list\"/> 看现有，没启用先 enable");
+        }
+        return wrap("ext", it.name, com.tyxy.agent.core.Ext.runTool(ctx, it, c.body, attrMap(c.attrs)));
     }
 
     static String clean(String s) {
@@ -4076,6 +4590,110 @@ public class Tools {
             }
             return "写剪贴板";
         }
+        if (c.name.equals("art")) {
+            String d4 = attr(c.attrs, "do").trim().toLowerCase();
+            if (d4.equals("list") || d4.equals("sites") || d4.equals("站")) {
+                return "能做图的站清单";
+            }
+            return "让作图站出图：" + attr(c.attrs, "prompt") + "（自动开后台窗口，出好把图片地址发到对话里）";
+        }
+        if (c.name.equals("script")) {
+            String d4 = attr(c.attrs, "do").trim().toLowerCase();
+            if (d4.equals("list") || d4.length() == 0) {
+                return "列脚本池：每个池的对话/浏览脚本行数、绑了几个站";
+            }
+            if (d4.equals("read")) {
+                return "读池里的脚本：part=agent/webcore，start/len 分页";
+            }
+            if (d4.equals("write") || d4.equals("append")) {
+                return (d4.equals("write") ? "覆盖写" : "追加") + "池里的脚本：id、part=agent/webcore，正文在标签里";
+            }
+            if (d4.equals("bind")) {
+                return "把站点绑到指定脚本集（host 缺省当前站，id 留空回基础）";
+            }
+            if (d4.equals("bindall")) {
+                return "把这个脚本集一键挂到它配置里写的全部适用站点（缺站点会自动加）";
+            }
+            if (d4.equals("unbind")) {
+                return "卸下这一站挂的脚本集，回到基础脚本";
+            }
+            if (d4.equals("update")) {
+                return "按脚本集配置里的更新链接下载新版本，比对不一致就覆盖";
+            }
+            if (d4.equals("updateall")) {
+                return "逐个检查全部脚本集，有更新链接的全部更新一遍";
+            }
+            if (d4.equals("meta")) {
+                return "登记/修改脚本集元信息：name/desc/version/author/upurl/sites";
+            }
+            if (d4.equals("new")) {
+                return "新建脚本集，内容从基础脚本复制起步";
+            }
+            if (d4.equals("del") || d4.equals("remove")) {
+                return "删脚本集；绑它的站点自动回基础脚本，基础集不能删";
+            }
+            return "脚本集管理（站点档案和注入脚本分开存，一个站绑一个集，集内多个脚本文件 + config.json）";
+        }
+        if (c.name.equals("ext")) {
+            String d5 = attr(c.attrs, "do").trim().toLowerCase();
+            if (d5.equals("list")) {
+                return "列自定义扩展（工具/注入脚本）";
+            }
+            if (d5.equals("add") || d5.equals("new")) {
+                return "加自定义扩展：kind=tool|js，target=shell|http|js|global|host，name/desc/host，正文按 target 存";
+            }
+            if (d5.equals("del") || d5.equals("remove")) {
+                return "删自定义扩展";
+            }
+            if (d5.equals("enable") || d5.equals("disable")) {
+                return "启用/停用自定义扩展";
+            }
+            return "调用自定义工具：<ext name=\"工具名\"/>，配置好的命令/接口/脚本在注册表统一执行";
+        }
+        if (c.name.equals("crew")) {
+            String d3 = attr(c.attrs, "do").trim().toLowerCase();
+            if (d3.length() == 0 || d3.equals("list")) {
+                return "编队概览：几个成员、各自角色、上次回了什么";
+            }
+            if (d3.equals("add")) {
+                return "加成员：" + attr(c.attrs, "name") + " → " + attr(c.attrs, "home");
+            }
+            if (d3.equals("del") || d3.equals("remove")) {
+                return "删成员：" + attr(c.attrs, "name");
+            }
+            if (d3.equals("role")) {
+                return "改角色：" + attr(c.attrs, "name") + " = " + attr(c.attrs, "value");
+            }
+            if (d3.equals("say") || d3.equals("ask")) {
+                return "派活给 " + attr(c.attrs, "name") + "：" + attr(c.attrs, "text");
+            }
+            if (d3.equals("read")) {
+                return "读 " + attr(c.attrs, "name") + " 上次的回话全文";
+            }
+            if (d3.equals("digest") || d3.equals("sum")) {
+                return "汇总全队：每人角色、派了什么、回了什么";
+            }
+            if (d3.equals("inject") || d3.equals("js") || d3.equals("script")) {
+                return "看 " + attr(c.attrs, "name") + " 成员当前网页注入的脚本快照，有问题可直接改";
+            }
+            return "编队：多个站点的 AI 一起干活，主脑汇总；成员各占独立窗口并行，主脑可查看成员注入情况并协助修正";
+        }
+        if (c.name.equals("api")) {
+            String d2 = attr(c.attrs, "do").trim().toLowerCase();
+            if (d2.equals("start") || d2.equals("on")) {
+                return "把这一站的网页 AI 变成 OpenAI 兼容的本地接口（局域网里别的 Agent 能直接调）";
+            }
+            if (d2.equals("stop") || d2.equals("off")) {
+                return "关掉本地 API 服务";
+            }
+            if (d2.equals("port")) {
+                return "改 API 端口，value=端口号";
+            }
+            if (d2.equals("key")) {
+                return "设访问密码，value=密码；留空就是不设密码";
+            }
+            return "本地 API 的状态、地址、请求计数";
+        }
         if (c.name.equals("serve")) {
             String d1 = attr(c.attrs, "do").trim().toLowerCase();
             if (d1.equals("stop") || d1.equals("关闭") || d1.equals("停")) {
@@ -4162,8 +4780,8 @@ public class Tools {
         }
         if (c.name.equals("site")) {
             String d0 = attr(c.attrs, "do").trim().toLowerCase();
-            if (d0.equals("probe") || d0.length() == 0) {
-                return "探当前站点：输入框、发送键、登录态、当前模式";
+            if (d0.equals("probe") || d0.equals("audit") || d0.equals("check") || d0.length() == 0) {
+                return "探当前站点结构并记进台账：输入框（带盒子）、发送键、可输入区/按钮数量、登录迹象、结论，以及本机真收到过回复没有";
             }
             if (d0.equals("feats")) {
                 return "扫这一页全部功能入口（附件、语音、插件、分组、生图、深度研究等）";
@@ -4178,7 +4796,7 @@ public class Tools {
                 return "打开这站的首页让用户登录";
             }
             if (d0.equals("list")) {
-                return "列内置站点";
+                return "站点台账：每站体检等级 + 时间 + 真收到过回复没有 + 学到的入口 + 记住的对话";
             }
             if (d0.equals("open")) {
                 return "切到某个站点";
@@ -4195,6 +4813,9 @@ public class Tools {
             if (d0.equals("note") || d0.equals("health")) {
                 return "看这一站上次自动体检的结论（通 / 没挂上脚本 / 没就绪 + 原因 + 时间），clear=\"1\" 清掉";
             }
+            if (d0.equals("best")) {
+                return "按台账挑一个最能用的站并切过去（优先本机真收到过回复、其次免费直连、再次体检通过）；key=\"0\" 只给建议不切";
+            }
             if (d0.equals("keys")) {
                 return "按站点列本机存档";
             }
@@ -4203,10 +4824,16 @@ public class Tools {
         if (c.name.equals("page")) {
             String d0 = attr(c.attrs, "do").trim().toLowerCase();
             if (d0.length() == 0 || d0.equals("info") || d0.equals("state")) {
-                return "独立浏览页当前状态（地址、标题、滚动位置）";
+                return "AI 浏览器当前状态（地址、标题、滚动位置、canvas 尺寸、输入框数、全局对象个数）";
+            }
+            if (d0.equals("keys") || d0.equals("globals")) {
+                return "列出这一页 window 上的自定义全局对象（数字/字符串给值，对象给键数）——查游戏/应用状态挂在哪";
+            }
+            if (d0.equals("scan") || d0.equals("values")) {
+                return "扫这一页能拿到的数值：" + (attr(c.attrs, "x").length() > 0 ? attr(c.attrs, "x") : "全 window") + "，深度 " + attr(c.attrs, "n");
             }
             if (d0.equals("open") || d0.equals("nav") || d0.equals("go")) {
-                return "在独立浏览页打开网址（和对话站点并存，互不影响）：" + attr(c.attrs, "url");
+                return "在 AI 浏览器打开网址（和对话站点并存，互不影响）：" + attr(c.attrs, "url");
             }
             if (d0.equals("js") || d0.equals("eval") || d0.equals("run")) {
                 return "在浏览页执行脚本，最后自己 return";
@@ -4370,10 +4997,22 @@ public class Tools {
             if (d0.equals("closetab")) {
                 return "关掉某个窗口（a 是序号，不写就关当前）";
             }
-            if (d0.equals("junk")) {
-                return "清掉页面里的残留浮层、锁滚动、被吃掉的点击";
+            if (d0.equals("feat") || d0.equals("feats") || d0.equals("funcs")) {
+                return "这一站有哪些功能按钮（深度思考 / 联网搜索 / 快速回答 / 专家模式 / 生图 / 模型选择…），带开或关，页面没找到的也会列出来";
             }
-            return "独立浏览页操作";
+            if (d0.equals("tap") || d0.equals("feattap")) {
+                return "替你按页面上的某个功能开关：name 写功能名，如 深度思考、联网搜索（同义词自动试）";
+            }
+            if (d0.equals("junk") || d0.equals("blockers")) {
+                return "清掉页面里的残留浮层、锁滚动、被吃掉的点击，回执里会写清点了哪几个词";
+            }
+            if (d0.equals("blocklist")) {
+                return "只看不清：列出这一页有哪些挡路的浮层按钮（Cookie 条、引导、贴纸面板、广告）。发不出去先查这个";
+            }
+            if (d0.equals("rescue") || d0.equals("firstaid")) {
+                return "一键急救：清浮层 → 看输入框 → 重挂脚本 → 必要时重载页面，几步连做并给回执。用户说发不出去先调这个";
+            }
+            return "AI 浏览器操作";
         }
         if (c.name.equals("web")) {
             String d0 = attr(c.attrs, "do");
@@ -4603,6 +5242,26 @@ public class Tools {
             String mode = attr(c.attrs, "mode");
             return "记忆：" + (mode.length() == 0 ? "读取" : mode);
         }
+        if (c.name.equals("digest")) {
+            return "归档最近对话进长期记忆：" + attr(c.attrs, "n") + " 条";
+        }
+        if (c.name.equals("gh")) {
+            String gd = attr(c.attrs, "do");
+            String map = "login/repos/new/upload/releases/asset/importzip/workflows/dispatch/runs";
+            return "GitHub：do=" + (gd.length() > 0 ? gd : "status")
+                    + "（登录/列仓/新建私有仓/传文件/Release/传资产/导入凭证包/列工作流/触发云端编译/看运行记录）"
+                    + (attr(c.attrs, "repo").length() > 0 ? " 仓=" + attr(c.attrs, "repo") : "");
+        }
+        if (c.name.equals("flowgraph")) {
+            String gd = attr(c.attrs, "do");
+            return "工作流节点图：do=list/show/node/nodeup/nodedel/edge/edgedel/run；节点带标题/内容/状态/类型（note/exec/link/app/path/settings），连线单向或双向、可带注释";
+        }
+        if (c.name.equals("term")) {
+            return "终端多开：" + attr(c.attrs, "do") + " " + attr(c.attrs, "id");
+        }
+        if (c.name.equals("toolchain")) {
+            return "开发工具链：" + attr(c.attrs, "do");
+        }
         if (c.name.equals("fileread")) {
             return "读文件片段：" + attr(c.attrs, "path") + " " + attr(c.attrs, "part");
         }
@@ -4722,9 +5381,12 @@ public class Tools {
                 return "问用户选一个：" + o2;
             }
             String q2 = attr(c.attrs, "q");
-            if (q2.length() == 0) {
-                q2 = c.body.trim();
-            }
+            if (q2.length() == 0) q2 = attr(c.attrs, "text");
+            if (q2.length() == 0) q2 = attr(c.attrs, "question");
+            if (q2.length() == 0) q2 = attr(c.attrs, "title");
+            if (q2.length() == 0) q2 = attr(c.attrs, "ask");
+            if (q2.length() == 0) q2 = attr(c.attrs, "body");
+            if (q2.length() == 0) q2 = c.body.trim();
             return "问用户：" + (q2.length() > 40 ? q2.substring(0, 40) + "…" : q2);
         }
         if (c.name.equals("loc")) {

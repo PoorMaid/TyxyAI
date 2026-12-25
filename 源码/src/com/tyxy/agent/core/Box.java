@@ -104,7 +104,7 @@ public final class Box {
         } catch (Throwable t) {
         }
         try {
-            String now = Agent.WV == null ? "" : Agent.WV.getUrl();
+            String now = Wv.url();
             String h = Site.host(now);
             if (h.length() > 0 && !out.contains(h)) {
                 out.add(h);
@@ -309,6 +309,75 @@ public final class Box {
         return p.desk ? (p.js() + p.deskJs()) : p.js();
     }
 
+    public static String ovGet(Context c, String box) {
+        String v = "";
+        try {
+            v = sp(c).getString("persona.ov." + box, "");
+        } catch (Throwable t) {
+            v = "";
+        }
+        return v == null ? "" : v;
+    }
+
+    public static String ovClear(Context c, String box) {
+        sp(c).edit().remove("persona.ov." + box).apply();
+        cacheClear();
+        applyUa(c, box);
+        return "手工改动全部清掉，回到按种子生成的那一台：" + now(c).brief();
+    }
+
+    public static String setField(Context c, String box, String k, String v) {
+        String key = k == null ? "" : k.trim().toLowerCase();
+        String val = v == null ? "" : v.trim();
+        Persona p = now(c);
+        org.json.JSONObject o = p.toJson();
+        try {
+            if (key.equals("ua")) {
+                o.put("ua", val);
+            } else if (key.equals("model") || key.equals("机型")) {
+                o.put("model", val);
+            } else if (key.equals("android") || key.equals("系统")) {
+                o.put("android", val);
+            } else if (key.equals("chrome")) {
+                o.put("chrome", Integer.parseInt(val));
+            } else if (key.equals("sw") || key.equals("width") || key.equals("屏宽")) {
+                o.put("sw", Integer.parseInt(val));
+            } else if (key.equals("sh") || key.equals("height") || key.equals("屏高")) {
+                o.put("sh", Integer.parseInt(val));
+            } else if (key.equals("dpr")) {
+                o.put("dpr", Double.parseDouble(val));
+            } else if (key.equals("cores") || key.equals("核")) {
+                o.put("cores", Integer.parseInt(val));
+            } else if (key.equals("mem") || key.equals("内存")) {
+                o.put("mem", Integer.parseInt(val));
+            } else if (key.equals("plat") || key.equals("platform")) {
+                o.put("plat", val);
+            } else if (key.equals("touch") || key.equals("触摸点")) {
+                o.put("touch", Integer.parseInt(val));
+            } else if (key.equals("mobile")) {
+                o.put("mobile", val.equals("1") || val.equalsIgnoreCase("true") || val.equals("是"));
+            } else if (key.equals("uap")) {
+                o.put("uap", val);
+            } else if (key.equals("uapv")) {
+                o.put("uapv", val);
+            } else if (key.equals("gpu")) {
+                o.put("gpu", val);
+            } else if (key.equals("desk") || key.equals("形态")) {
+                boolean d = val.equals("1") || val.equalsIgnoreCase("true") || val.equals("desk") || val.equals("电脑");
+                o.put("desk", d);
+                setDesk(c, box, d);
+            } else {
+                return "不认识的字段：" + key + "。能改的有 ua / model / android / chrome / sw / sh / dpr / cores / mem / plat / touch / mobile / uap / uapv / gpu / desk；全部清掉用 <box do=\"reset\"/>";
+            }
+        } catch (Throwable t) {
+            return "值不合法：" + t;
+        }
+        sp(c).edit().putString("persona.ov." + box, o.toString()).apply();
+        cacheClear();
+        applyUa(c, box);
+        return "改好了，空间「" + box + "」现在是：" + now(c).brief() + "\n（下次打开页面时这套身份生效）";
+    }
+
     public static Persona persona(Context c, String box) {
         Persona p = Persona.parse(pKey(c, box), isDesk(c, box));
         if (p != null) {
@@ -336,12 +405,23 @@ public final class Box {
             pKeySet(c, box, key);
         }
         boolean desk = isDesk(c, box);
-        String tag = box + "/" + key + (desk ? "D" : "P");
+        String ov = ovGet(c, box);
+        String tag = box + "/" + key + (desk ? "D" : "P") + "/" + ov.length();
         Persona hit = CACHE;
         if (hit != null && tag.equals(CACHE_KEY)) {
             return hit;
         }
-        Persona p = Persona.parse(key, desk);
+        Persona p = null;
+        if (ov.length() > 2) {
+            try {
+                p = new Persona(new org.json.JSONObject(ov));
+            } catch (Throwable tv) {
+                p = null;
+            }
+        }
+        if (p == null) {
+            p = Persona.parse(key, desk);
+        }
         if (p == null) {
             p = Persona.make(20240101L, desk);
             pKeySet(c, box, p.key());
@@ -362,7 +442,7 @@ public final class Box {
         try {
             Persona p = persona(c, box);
             if (p != null && Agent.WV != null) {
-                Agent.WV.getSettings().setUserAgentString(p.ua);
+                Wv.ua(p.ua);
             }
         } catch (Throwable t) {
         }
@@ -377,6 +457,7 @@ public final class Box {
         backup(c, cur);
         wipe();
         nameAdd(c, nm);
+        sp(c).edit().remove("persona.ov." + nm).apply();
         Persona ps = Persona.fresh(isDesk(c, cur));
         pKeySet(c, nm, ps.key());
         sp(c).edit().putString("form." + nm, isDesk(c, cur) ? "desk" : "phone").apply();

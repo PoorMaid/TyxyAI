@@ -1,0 +1,820 @@
+package com.tyxy.agent;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Environment;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+public class FileManActivity extends Activity {
+
+    static final class Item {
+        File f;
+        boolean dir;
+        Item(File f, boolean dir) { this.f = f; this.dir = dir; }
+    }
+
+    String cur;
+    String key = "";
+    boolean multi = false;
+    final HashSet<String> checked = new HashSet<String>();
+    final ArrayList<String> clip = new ArrayList<String>();
+    String clipMode = "";
+    String pick = "";
+    String pickFilter = "";
+
+    LinearLayout list;
+    TextView crumb;
+    TextView title;
+    EditText search;
+    LinearLayout topBar;
+    LinearLayout multiBar;
+    LinearLayout searchBar;
+    ScrollView scroll;
+
+    static final String[] TEXT_EXT = {
+        "txt", "md", "json", "js", "webmini", "yml", "yaml", "xml", "csv", "log",
+        "ini", "conf", "properties", "sh", "bash", "css", "py", "java", "kt", "c",
+        "h", "go", "rs", "toml", "cfg", "env", "sql", "bat", "lua", "yml"
+    };
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Intent it = getIntent();
+        pick = it.getStringExtra("pick");
+        if (pick == null) pick = "";
+        pickFilter = it.getStringExtra("filter");
+        if (pickFilter == null) pickFilter = "";
+        String act = it.getAction();
+        if (Intent.ACTION_GET_CONTENT.equals(act) || Intent.ACTION_OPEN_DOCUMENT.equals(act)) {
+            if (pick.length() == 0) pick = "file";
+        }
+
+        if (!Perm.allFiles(this)) {
+            new AlertDialog.Builder(this)
+                .setTitle("需要存储访问权限")
+                .setMessage("文件管理需要访问本机与外接存储（SD 卡、U 盘）。点确定前往授权，允许后回到本页。")
+                .setPositiveButton("去授权", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) { Perm.ask(FileManActivity.this); finish(); }
+                })
+                .setNegativeButton("取消", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) { finish(); }
+                })
+                .setCancelable(false)
+                .show();
+            return;
+        }
+
+        File start = Environment.getExternalStorageDirectory();
+        if (start == null || !start.isDirectory()) {
+            File alt = new File("/storage/emulated/0");
+            cur = alt.isDirectory() ? alt.getAbsolutePath() : "/storage";
+        } else {
+            cur = start.getAbsolutePath();
+        }
+        build();
+        load();
+    }
+
+    void build() {
+        LinearLayout page = Style.page(this);
+        topBar = Style.topBar(this, "文件管理", new Runnable() {
+            public void run() { onBack(); }
+        });
+        title = (TextView) topBar.getChildAt(1);
+        page.addView(topBar, Style.lp(-1, -2, 0, 0, 0, 0));
+
+        android.widget.LinearLayout crumbRow = new android.widget.LinearLayout(this);
+        crumbRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        crumb = Style.label(this, "", 11.5f, Style.SUB);
+        crumb.setPadding(Style.dp(this, 16), Style.dp(this, 4), 0, Style.dp(this, 6));
+        crumbRow.addView(crumb, Style.lpw(-1, -2, 0, 0, 0, 0, 1f));
+        TextView nb = Style.button(this, "新建", false);
+        nb.setTextSize(12f);
+        Style.press(nb);
+        nb.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View x) { newHere(); }
+        });
+        crumbRow.addView(nb, Style.lp(-2, -2, 0, 0, Style.dp(this, 12), 0));
+        page.addView(crumbRow, Style.lp(-1, -2, 0, 0, 0, 0));
+
+        searchBar = new LinearLayout(this);
+        searchBar.setOrientation(LinearLayout.HORIZONTAL);
+        searchBar.setPadding(Style.dp(this, 16), 0, Style.dp(this, 16), Style.dp(this, 6));
+        search = new EditText(this);
+        search.setHint("按文件名过滤当前目录");
+        search.setTextSize(13);
+        search.setSingleLine(true);
+        search.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            public boolean onEditorAction(TextView v, int a, android.view.KeyEvent e) {
+                key = v.getText().toString().trim();
+                load();
+                return false;
+            }
+        });
+        searchBar.addView(search, Style.lpw(-1, -2, 0, 0, Style.dp(this, 8), 0, 1f));
+        TextView sbOk = Style.button(this, "过滤", false);
+        Style.press(sbOk);
+        sbOk.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View x) { key = search.getText().toString().trim(); load(); }
+        });
+        searchBar.addView(sbOk, Style.lp(-2, -2, 0, 0, 0, 0));
+        searchBar.setVisibility(View.VISIBLE);
+        page.addView(searchBar, Style.lp(-1, -2, 0, 0, 0, 0));
+
+        scroll = new ScrollView(this);
+        list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(list, Style.lp(-1, -2, 0, 0, 0, 0));
+        page.addView(scroll, Style.lp(-1, -1, 0, 0, 0, 0));
+
+        multiBar = new LinearLayout(this);
+        multiBar.setOrientation(LinearLayout.HORIZONTAL);
+        multiBar.setPadding(Style.dp(this, 10), Style.dp(this, 8), Style.dp(this, 10), Style.dp(this, 8));
+        multiBar.setBackgroundColor(Style.BG2);
+        String[] acts = {"全选", "复制", "剪切", "粘贴", "删除", "分享", "退出"};
+        for (int i = 0; i < acts.length; i++) {
+            final int fi = i;
+            TextView b = Style.button(this, acts[i], i == 0);
+            b.setTextSize(11.5f);
+            Style.press(b);
+            b.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View x) { multiAct(fi); }
+            });
+            multiBar.addView(b, Style.lpw(-2, -2, 0, 0, Style.dp(this, 8), 0, 1f));
+        }
+        multiBar.setVisibility(View.GONE);
+        page.addView(multiBar, Style.lp(-1, -2, 0, 0, 0, 0));
+
+        setContentView(page);
+    }
+
+    List<File> roots() {
+        List<File> out = new ArrayList<File>();
+        File ext = Environment.getExternalStorageDirectory();
+        if (ext != null && ext.isDirectory()) out.add(ext);
+        File stor = new File("/storage");
+        if (stor.isDirectory()) {
+            File[] ss = stor.listFiles();
+            if (ss != null) {
+                for (File s : ss) {
+                    if (s.isDirectory() && !out.contains(s)) out.add(s);
+                }
+            }
+        }
+        return out;
+    }
+
+    void load() {
+        if (title != null) title.setText("文件管理");
+    File dir = new File(cur);
+    File[] all = dir.isDirectory() ? dir.listFiles() : null;
+    List<Item> items = new ArrayList<Item>();
+    if (all != null) {
+        for (File f : all) {
+            String nm = f.getName().toLowerCase(Locale.ROOT);
+            if (key.length() > 0 && !nm.contains(key.toLowerCase(Locale.ROOT))) continue;
+            if (pick.equals("file") && f.isDirectory()) continue;
+            if (pickFilter.length() > 0 && f.isFile() && !extOk(f.getName(), pickFilter)) continue;
+            items.add(new Item(f, f.isDirectory()));
+        }
+    }
+    Collections.sort(items, new Comparator<Item>() {
+        public int compare(Item a, Item b) {
+            if (a.dir != b.dir) return a.dir ? -1 : 1;
+            return a.f.getName().compareToIgnoreCase(b.f.getName());
+        }
+    });
+    render(items);
+    crumb.setText(crumbText());
+    }
+
+    boolean extOk(String name, String filters) {
+        String e = ext(name);
+    for (String s : filters.split(",")) {
+        if (e.equals(s.trim().toLowerCase(Locale.ROOT))) return true;
+    }
+    return false;
+    }
+
+    String ext(String name) {
+        int d = name == null ? -1 : name.lastIndexOf('.');
+        return d >= 0 ? name.substring(d + 1).toLowerCase(Locale.ROOT) : "";
+    }
+
+    String crumbText() {
+        List<File> rs = roots();
+    for (File r : rs) {
+        if (cur.startsWith(r.getAbsolutePath())) {
+            String rel = cur.substring(r.getAbsolutePath().length());
+            return r.getName() + (rel.length() > 0 ? rel : "");
+        }
+    }
+    return cur;
+    }
+
+    void render(List<Item> items) {
+        list.removeAllViews();
+    if (pick.length() > 0) {
+        TextView tip = Style.label(this, pick.equals("dir") ? "点目录进入，底部可选择当前目录" : "点一个文件即可选中", 11.5f, Style.SUB);
+        tip.setPadding(Style.dp(this, 16), Style.dp(this, 8), Style.dp(this, 16), 0);
+        list.addView(tip, Style.lp(-1, -2, 0, 0, 0, 0));
+    }
+    if (items.isEmpty()) {
+        TextView e = Style.label(this, "这里是空的", 13f, Style.SUB);
+        e.setPadding(Style.dp(this, 16), Style.dp(this, 24), 0, 0);
+        list.addView(e, Style.lp(-1, -2, 0, 0, 0, 0));
+        return;
+    }
+    for (int i = 0; i < items.size(); i++) {
+        list.addView(row(items.get(i), i), Style.lp(-1, -2, 0, 0, 0, Style.dp(this, 8)));
+    }
+    }
+
+    View row(final Item it, int idx) {
+        LinearLayout card = Style.card(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        String icon = it.dir ? "📁" : iconFor(it.f.getName());
+        TextView ic = Style.label(this, icon, 18f, Style.ACC);
+        ic.setGravity(Gravity.CENTER);
+        ic.setPadding(Style.dp(this, 10), Style.dp(this, 12), Style.dp(this, 6), Style.dp(this, 12));
+        card.addView(ic, Style.lp(-2, -2, 0, 0, 0, 0));
+
+        LinearLayout mid = new LinearLayout(this);
+        mid.setOrientation(LinearLayout.VERTICAL);
+        String nm = it.f.getName();
+        TextView t = Style.label(this, nm, 14f, checked.contains(it.f.getAbsolutePath()) ? Style.ACC : Style.TXT);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        mid.addView(t, Style.lp(-1, -2, 0, 0, 0, 0));
+        String sub = it.dir ? dirSub(it.f) : sizeText(it.f.length()) + " · " + timeText(it.f.lastModified());
+        TextView s = Style.label(this, sub, 11.5f, Style.SUB);
+        mid.addView(s, Style.lp(-1, -2, 0, Style.dp(this, 3), 0, 0));
+        card.addView(mid, Style.lpw(-1, -2, 0, 0, 0, 0, 1f));
+
+        if (multi) {
+            TextView ck = Style.label(this, checked.contains(it.f.getAbsolutePath()) ? "☑" : "☐", 16f, Style.ACC);
+            ck.setPadding(Style.dp(this, 8), Style.dp(this, 12), Style.dp(this, 12), Style.dp(this, 12));
+            card.addView(ck, Style.lp(-2, -2, 0, 0, 0, 0));
+        } else {
+            TextView more = Style.label(this, "⋯", 18f, Style.SUB);
+            more.setPadding(Style.dp(this, 10), Style.dp(this, 12), Style.dp(this, 12), Style.dp(this, 12));
+            more.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View x) { fileMenu(it.f); }
+            });
+            Style.press(more);
+            card.addView(more, Style.lp(-2, -2, 0, 0, 0, 0));
+        }
+
+        card.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View x) { rowClick(it); }
+        });
+        card.setOnLongClickListener(new View.OnLongClickListener() {
+            public boolean onLongClick(View x) { rowLong(it); return true; }
+        });
+        Style.press(card);
+        return card;
+    }
+
+    String iconFor(String name) {
+        String e = ext(name);
+        if (e.equals("zip") || e.equals("jar") || e.equals("apk")) return "📦";
+        if (e.equals("sh") || e.equals("bash")) return "⚙";
+        if (e.equals("html") || e.equals("htm")) return "🌐";
+        if (e.equals("png") || e.equals("jpg") || e.equals("jpeg") || e.equals("webp") || e.equals("gif")) return "🖼";
+        if (e.equals("mp4") || e.equals("mkv") || e.equals("avi")) return "🎬";
+        if (e.equals("mp3") || e.equals("m4a") || e.equals("wav")) return "🎵";
+        if (e.equals("pdf")) return "📕";
+        if (isTextExt(name)) return "📄";
+        return "📄";
+    }
+
+    boolean isTextExt(String name) {
+        String e = ext(name);
+        for (String t : TEXT_EXT) if (e.equals(t)) return true;
+        return false;
+    }
+
+    String dirSub(File d) {
+        File[] ch = d.listFiles();
+        int n = ch == null ? 0 : ch.length;
+        return n + " 项";
+    }
+
+    String sizeText(long len) {
+        if (len < 1024) return len + " B";
+        if (len < 1024 * 1024) return String.format(Locale.ROOT, "%.1f KB", len / 1024.0);
+        if (len < 1024 * 1024 * 1024) return String.format(Locale.ROOT, "%.1f MB", len / 1024.0 / 1024.0);
+        return String.format(Locale.ROOT, "%.2f GB", len / 1024.0 / 1024.0 / 1024.0);
+    }
+
+    String timeText(long t) {
+        return new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(new Date(t));
+    }
+
+    void rowClick(Item it) {
+        if (multi) {
+            toggle(it.f.getAbsolutePath());
+            return;
+        }
+        if (it.dir) {
+            if (pick.equals("dir")) {
+                askPickDir(it.f);
+                return;
+            }
+            cur = it.f.getAbsolutePath();
+            key = "";
+            if (search != null) search.setText("");
+            load();
+            return;
+        }
+        if (pick.equals("file")) {
+            deliverFile(it.f);
+            return;
+        }
+        openFile(it.f);
+    }
+
+    void rowLong(Item it) {
+        if (pick.length() > 0) return;
+        if (!multi) enterMulti();
+    toggle(it.f.getAbsolutePath());
+    }
+
+    void toggle(String path) {
+        if (checked.contains(path)) checked.remove(path);
+        else checked.add(path);
+    refresh();
+    }
+
+    void enterMulti() {
+        multi = true;
+    checked.clear();
+    multiBar.setVisibility(View.VISIBLE);
+    }
+
+    void exitMulti() {
+        multi = false;
+    checked.clear();
+    clip.clear();
+    clipMode = "";
+    multiBar.setVisibility(View.GONE);
+    refresh();
+    }
+
+    void refresh() {
+    load();
+    }
+
+    void openFile(File f) {
+        String e = ext(f.getName());
+    if (e.equals("html") || e.equals("htm")) {
+        openInBrowser("file://" + f.getAbsolutePath());
+        return;
+    }
+    if (e.equals("sh") || e.equals("bash")) {
+        confirmRunSh(f);
+        return;
+    }
+    if (e.equals("zip")) {
+        unzip(f);
+        return;
+    }
+    if (e.equals("apk")) {
+        installApk(f);
+        return;
+    }
+    if (isTextExt(f.getName())) {
+        editText(f);
+        return;
+    }
+    Share.view(this, f.getAbsolutePath());
+    }
+
+    void openInBrowser(String url) {
+        Intent i = new Intent(this, MainActivity.class);
+        i.putExtra("open_url", url);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(i);
+    }
+
+    void confirmRunSh(final File f) {
+        new AlertDialog.Builder(this)
+            .setTitle("执行脚本")
+            .setMessage("将在终端新会话中执行：\n" + f.getName() + "\n脚本会直接在本机运行，确认继续？")
+            .setPositiveButton("执行", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) { runSh(f); }
+            })
+            .setNegativeButton("取消", null)
+            .show();
+    }
+
+    void runSh(File f) {
+        try {
+            com.tyxy.agent.core.Term.T t = com.tyxy.agent.core.Term.newSess(f.getName());
+            com.tyxy.agent.core.Term.run(t.id, "cd '" + f.getParentFile().getAbsolutePath().replace("'", "'\\''") + "'");
+            String r = com.tyxy.agent.core.Term.run(t.id, "sh '" + f.getAbsolutePath().replace("'", "'\\''") + "'", 120);
+            Toast.makeText(this, "已在终端执行：" + f.getName(), Toast.LENGTH_LONG).show();
+            Intent i = new Intent(this, MainActivity.class);
+            i.putExtra("openterm", t.id);
+            startActivity(i);
+        } catch (Throwable t) {
+            toast("执行失败：" + t);
+        }
+    }
+
+    void installApk(File f) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(FileProv.uriOf(f.getAbsolutePath()), "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable t) {
+            toast("没有安装器可打开：" + t);
+        }
+    }
+
+    void editText(final File f) {
+        long len = f.length();
+        if (len > 500 * 1024) {
+            toast("文件较大（" + sizeText(len) + "），先看内容，不在编辑器内保存");
+        }
+        String text = "";
+        try {
+            FileInputStream in = new FileInputStream(f);
+            text = new String(readAll(in), "UTF-8");
+        } catch (Throwable t) {
+            toast("读不了：" + t);
+            return;
+        }
+        final EditText ed = new EditText(this);
+        ed.setText(text);
+        ed.setTextSize(13);
+        ed.setSingleLine(false);
+        ed.setHorizontallyScrolling(false);
+        final boolean readonly = len > 500 * 1024;
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+            .setTitle(f.getName())
+            .setView(ed);
+        if (!readonly) {
+            b.setPositiveButton("保存", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) { saveText(f, ed.getText().toString()); }
+            });
+        }
+        b.setNegativeButton("关闭", null);
+        b.show();
+    }
+
+    byte[] readAll(FileInputStream in) throws Throwable {
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        try {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+        } finally {
+            try { in.close(); } catch (Throwable x) { }
+        }
+        return bo.toByteArray();
+    }
+
+    void saveText(File f, String text) {
+        File bak = new File(f.getParentFile(), f.getName() + ".bak");
+        FileInputStream old = null;
+        FileOutputStream ob = null;
+        FileOutputStream out = null;
+        try {
+            old = new FileInputStream(f);
+            ob = new FileOutputStream(bak);
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = old.read(buf)) > 0) ob.write(buf, 0, n);
+            out = new FileOutputStream(f, false);
+            out.write(text.getBytes("UTF-8"));
+            toast("已保存（备份 " + bak.getName() + "）");
+        } catch (Throwable t) {
+            toast("写不回：" + t);
+        } finally {
+            if (old != null) try { old.close(); } catch (Throwable x) { }
+            if (ob != null) try { ob.close(); } catch (Throwable x) { }
+            if (out != null) try { out.close(); } catch (Throwable x) { }
+        }
+    }
+
+    void unzip(File f) {
+        File target = new File(f.getParentFile(), f.getName().replaceAll("\\.zip$", ""));
+        boolean existed = target.exists();
+        if (!existed) target.mkdirs();
+        ZipFile zf = null;
+        try {
+            zf = new ZipFile(f);
+            java.util.Enumeration<? extends ZipEntry> en = zf.entries();
+            int cnt = 0;
+            String root = target.getCanonicalPath();
+            while (en.hasMoreElements()) {
+                ZipEntry e = en.nextElement();
+                File out = new File(target, e.getName());
+                String op = out.getCanonicalPath();
+                if (!op.startsWith(root + File.separator) && !op.equals(root)) {
+                    continue;
+                }
+                if (e.isDirectory()) { out.mkdirs(); continue; }
+                File parent = out.getParentFile();
+                if (parent != null && !parent.exists()) parent.mkdirs();
+                java.io.InputStream in = null;
+                FileOutputStream o = null;
+                try {
+                    in = zf.getInputStream(e);
+                    o = new FileOutputStream(out);
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+                    cnt++;
+                } finally {
+                    if (in != null) try { in.close(); } catch (Throwable x) { }
+                    if (o != null) try { o.close(); } catch (Throwable x) { }
+                }
+            }
+            toast("已解压 " + cnt + " 项到 " + target.getName());
+        } catch (Throwable t) {
+            if (!existed) deleteDir(target);
+            toast("解压失败（可能是加密压缩包，内置解压不支持密码）：" + t);
+        } finally {
+            if (zf != null) try { zf.close(); } catch (Throwable t) { }
+        }
+    }
+
+    void askPickDir(File d) {
+        new AlertDialog.Builder(this)
+            .setTitle("选择目录")
+            .setMessage("选择 " + d.getAbsolutePath() + " 作为目录？")
+            .setPositiveButton("选这个", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface x, int w) { deliverDir(d); }
+            })
+            .setNegativeButton("进入", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface x, int w) {
+                    cur = d.getAbsolutePath(); load();
+                }
+            })
+            .show();
+    }
+
+    void deliverFile(File f) {
+        Intent data = new Intent();
+        data.putExtra("path", f.getAbsolutePath());
+        data.putExtra("uri", FileProv.uriOf(f.getAbsolutePath()).toString());
+        setResult(RESULT_OK, data);
+        finish();
+    }
+
+    void deliverDir(File d) {
+        Intent data = new Intent();
+        data.putExtra("path", d.getAbsolutePath());
+        data.putExtra("uri", FileProv.uriOf(d.getAbsolutePath()).toString());
+        setResult(RESULT_OK, data);
+        finish();
+    }
+
+    void multiAct(int which) {
+        List<String> sel = new ArrayList<String>(checked);
+        if (which == 0) {
+            for (Item it : currentItems()) checked.add(it.f.getAbsolutePath());
+            refresh();
+            return;
+        }
+        if (sel.isEmpty()) { toast("先勾选要操作的项"); return; }
+        if (which == 1) { clipMode = "copy"; clip.clear(); clip.addAll(sel); toast("已复制 " + sel.size() + " 项"); }
+        else if (which == 2) { clipMode = "cut"; clip.clear(); clip.addAll(sel); toast("已剪切 " + sel.size() + " 项"); }
+        else if (which == 3) pasteHere();
+        else if (which == 4) confirmDelete(sel);
+        else if (which == 5) sharePaths(sel);
+        else if (which == 6) exitMulti();
+    }
+
+    List<Item> currentItems() {
+        File dir = new File(cur);
+        File[] all = dir.isDirectory() ? dir.listFiles() : null;
+        List<Item> out = new ArrayList<Item>();
+        if (all != null) for (File f : all) out.add(new Item(f, f.isDirectory()));
+        return out;
+    }
+
+    void pasteHere() {
+        if (clip.isEmpty()) { toast("剪贴板是空的"); return; }
+        int ok = 0;
+        for (String p : clip) {
+            File src = new File(p);
+            if (!src.exists()) continue;
+            File dst = new File(cur, src.getName());
+            if (dst.exists()) { continue; }
+    if ("cut".equals(clipMode)) {
+                Fs.mv(p, dst.getAbsolutePath());
+            } else {
+                Fs.cp(p, dst.getAbsolutePath());
+            }
+            ok++;
+        }
+        if ("cut".equals(clipMode)) { clip.clear(); clipMode = ""; }
+        toast("粘贴完成 " + ok + " 项");
+        refresh();
+    }
+
+    void confirmDelete(final List<String> sel) {
+        new AlertDialog.Builder(this)
+            .setTitle("删除")
+            .setMessage("删除选中的 " + sel.size() + " 项？不可恢复。")
+            .setPositiveButton("删除", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    int n = 0;
+                    for (String p : sel) {
+                        File f = new File(p);
+                        if (f.isDirectory()) { Fs.rmdir(p, true); }
+                        else { f.delete(); }
+                        n++;
+                    }
+                    toast("已删除 " + n + " 项");
+                    exitMulti();
+                }
+            })
+            .setNegativeButton("取消", null)
+            .show();
+    }
+
+    void sharePaths(List<String> sel) {
+    StringBuilder sb = new StringBuilder();
+    for (String p : sel) sb.append(p).append(",");
+    String paths = sb.toString();
+    String r = Share.share(this, paths, "", "", "发给谁");
+    toast(r);
+    }
+
+    void newHere() {
+        String[] ops = {"新建文件", "新建目录"};
+        new AlertDialog.Builder(this)
+            .setTitle("新建到当前目录")
+            .setItems(ops, new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, final int w) {
+                    final boolean isDir = w == 1;
+                    final EditText ed = new EditText(FileManActivity.this);
+                    new AlertDialog.Builder(FileManActivity.this)
+                        .setTitle(isDir ? "新建目录" : "新建文件")
+                        .setView(ed)
+                        .setPositiveButton("确定", new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface x, int z) {
+                                String nm = ed.getText().toString().trim();
+                                if (nm.length() == 0 || nm.contains("/")) { toast("名字不合法"); return; }
+                                File f = new File(cur, nm);
+                                if (f.exists()) { toast("同名已存在"); return; }
+                                boolean ok = isDir ? f.mkdirs() : touch(f);
+                                toast(ok ? "已新建 " + nm : "创建失败");
+                                load();
+                            }
+                        })
+                        .setNegativeButton("取消", null)
+                        .show();
+                }
+            })
+            .show();
+    }
+
+    boolean touch(File f) {
+        try {
+            new FileOutputStream(f).close();
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    void fileMenu(File f) {
+        final File ff = f;
+    String[] ops = {"打开", "复制完整路径", "查看信息 / 哈希", "改名", "复制", "剪切", "删除", "分享"};
+    new AlertDialog.Builder(this)
+        .setTitle(ff.getName())
+        .setItems(ops, new DialogInterface.OnClickListener() {
+            public void onClick(DialogInterface d, int w) {
+                if (w == 0) openFile(ff);
+                else if (w == 1) copyText(ff.getAbsolutePath());
+                else if (w == 2) infoDlg(ff);
+                else if (w == 3) renameDlg(ff);
+                else if (w == 4) { clipMode = "copy"; clip.clear(); clip.add(ff.getAbsolutePath()); }
+                else if (w == 5) { clipMode = "cut"; clip.clear(); clip.add(ff.getAbsolutePath()); }
+                else if (w == 6) confirmDelete(java.util.Collections.singletonList(ff.getAbsolutePath()));
+                else if (w == 7) toast(Share.share(FileManActivity.this, ff.getAbsolutePath(), "", "", "发给谁"));
+            }
+        })
+        .show();
+    }
+
+    void infoDlg(final File f) {
+        final boolean dir = f.isDirectory();
+        final AlertDialog[] hold = new AlertDialog[1];
+        AlertDialog.Builder p = new AlertDialog.Builder(this)
+            .setTitle("文件信息").setMessage("正在计算哈希…").setCancelable(true);
+        hold[0] = p.show();
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
+            public void run() {
+                String md = dir ? "目录不计算哈希" : Fs.hash(f.getAbsolutePath(), null, "md5");
+                String sha = dir ? "" : Fs.hash(f.getAbsolutePath(), null, "sha1");
+                final String body = "路径：" + f.getAbsolutePath()
+                        + "\n大小：" + (dir ? "目录" : sizeText(f.length()))
+                        + "\n修改：" + timeText(f.lastModified())
+                        + "\n\n" + md + (sha.length() > 0 ? "\n" + sha : "");
+                com.tyxy.agent.core.Pool.ui(new Runnable() {
+                    public void run() {
+                        if (hold[0] != null) { try { hold[0].dismiss(); } catch (Throwable x) { } }
+                        new AlertDialog.Builder(FileManActivity.this)
+                            .setTitle("文件信息")
+                            .setMessage(body)
+                            .setPositiveButton("复制信息", new DialogInterface.OnClickListener() {
+                                public void onClick(DialogInterface d, int w) { copyText(body); }
+                            })
+                            .setNegativeButton("关闭", null)
+                            .show();
+                    }
+                });
+            }
+        }, "fileman-hash");
+    }
+
+    void renameDlg(final File f) {
+        final EditText ed = new EditText(this);
+        ed.setText(f.getName());
+        new AlertDialog.Builder(this)
+            .setTitle("改名")
+            .setView(ed)
+            .setPositiveButton("确定", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    String nm = ed.getText().toString().trim();
+                    if (nm.length() == 0 || nm.contains("/")) { toast("名字不合法"); return; }
+                    File dst = new File(f.getParentFile(), nm);
+                    if (dst.exists()) { toast("同名已存在"); return; }
+                    if (f.renameTo(dst)) toast("已改名"); else toast("改名失败");
+                    refresh();
+                }
+            })
+            .setNegativeButton("取消", null)
+            .show();
+    }
+
+    void copyText(String s) {
+        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("file", s));
+        toast("已复制");
+    }
+
+    void deleteDir(File f) {
+    if (f.isDirectory()) {
+        File[] ch = f.listFiles();
+        if (ch != null) for (File c : ch) deleteDir(c);
+    }
+    f.delete();
+    }
+
+    void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_LONG).show();
+    }
+
+    void onBack() {
+        if (multi) { exitMulti(); return; }
+    if (searchBar.getVisibility() == View.VISIBLE) { searchBar.setVisibility(View.GONE); return; }
+    File curF = new File(cur);
+    List<File> rs = roots();
+    for (File r : rs) {
+        if (cur.equals(r.getAbsolutePath())) { finish(); return; }
+    }
+    File parent = curF.getParentFile();
+    if (parent != null) { cur = parent.getAbsolutePath(); load(); }
+    else finish();
+    }
+
+    @Override
+    public void onBackPressed() {
+        onBack();
+    }
+}

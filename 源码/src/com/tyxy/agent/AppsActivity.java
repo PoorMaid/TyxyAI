@@ -1,5 +1,7 @@
 package com.tyxy.agent;
 
+import com.tyxy.agent.core.Pool;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
@@ -204,7 +206,7 @@ public class AppsActivity extends Activity {
         }
         final List<App> all = ALL;
         Toast.makeText(this, "正在写清单…", Toast.LENGTH_SHORT).show();
-        new Thread(new Runnable() {
+        Pool.bg(new Runnable() {
             public void run() {
                 final int user = userCount(all);
                 final int off = offCount(all);
@@ -233,7 +235,7 @@ public class AppsActivity extends Activity {
                     }
                 });
             }
-        }, "tyxy-appexport").start();
+        }, "tyxy-appexport");
     }
 
     String writeTxt(String name, String body) {
@@ -299,7 +301,7 @@ public class AppsActivity extends Activity {
             body.addView(loadTip, Style.lp(-1, -2, 0, Style.dp(this, 10), 0, 0));
             if (!loading) {
                 loading = true;
-                new Thread(new Runnable() {
+                Pool.bg(new Runnable() {
                     public void run() {
                         final List<App> r = scan();
                         ui.post(new Runnable() {
@@ -312,7 +314,7 @@ public class AppsActivity extends Activity {
                             }
                         });
                     }
-                }, "tyxy-apps").start();
+                }, "tyxy-apps");
             }
             return;
         }
@@ -355,7 +357,7 @@ public class AppsActivity extends Activity {
     }
 
     void loadIcons(final List<App> list, final int g) {
-        new Thread(new Runnable() {
+        Pool.bg(new Runnable() {
             public void run() {
                 PackageManager pm = getPackageManager();
                 for (int i = 0; i < list.size(); i++) {
@@ -396,7 +398,7 @@ public class AppsActivity extends Activity {
                     }
                 }
             }
-        }, "tyxy-icons").start();
+        }, "tyxy-icons");
     }
 
     LinearLayout appCard(final App a) {

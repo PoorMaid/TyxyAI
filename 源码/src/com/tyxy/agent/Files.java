@@ -1,5 +1,6 @@
 package com.tyxy.agent;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.RandomAccessFile;
@@ -262,6 +263,174 @@ public class Files {
             return sb.toString();
         } catch (Throwable t) {
             return "读取失败：" + t;
+        }
+    }
+
+    static String[] readAllLines(File f) throws Throwable {
+        FileInputStream in = new FileInputStream(f);
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        byte[] b = new byte[8192];
+        int n;
+        while ((n = in.read(b)) > 0) {
+            bo.write(b, 0, n);
+        }
+        in.close();
+        return new String(bo.toByteArray(), "UTF-8").split("\n", -1);
+    }
+
+    public static String readLines(String path, int from, int to) {
+        File f = new File(path == null ? "" : path.trim());
+        if (!f.exists() || f.isDirectory()) {
+            return "文件不存在：" + path;
+        }
+        try {
+            String[] ls = readAllLines(f);
+            int total = ls.length;
+            if (from < 1) {
+                from = 1;
+            }
+            if (to < from) {
+                to = total;
+            }
+            if (to > total) {
+                to = total;
+            }
+            StringBuilder b = new StringBuilder();
+            b.append("共 ").append(total).append(" 行；本次 ").append(from).append("–").append(to).append("\n");
+            for (int i = from - 1; i < to; i++) {
+                b.append(i + 1).append(": ").append(ls[i]).append('\n');
+            }
+            return b.toString();
+        } catch (Throwable t) {
+            return "按行读取失败：" + t;
+        }
+    }
+
+    static String writeLines(File f, java.util.List<String> lines) {
+        try {
+            File dir0 = f.getParentFile();
+            File bak = dir0 == null ? new File(f.getAbsolutePath() + ".bak") : new File(dir0, f.getName() + ".bak");
+            if (bak.exists()) {
+                bak.delete();
+            }
+            Fs.cp(f.getAbsolutePath(), bak.getAbsolutePath());
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < lines.size(); i++) {
+                sb.append(lines.get(i));
+                if (i < lines.size() - 1) {
+                    sb.append('\n');
+                }
+            }
+            java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+            fo.write(sb.toString().getBytes("UTF-8"));
+            fo.flush();
+            fo.close();
+            return "已写入 " + f.getAbsolutePath() + "，现在 " + lines.size() + " 行（原内容备份成 .bak）";
+        } catch (Throwable t) {
+            return "写行失败：" + t;
+        }
+    }
+
+    public static String replaceLines(String path, int from, int to, String text) {
+        File f = new File(path == null ? "" : path.trim());
+        if (!f.exists() || f.isDirectory()) {
+            return "文件不存在：" + path;
+        }
+        try {
+            String[] ls = readAllLines(f);
+            int total = ls.length;
+            if (from < 1) {
+                from = 1;
+            }
+            if (to < from) {
+                to = total;
+            }
+            if (from > total) {
+                return "起始行 " + from + " 超出总行数 " + total;
+            }
+            if (to > total) {
+                to = total;
+            }
+            java.util.ArrayList<String> out = new java.util.ArrayList<String>();
+            for (int i = 0; i < from - 1; i++) {
+                out.add(ls[i]);
+            }
+            String rep = text == null ? "" : text;
+            String[] repLines = rep.split("\n", -1);
+            for (int i = 0; i < repLines.length; i++) {
+                out.add(repLines[i]);
+            }
+            for (int i = to; i < total; i++) {
+                out.add(ls[i]);
+            }
+            return writeLines(f, out);
+        } catch (Throwable t) {
+            return "区间替换失败：" + t;
+        }
+    }
+
+    public static String insertAfter(String path, int afterLine, String text) {
+        File f = new File(path == null ? "" : path.trim());
+        if (!f.exists() || f.isDirectory()) {
+            return "文件不存在：" + path;
+        }
+        try {
+            String[] ls = readAllLines(f);
+            int total = ls.length;
+            if (afterLine < 0) {
+                afterLine = 0;
+            }
+            if (afterLine > total) {
+                afterLine = total;
+            }
+            java.util.ArrayList<String> out = new java.util.ArrayList<String>();
+            for (int i = 0; i < afterLine; i++) {
+                out.add(ls[i]);
+            }
+            String rep = text == null ? "" : text;
+            String[] repLines = rep.split("\n", -1);
+            for (int i = 0; i < repLines.length; i++) {
+                out.add(repLines[i]);
+            }
+            for (int i = afterLine; i < total; i++) {
+                out.add(ls[i]);
+            }
+            return writeLines(f, out);
+        } catch (Throwable t) {
+            return "插入行失败：" + t;
+        }
+    }
+
+    public static String deleteLines(String path, int from, int to) {
+        File f = new File(path == null ? "" : path.trim());
+        if (!f.exists() || f.isDirectory()) {
+            return "文件不存在：" + path;
+        }
+        try {
+            String[] ls = readAllLines(f);
+            int total = ls.length;
+            if (from < 1) {
+                from = 1;
+            }
+            if (to < from) {
+                to = total;
+            }
+            if (from > total) {
+                return "起始行 " + from + " 超出总行数 " + total;
+            }
+            if (to > total) {
+                to = total;
+            }
+            java.util.ArrayList<String> out = new java.util.ArrayList<String>();
+            for (int i = 0; i < from - 1; i++) {
+                out.add(ls[i]);
+            }
+            for (int i = to; i < total; i++) {
+                out.add(ls[i]);
+            }
+            return writeLines(f, out);
+        } catch (Throwable t) {
+            return "删行失败：" + t;
         }
     }
 }
