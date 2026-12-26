@@ -12510,6 +12510,36 @@ public class MainActivity extends Activity {
         d.show();
     }
 
+    Dialog settingsSub(String title, View[] rows) {
+        final Dialog d = new Dialog(this, android.R.style.Theme_Black_NoTitleBar);
+        LinearLayout root = Style.page(this);
+        root.setPadding(0, 0, 0, 0);
+        root.addView(Style.topBar(this, title, new Runnable() {
+            public void run() {
+                d.dismiss();
+            }
+        }), new LinearLayout.LayoutParams(-1, -2));
+        ScrollView sc = new ScrollView(this);
+        sc.setVerticalScrollBarEnabled(false);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(14), dp(2), dp(14), dp(30));
+        for (int i = 0; i < rows.length; i++) {
+            box.addView(rows[i], Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        }
+        sc.addView(box);
+        root.addView(sc, new LinearLayout.LayoutParams(-1, 0, 1f));
+        d.setContentView(root);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setLayout(-1, -1);
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF061110));
+        }
+        d.show();
+        Style.fadeUp(box, 60);
+        return d;
+    }
+
     Dialog settingsPage() {
         final Dialog d = new Dialog(this, android.R.style.Theme_Black_NoTitleBar);
         LinearLayout root = Style.page(this);
@@ -12525,7 +12555,61 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(14), dp(2), dp(14), dp(30));
 
-        box.addView(sgroup("对话", new View[]{
+        box.addView(snav("对话与站点", "站点 · 脚本集 · 记忆 · 模板 · 网页数据", new Runnable() {
+            public void run() {
+                settingsSub("对话与站点", new View[]{setRowsConv(), setRowsWebData()});
+            }
+        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        box.addView(snav("代理与自动化", "代理开关 · 节奏限流 · 保活 · 工作流 · MCP", new Runnable() {
+            public void run() {
+                settingsSub("代理与自动化", new View[]{setRowsAgent(), setRowsExt()});
+            }
+        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        box.addView(snav("权限与系统", "授权 · 自检 · 应用/文件/打包 · 云端备份 · 终端", new Runnable() {
+            public void run() {
+                settingsSub("权限与系统", new View[]{setRowsPriv(), setRowsCloud()});
+            }
+        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        box.addView(snav("网页急救", "输入框残文 · 挡路浮层 · 脚本重挂 · 一键急救", new Runnable() {
+            public void run() {
+                settingsSub("网页急救", new View[]{setRowsInput()});
+            }
+        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        box.addView(snav("界面与习惯", "快捷指令 · 我的规矩 · 字号 · 公益卡 · 悬浮球", new Runnable() {
+            public void run() {
+                settingsSub("界面与习惯", new View[]{setRowsUI()});
+            }
+        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        box.addView(snav("记录与备份", "对话备份 · 历史 · 任务记录 · 配置备份恢复", new Runnable() {
+            public void run() {
+                settingsSub("记录与备份", new View[]{setRowsHist(), setRowsRecord()});
+            }
+        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        box.addView(snav("工具 · 诊断 · 关于", "本机小工具 · 诊断日志 · 版本与说明", new Runnable() {
+            public void run() {
+                settingsSub("工具 · 诊断 · 关于", new View[]{setRowsTools(), setRowsDiag(), setRowsAbout()});
+            }
+        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+
+        TextView foot = Style.label(this, "改完立即生效，不用重启。开关点整行也能切。", 10f, 0x667F9691);
+        foot.setPadding(dp(8), dp(4), dp(8), 0);
+        box.addView(foot, new LinearLayout.LayoutParams(-1, -2));
+
+        sc.addView(box);
+        root.addView(sc, new LinearLayout.LayoutParams(-1, 0, 1f));
+        d.setContentView(root);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setLayout(-1, -1);
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF061110));
+        }
+        d.show();
+        Style.fadeUp(box, 60);
+        return d;
+    }
+
+    View setRowsConv() {
+        return sgroup("对话", new View[]{
                 snav("对话站点", Site.label(this) + " · 换站点会清掉「上次对话」", new Runnable() {
                     public void run() {
                         siteDlg();
@@ -12609,9 +12693,11 @@ public class MainActivity extends Activity {
                         tplDlg();
                     }
                 })
-        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        });
+    }
 
-        box.addView(sgroup("网页数据", new View[]{
+    View setRowsWebData() {
+        return sgroup("网页数据", new View[]{
                 snav("清空网页缓存", "只清临时缓存和图片，登录和聊天记录都在", new Runnable() {
                     public void run() {
                         clearWebCache();
@@ -12627,9 +12713,11 @@ public class MainActivity extends Activity {
                         openChatPage();
                     }
                 })
-        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        });
+    }
 
-        box.addView(sgroup("代理", new View[]{
+    View setRowsAgent() {
+        return sgroup("代理", new View[]{
                 sw("发消息就自动开代理", "不用再点「开始代理」，发一句就跑完整流程", cfg.autoStart, new KnobCb() {
                     public void on(boolean v) {
                         cfg.autoStart = v;
@@ -12740,9 +12828,11 @@ public class MainActivity extends Activity {
                         webHealthDlg();
                     }
                 })
-        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        });
+    }
 
-        box.addView(sgroup("云端与终端", new View[]{
+    View setRowsCloud() {
+        return sgroup("云端与终端", new View[]{
                 snav("GitHub 云端备份", "可选：登录后可建私有仓、云端备份、上传与发布；不登录不影响使用", new Runnable() {
                     public void run() {
                         ghDlg();
@@ -12753,9 +12843,11 @@ public class MainActivity extends Activity {
                         termDlg();
                     }
                 })
-        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        });
+    }
 
-        box.addView(sgroup("界面", new View[]{
+    View setRowsUI() {
+        return sgroup("界面", new View[]{
                 snav("我的快捷指令", "输入框上面那排，自己加", new Runnable() {
                     public void run() {
                         quickDlg();
@@ -12801,25 +12893,31 @@ public class MainActivity extends Activity {
                         act(16);
                     }
                 })
-        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        });
+    }
 
-        box.addView(sgroup("外部能力", new View[]{
+    View setRowsExt() {
+        return sgroup("外部能力", new View[]{
                 snav("MCP 工具", mcpInfo(), new Runnable() {
                     public void run() {
                         mcpDlg();
                     }
                 })
-        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        });
+    }
 
-        box.addView(sgroup("历史记录", new View[]{
+    View setRowsHist() {
+        return sgroup("历史记录", new View[]{
                 snav("备份 / 导入 / 复制 / 发到网页", "全部对话打包成 JSON，或把记录分段发进网页", new Runnable() {
                     public void run() {
                         histDlg();
                     }
                 })
-        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        });
+    }
 
-        box.addView(sgroup("权限与环境", new View[]{
+    View setRowsPriv() {
+        return sgroup("权限与环境", new View[]{
                 snav("权限自检", "无障碍、存储、通知、截屏，一样样查", new Runnable() {
                     public void run() {
                         selfCheck();
@@ -12865,9 +12963,11 @@ public class MainActivity extends Activity {
                         act(19);
                     }
                 })
-        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        });
+    }
 
-        box.addView(sgroup("网页输入框", new View[]{
+    View setRowsInput() {
+        return sgroup("网页输入框", new View[]{
                 snav("清掉输入框里的半截字", "上次打断留下的残文会挡住发送，这里一键清空", new Runnable() {
                     public void run() {
                         webClean(true);
@@ -12898,9 +12998,11 @@ public class MainActivity extends Activity {
                         junkWordsDlg();
                     }
                 })
-        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        });
+    }
 
-        box.addView(sgroup("本机小工具", new View[]{
+    View setRowsTools() {
+        return sgroup("本机小工具", new View[]{
                 snav("算一下", "加减乘除、开方、括号，随口算", new Runnable() {
                     public void run() {
                         calcDlg();
@@ -12926,9 +13028,11 @@ public class MainActivity extends Activity {
                         duDlg();
                     }
                 })
-        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        });
+    }
 
-        box.addView(sgroup("诊断", new View[]{
+    View setRowsDiag() {
+        return sgroup("诊断", new View[]{
                 snav("诊断信息", "网页、脚本、输入框、按钮有没有就位", new Runnable() {
                     public void run() {
                         act(8);
@@ -12978,9 +13082,11 @@ public class MainActivity extends Activity {
                         toolsDlg();
                     }
                 })
-        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        });
+    }
 
-        box.addView(sgroup("记录与页面", new View[]{
+    View setRowsRecord() {
+        return sgroup("记录与页面", new View[]{
                 snav("任务历史", "跑过什么、停在哪", new Runnable() {
                     public void run() {
                         act(22);
@@ -13026,31 +13132,17 @@ public class MainActivity extends Activity {
                         exportChat();
                     }
                 })
-        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
+        });
+    }
 
-        box.addView(sgroup("关于", new View[]{
+    View setRowsAbout() {
+        return sgroup("关于", new View[]{
                 snav("版本与说明", "现在 " + verName(), new Runnable() {
                     public void run() {
                         act(17);
                     }
                 })
-        }), Style.lp(-1, -2, 0, 0, 0, dp(14)));
-
-        TextView foot = Style.label(this, "改完立即生效，不用重启。开关点整行也能切。", 10f, 0x667F9691);
-        foot.setPadding(dp(8), dp(4), dp(8), 0);
-        box.addView(foot, new LinearLayout.LayoutParams(-1, -2));
-
-        sc.addView(box);
-        root.addView(sc, new LinearLayout.LayoutParams(-1, 0, 1f));
-        d.setContentView(root);
-        Window w = d.getWindow();
-        if (w != null) {
-            w.setLayout(-1, -1);
-            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF061110));
-        }
-        d.show();
-        Style.fadeUp(box, 60);
-        return d;
+        });
     }
 
     void moreDlg() {
