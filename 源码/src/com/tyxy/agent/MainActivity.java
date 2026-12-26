@@ -9109,11 +9109,13 @@ public class MainActivity extends Activity {
         sessBtn.setPadding(dp(4), dp(6), dp(16), dp(6));
         TextView newBtn = topBtn("新会话");
         TextView envBtn = topBtn("环境检测");
+        TextView chainBtn = topBtn("编译链");
         TextView instBtn = topBtn("安装环境");
         TextView clearBtn = topBtn("清屏");
         top.addView(sessBtn);
         top.addView(newBtn);
         top.addView(envBtn);
+        top.addView(chainBtn);
         top.addView(instBtn);
         top.addView(clearBtn);
 
@@ -9164,6 +9166,15 @@ public class MainActivity extends Activity {
                 ghRun(new GhTask() {
                     String run() {
                         return com.tyxy.agent.core.EnvKit.probe();
+                    }
+                });
+            }
+        });
+        chainBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                ghRun(new GhTask() {
+                    String run() {
+                        return com.tyxy.agent.core.EnvKit.chain();
                     }
                 });
             }

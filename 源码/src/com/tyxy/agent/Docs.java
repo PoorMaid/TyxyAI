@@ -39,7 +39,7 @@ public class Docs {
                     + "- digest  archive recent messages into long-term memory\n"
                     + "- gh      GitHub: PAT/credential-zip login, private repo, file/release-asset upload, releases, workflows, dispatch cloud build, runs\n"
                     + "- term    multi-session terminal, command history, cd/export, shared with the user\n"
-                    + "- toolchain detect and install local dev toolchain (node/python/git/java)\n"
+                    + "- toolchain detect and install local dev toolchain (JDK/python/git/chain)\n"
                     + "- flowgraph workflow node graph: nodes with title/body/state/kind, one/two-way edges with labels, run as a chain";
 
     static final String SYS =
@@ -626,9 +626,10 @@ public class Docs {
                     + "- 成功返回成品 APK 路径；缺 dir 与 url 会直接报错，不会伪造产物。";
         }
         if (k.equals("toolchain")) {
-            return "toolchain：检测和安装本机开发工具链（node/python/git/java 等）。注意别和系统环境画像工具 ‹env› 混淆。\n"
-                    + "- ‹toolchain do=\"probe\"/› 一条命令批量列已装工具和版本；‹toolchain do=\"guide\"/› 看安装脚本。\n"
-                    + "- ‹toolchain do=\"install\"/› 检测到 pkg/apt 才真正执行安装；主安卓空间没有包管理器时只给引导脚本，不会伪造成功。";
+            return "toolchain：检测和编排本机开发/编译环境（JDK、Python、Git、编译链）。注意别和系统环境画像工具 ‹env› 混淆。\n"
+                    + "- ‹toolchain do=\"probe\"/› 批量列运行时/编译链/架构/包管并给出可行路线；‹toolchain do=\"route\"/› 只看三条路线（壳打包/本地源码编译/远程编译）缺什么；‹toolchain do=\"chain\"/› 只查编译链就位情况。\n"
+                    + "- ‹toolchain do=\"guide\"/› 看安装脚本与工具链目录约定；‹toolchain do=\"install\"/› 检测到 pkg/apt 才真正执行安装（含 JDK/Python/Git），主安卓空间没有包管理器时只给引导脚本，不会伪造成功。\n"
+                    + "- 三条路线：壳打包随时可用不依赖依赖；本地源码编译需 JDK + 匹配架构的 aapt2/d8/zipalign/apksigner/android.jar；远程编译需自备编译后端端点。";
         }
         if (k.equals("ext")) {
             return "ext：公用扩展注册表，命令 / 接口 / 网页 JS 都能加，用户和 AI 都能建，建好后按名字调用。\n"

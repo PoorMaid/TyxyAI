@@ -2140,6 +2140,10 @@ public class Tools {
                     er = com.tyxy.agent.core.EnvKit.install();
                 } else if (ed.equals("guide")) {
                     er = com.tyxy.agent.core.EnvKit.guide();
+                } else if (ed.equals("route")) {
+                    er = com.tyxy.agent.core.EnvKit.route();
+                } else if (ed.equals("chain")) {
+                    er = com.tyxy.agent.core.EnvKit.chain();
                 } else {
                     er = com.tyxy.agent.core.EnvKit.probe();
                 }
