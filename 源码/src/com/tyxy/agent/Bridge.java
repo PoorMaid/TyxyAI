@@ -33,7 +33,10 @@ public class Bridge {
 
     @JavascriptInterface
     public void log(String s) {
-        Agent.log("JS：" + s);
+        try {
+            Agent.log("JS：" + s);
+        } catch (Throwable t) {
+        }
     }
 
     @JavascriptInterface

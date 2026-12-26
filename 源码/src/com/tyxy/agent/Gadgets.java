@@ -21,6 +21,7 @@ import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
@@ -343,8 +344,11 @@ public class Gadgets {
                 Date d = f.parse(s);
                 if (d != null) {
                     if (pats[i].equals("MM-dd HH:mm")) {
-                        Date now = new Date();
-                        d.setYear(now.getYear());
+                        Calendar nowC = Calendar.getInstance();
+                        Calendar dc = Calendar.getInstance();
+                        dc.setTime(d);
+                        dc.set(Calendar.YEAR, nowC.get(Calendar.YEAR));
+                        d = dc.getTime();
                     }
                     return d.getTime();
                 }

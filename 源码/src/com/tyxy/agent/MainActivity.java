@@ -1065,6 +1065,17 @@ public class MainActivity extends Activity {
                 injectWebJs(view);
             }
 
+            public void onReceivedError(WebView view, android.webkit.WebResourceRequest request, android.webkit.WebResourceError error) {
+                if (request != null && !request.isForMainFrame()) {
+                    appendLog("子资源失败：" + (request.getUrl() == null ? "" : request.getUrl()));
+                    return;
+                }
+                int code = error == null ? -1 : error.getErrorCode();
+                String desc = error == null ? "" : String.valueOf(error.getDescription());
+                String url = request == null ? "" : String.valueOf(request.getUrl());
+                onReceivedError(view, code, desc, url);
+            }
+
             public void onReceivedError(WebView view, int code, String desc, String failing) {
                 if (webInfo != null) {
                     webInfo.setText("加载失败：" + desc);
@@ -2855,6 +2866,17 @@ public class MainActivity extends Activity {
                         }, "tyxy-blank");
                     }
                 }, 8000L);
+            }
+
+            public void onReceivedError(WebView view, android.webkit.WebResourceRequest request, android.webkit.WebResourceError error) {
+                if (request != null && !request.isForMainFrame()) {
+                    appendLog("子资源失败：" + (request.getUrl() == null ? "" : request.getUrl()));
+                    return;
+                }
+                int code = error == null ? -1 : error.getErrorCode();
+                String desc = error == null ? "" : String.valueOf(error.getDescription());
+                String url = request == null ? "" : String.valueOf(request.getUrl());
+                onReceivedError(view, code, desc, url);
             }
 
             public void onReceivedError(WebView view, int code, String desc, String url) {

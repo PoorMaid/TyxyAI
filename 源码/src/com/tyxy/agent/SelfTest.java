@@ -163,6 +163,9 @@ public class SelfTest {
                 Gadgets.timeCall("", "", "1735660800", "1735747200"));
         ok(r, "时间加三天", Gadgets.timeCall("1735660800", "yyyy-MM-dd", "", "", "+3d").indexOf("2025-01-04") >= 0,
                 Gadgets.timeCall("1735660800", "yyyy-MM-dd", "", "", "+3d"));
+        String mm = Gadgets.timeCall("12-25 10:30", "yyyy-MM-dd HH:mm", "", "", "");
+        String curY = new java.text.SimpleDateFormat("yyyy", java.util.Locale.US).format(new java.util.Date());
+        ok(r, "MM-dd 补当前年", mm.indexOf(curY) >= 0 && mm.indexOf("12-25") >= 0, mm);
         ok(r, "单位换 km→mile", Gadgets.units("100", "km", "mile").indexOf("62.1") >= 0, Gadgets.units("100", "km", "mile"));
         ok(r, "单位换 温度", Gadgets.units("100", "c", "f").indexOf("212") >= 0, Gadgets.units("100", "c", "f"));
         ok(r, "单位换 存储", Gadgets.units("1", "gb", "mb").indexOf("1024") >= 0, Gadgets.units("1", "gb", "mb"));
