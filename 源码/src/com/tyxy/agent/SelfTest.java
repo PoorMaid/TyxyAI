@@ -38,6 +38,7 @@ public class SelfTest {
             p5(r);
             p6(r);
             p7(r);
+            p8(r);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -289,6 +290,20 @@ public class SelfTest {
         ok(r, "默认会话已登记", reused, "");
         com.tyxy.agent.core.Term.del(com.tyxy.agent.core.Term.DEFAULT_ID);
 
+    }
+
+    static void p8(R r) {
+        com.tyxy.agent.core.FlowGraph g = new com.tyxy.agent.core.FlowGraph("t");
+        g.addNode("a", "开局", "", "note", "", "idle");
+        g.addNode("b", "收尾", "", "note", "", "idle");
+        ok(r, "按编号连线", g.addEdge("a", "b", "one", "").indexOf("已连") >= 0, g.describe());
+        ok(r, "边已存一条", g.edges.size() == 1, String.valueOf(g.edges.size()));
+        ok(r, "按标题也能命中重复", g.addEdge("开局", "收尾", "one", "").indexOf("已存在") >= 0, g.describe());
+        ok(r, "标题解析到编号", "a".equals(g.edges.get(0).from) && "b".equals(g.edges.get(0).to), g.describe());
+        ok(r, "编号忽略大小写", g.addEdge("A", "B", "one", "").indexOf("已存在") >= 0, g.describe());
+        ok(r, "自环被拦", g.addEdge("a", "a", "one", "").indexOf("同一个") >= 0, "");
+        ok(r, "不存在节点被拒", g.addEdge("a", "x", "one", "").indexOf("不存在") >= 0, "");
+        ok(r, "删边按编号", g.delEdge("a", "b").indexOf("已删") >= 0 && g.edges.size() == 0, g.describe());
     }
 
     static void p6(R r) {

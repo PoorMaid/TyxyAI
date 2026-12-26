@@ -225,6 +225,32 @@ public final class FlowGraph {
         return null;
     }
 
+    public String resolveId(String s) {
+        String q = s == null ? "" : s.trim();
+        if (q.length() == 0) {
+            return "";
+        }
+        for (int i = 0; i < nodes.size(); i++) {
+            Node n = nodes.get(i);
+            if (n.id.equals(q)) {
+                return n.id;
+            }
+        }
+        for (int i = 0; i < nodes.size(); i++) {
+            Node n = nodes.get(i);
+            if (n.id.equalsIgnoreCase(q)) {
+                return n.id;
+            }
+        }
+        for (int i = 0; i < nodes.size(); i++) {
+            Node n = nodes.get(i);
+            if (n.title != null && n.title.trim().equalsIgnoreCase(q)) {
+                return n.id;
+            }
+        }
+        return q;
+    }
+
     public String addNode(String id, String title, String body, String kind, String arg, String state) {
         return addNode(id, title, body, kind, arg, state, -1, -1);
     }
@@ -400,13 +426,18 @@ public final class FlowGraph {
     }
 
     public String addEdge(String from, String to, String dir, String label) {
-        if (node(from) == null || node(to) == null) {
-            return "起点或终点节点不存在";
+        String f = resolveId(from);
+        String t = resolveId(to);
+        if (node(f) == null || node(t) == null) {
+            return "起点或终点节点不存在：" + (from == null ? "" : from.trim()) + " → " + (to == null ? "" : to.trim());
+        }
+        if (f.equals(t)) {
+            return "起点和终点是同一个节点，不用连";
         }
         String d = "bi".equals(dir) ? "bi" : "one";
         for (int i = 0; i < edges.size(); i++) {
             Edge e = edges.get(i);
-            if (e.from.equals(from) && e.to.equals(to) && e.dir.equals(d)) {
+            if (e.from.equals(f) && e.to.equals(t) && e.dir.equals(d)) {
                 if (label != null && label.trim().length() > 0) {
                     e.label = label.trim();
                 }
@@ -414,22 +445,24 @@ public final class FlowGraph {
             }
         }
         Edge e = new Edge();
-        e.from = from;
-        e.to = to;
+        e.from = f;
+        e.to = t;
         e.dir = d;
         e.label = label == null ? "" : label.trim();
         edges.add(e);
-        return "已连 " + from + (e.dir.equals("bi") ? " ⇄ " : " → ") + to;
+        return "已连 " + f + (e.dir.equals("bi") ? " ⇄ " : " → ") + t;
     }
 
     public String delEdge(String from, String to) {
+        String f = resolveId(from);
+        String t = resolveId(to);
         for (int i = 0; i < edges.size(); i++) {
             Edge e = edges.get(i);
-            boolean one = e.from.equals(from) && e.to.equals(to);
-            boolean bi = "bi".equals(e.dir) && e.from.equals(to) && e.to.equals(from);
+            boolean one = e.from.equals(f) && e.to.equals(t);
+            boolean bi = "bi".equals(e.dir) && e.from.equals(t) && e.to.equals(f);
             if (one || bi) {
                 edges.remove(i);
-                return "已删连线 " + from + " → " + to;
+                return "已删连线 " + f + " → " + t;
             }
         }
         return "没有这条连线";

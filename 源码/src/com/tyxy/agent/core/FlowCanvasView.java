@@ -70,6 +70,7 @@ public final class FlowCanvasView extends View {
         subPaint.setColor(0xFF8FA6B2);
         subPaint.setTextSize(10 * density);
         edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        edgePaint.setStyle(Paint.Style.STROKE);
         edgePaint.setColor(0xFF3DDC97);
         edgePaint.setStrokeWidth(1.6f * density);
         arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);

@@ -35,11 +35,13 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.CheckBox;
+import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -8314,36 +8316,7 @@ public class MainActivity extends Activity {
     }
 
     void flowEdgeDlg(final String name) {
-        android.widget.LinearLayout v = new android.widget.LinearLayout(this);
-        v.setOrientation(android.widget.LinearLayout.VERTICAL);
-        v.setPadding(40, 20, 40, 20);
-        final EditText ef = new EditText(this);
-        ef.setHint("起点节点编号");
-        final EditText et2 = new EditText(this);
-        et2.setHint("终点节点编号");
-        final EditText ed2 = new EditText(this);
-        ed2.setHint("方向：one（单向）/ bi（双向）");
-        final EditText el = new EditText(this);
-        el.setHint("连线注释（可空）");
-        v.addView(ef);
-        v.addView(et2);
-        v.addView(ed2);
-        v.addView(el);
-        new AlertDialog.Builder(this)
-                .setTitle("加连线")
-                .setView(v)
-                .setPositiveButton("连", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
-                        com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, name);
-                        String r = g.addEdge(ef.getText().toString(), et2.getText().toString(),
-                                ed2.getText().toString(), el.getText().toString());
-                        g.save(MainActivity.this);
-                        toastMsg(r);
-                        flowGraphItemDlg(name);
-                    }
-                })
-                .setNegativeButton("取消", null)
-                .show();
+        flowEdgeForm(name);
     }
 
     void flowCanvasDlg(final String name) {
@@ -8594,31 +8567,70 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    private ArrayAdapter<String> spinnerAdapter(String[] items) {
+        return new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, items) {
+            @Override
+            public View getView(int pos, View cv, android.view.ViewGroup parent) {
+                TextView t = (TextView) super.getView(pos, cv, parent);
+                t.setTextColor(0xFFE6F0F3);
+                t.setPadding(dp(12), dp(10), dp(12), dp(10));
+                return t;
+            }
+
+            @Override
+            public View getDropDownView(int pos, View cv, android.view.ViewGroup parent) {
+                TextView t = (TextView) super.getDropDownView(pos, cv, parent);
+                t.setTextColor(0xFFE6F0F3);
+                t.setBackgroundColor(0xFF14251F);
+                t.setPadding(dp(12), dp(12), dp(12), dp(12));
+                return t;
+            }
+        };
+    }
+
     void flowEdgeForm(final String name) {
-        android.widget.LinearLayout v = new android.widget.LinearLayout(this);
-        v.setOrientation(android.widget.LinearLayout.VERTICAL);
+        final com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(this, name);
+        if (g.nodes.size() < 2) {
+            toastMsg("先在图里加至少两个节点，再连线");
+            return;
+        }
+        final String[] labels = new String[g.nodes.size()];
+        for (int i = 0; i < g.nodes.size(); i++) {
+            com.tyxy.agent.core.FlowGraph.Node n = g.nodes.get(i);
+            String t = n.title != null && n.title.trim().length() > 0 ? n.title.trim() : n.id;
+            labels[i] = t + "（" + n.id + "）";
+        }
+        LinearLayout v = new LinearLayout(this);
+        v.setOrientation(LinearLayout.VERTICAL);
         v.setPadding(40, 20, 40, 20);
-        final EditText ef = new EditText(this);
-        ef.setHint("起点节点编号");
-        final EditText et2 = new EditText(this);
-        et2.setHint("终点节点编号");
-        final EditText ed2 = new EditText(this);
-        ed2.setHint("方向：one（单向）/ bi（双向）");
+        final Spinner from = new Spinner(this);
+        final Spinner to = new Spinner(this);
+        ArrayAdapter<String> fa = spinnerAdapter(labels);
+        fa.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        from.setAdapter(fa);
+        to.setAdapter(fa);
+        final Spinner dir = new Spinner(this);
+        String[] dirs = {"单向", "双向"};
+        ArrayAdapter<String> da = spinnerAdapter(dirs);
+        da.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        dir.setAdapter(da);
         final EditText el = new EditText(this);
         el.setHint("连线注释（可空）");
-        v.addView(ef);
-        v.addView(et2);
-        v.addView(ed2);
+        v.addView(from);
+        v.addView(to);
+        v.addView(dir);
         v.addView(el);
         new AlertDialog.Builder(this)
                 .setTitle("加连线")
                 .setView(v)
                 .setPositiveButton("连", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
-                        com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, name);
-                        String r = g.addEdge(ef.getText().toString(), et2.getText().toString(),
-                                ed2.getText().toString(), el.getText().toString());
-                        g.save(MainActivity.this);
+                        com.tyxy.agent.core.FlowGraph gg = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, name);
+                        String f = gg.nodes.get(from.getSelectedItemPosition()).id;
+                        String t = gg.nodes.get(to.getSelectedItemPosition()).id;
+                        String dr = dir.getSelectedItemPosition() == 1 ? "bi" : "one";
+                        String r = gg.addEdge(f, t, dr, el.getText().toString());
+                        gg.save(MainActivity.this);
                         toastMsg(r);
                         if (canvasDlg != null) {
                             refreshCanvas(name);
