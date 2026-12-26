@@ -17335,7 +17335,8 @@ public class MainActivity extends Activity {
         if (text == null) {
             return;
         }
-        final String bodyText = "AI".equals(who) ? com.tyxy.agent.core.ReplyClean.display(text) : text;
+        final boolean keepRaw = who != null && (who.equals("系统") || who.equals("我"));
+        final String bodyText = keepRaw ? text : com.tyxy.agent.core.ReplyClean.display(text);
         if (bodyText == null || bodyText.trim().length() == 0) {
             return;
         }

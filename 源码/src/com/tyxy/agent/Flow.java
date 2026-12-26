@@ -609,6 +609,7 @@ public class Flow {
                     }
                 }
             });
+            t.setDaemon(true);
             t.start();
             ts[g] = t;
         }

@@ -420,6 +420,7 @@ public class ShizukuDirect {
                 }
             }
         });
+        t.setDaemon(true);
         t.start();
         return t;
     }

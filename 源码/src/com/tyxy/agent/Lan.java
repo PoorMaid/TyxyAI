@@ -77,6 +77,7 @@ public class Lan {
                 loop();
             }
         }, "tyxy-lan");
+        th.setDaemon(true);
         th.start();
         String ip = ip();
         return "ok http://" + ip + ":" + real + "/  目录=" + canon
@@ -125,7 +126,7 @@ public class Lan {
             }
             try {
                 final Socket so = s1.accept();
-                new Thread(new Runnable() {
+                Thread rt = new Thread(new Runnable() {
                     public void run() {
                         try {
                             handle(so);
@@ -137,7 +138,9 @@ public class Lan {
                             }
                         }
                     }
-                }).start();
+                }, "tyxy-lan-req");
+                rt.setDaemon(true);
+                rt.start();
             } catch (Throwable t) {
                 if (!on) {
                     break;

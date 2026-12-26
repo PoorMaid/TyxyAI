@@ -196,6 +196,7 @@ public final class Api {
                 loop();
             }
         }, "tyxy-api");
+        th.setDaemon(true);
         th.start();
         return "API 已开：" + base(c) + "\n"
                 + "OpenAI 兼容：base_url 填 " + base(c) + "，model 随便填或 lizard-agent，key 填" + (key(c).length() == 0 ? "空（没设密码）" : "你在面板里设的那个") + "\n"
@@ -270,6 +271,7 @@ public final class Api {
                     }
                 }, "tyxy-api-req");
                 t.setPriority(Thread.NORM_PRIORITY - 1);
+                t.setDaemon(true);
                 t.start();
             } catch (java.net.SocketTimeoutException ste) {
                 if (!on) {

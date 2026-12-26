@@ -174,7 +174,7 @@ class Rec {
         }
         if (sec > 0) {
             final int limit = Math.min(3600, sec);
-            new Thread(new Runnable() {
+            Thread rt = new Thread(new Runnable() {
                 public void run() {
                     try {
                         Thread.sleep(limit * 1000L);
@@ -186,7 +186,9 @@ class Rec {
                         Agent.status("录音结束 " + r);
                     }
                 }
-            }).start();
+            }, "tyxy-rec-timer");
+            rt.setDaemon(true);
+            rt.start();
             return "开始录音，最多 " + limit + " 秒，存到 " + cur;
         }
         return "开始录音，等我 <rec stop=\"1\"/> 才停，存到 " + cur;

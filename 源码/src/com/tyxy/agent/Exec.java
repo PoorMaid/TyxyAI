@@ -518,6 +518,7 @@ public class Exec {
                 }
             }
         });
+        t.setDaemon(true);
         t.start();
         return t;
     }
