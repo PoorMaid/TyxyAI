@@ -171,7 +171,12 @@ public class Net {
         if (!dir.exists()) {
             dir.mkdirs();
         }
-        String base = dir.getAbsolutePath();
+        String base;
+        try {
+            base = dir.getCanonicalPath();
+        } catch (Throwable tx) {
+            base = dir.getAbsolutePath();
+        }
         int n = 0;
         ZipInputStream z = null;
         try {
@@ -184,7 +189,12 @@ public class Net {
                 }
                 String nm = e.getName();
                 File f = new File(dir, nm);
-                String full = f.getAbsolutePath();
+                String full;
+                try {
+                    full = f.getCanonicalPath();
+                } catch (Throwable tx) {
+                    full = f.getAbsolutePath();
+                }
                 if (!full.startsWith(base + File.separator) && !full.equals(base)) {
                     z.closeEntry();
                     continue;

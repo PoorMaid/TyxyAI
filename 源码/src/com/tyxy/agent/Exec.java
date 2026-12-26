@@ -443,9 +443,13 @@ public class Exec {
                     t.join(800);
                 } catch (Throwable t3) {
                 }
+                try {
+                    p.destroyForcibly();
+                } catch (Throwable t3) {
+                }
                 r.code = -2;
                 synchronized (sb) {
-                    r.out = sb.toString() + "\n[超时 " + timeoutSec + " 秒]";
+                    r.out = sb.toString() + "\n[超时 " + timeoutSec + " 秒，已强制结束]";
                 }
                 return r;
             }
@@ -492,7 +496,7 @@ public class Exec {
             r.out = kind + " 执行失败：" + t.getClass().getSimpleName() + " " + t.getMessage();
             if (p != null) {
                 try {
-                    p.destroy();
+                    p.destroyForcibly();
                 } catch (Throwable t2) {
                 }
             }
