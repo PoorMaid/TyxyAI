@@ -41,19 +41,19 @@ public final class Ext {
 
     public static synchronized List<Item> list(Context c) {
         List<Item> out = new ArrayList<Item>();
+        FileInputStream in = null;
         try {
             File f = file(c);
             if (!f.exists()) {
                 return out;
             }
-            FileInputStream in = new FileInputStream(f);
+            in = new FileInputStream(f);
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             byte[] b = new byte[8192];
             int n;
             while ((n = in.read(b)) > 0) {
                 bo.write(b, 0, n);
             }
-            in.close();
             JSONArray a = new JSONArray(new String(bo.toByteArray(), "UTF-8"));
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i);
@@ -71,11 +71,16 @@ public final class Ext {
                 out.add(it);
             }
         } catch (Throwable t) {
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable x) { }
+            }
         }
         return out;
     }
 
     private static synchronized void save(Context c, List<Item> l) {
+        FileOutputStream fo = null;
         try {
             JSONArray a = new JSONArray();
             for (Item it : l) {
@@ -91,11 +96,14 @@ public final class Ext {
                 o.put("cfg", it.cfg);
                 a.put(o);
             }
-            FileOutputStream fo = new FileOutputStream(file(c));
+            fo = new FileOutputStream(file(c));
             fo.write(a.toString().getBytes("UTF-8"));
             fo.flush();
-            fo.close();
         } catch (Throwable t) {
+        } finally {
+            if (fo != null) {
+                try { fo.close(); } catch (Throwable x) { }
+            }
         }
     }
 

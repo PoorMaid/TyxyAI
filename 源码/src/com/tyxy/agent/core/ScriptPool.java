@@ -323,18 +323,22 @@ public final class ScriptPool {
     }
 
     private static String readText(File f) {
+        FileInputStream in = null;
         try {
-            FileInputStream in = new FileInputStream(f);
+            in = new FileInputStream(f);
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             byte[] b = new byte[8192];
             int n;
             while ((n = in.read(b)) > 0) {
                 bo.write(b, 0, n);
             }
-            in.close();
             return new String(bo.toByteArray(), "UTF-8");
         } catch (Throwable t) {
             return "";
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable x) { }
+            }
         }
     }
 
