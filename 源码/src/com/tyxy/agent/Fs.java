@@ -251,8 +251,9 @@ public class Fs {
         StringBuilder b = new StringBuilder();
         int hit = 0;
         int line = 0;
+        BufferedReader r = null;
         try {
-            BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
+            r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
             String l;
             String up = pattern.toLowerCase();
             while ((l = r.readLine()) != null) {
@@ -268,9 +269,12 @@ public class Fs {
                     break;
                 }
             }
-            r.close();
         } catch (Throwable t) {
             return "error: 读不了这个文件 " + t;
+        } finally {
+            if (r != null) {
+                try { r.close(); } catch (Throwable x) { }
+            }
         }
         if (hit == 0) {
             return "在 " + path + " 里没有 \"" + pattern + "\"";
@@ -328,18 +332,26 @@ public class Fs {
         }
         File dir = f.getParentFile();
         File bak = dir == null ? new File(path + ".bak") : new File(dir, f.getName() + ".bak");
+        FileOutputStream bo = null;
         try {
-            FileOutputStream o = new FileOutputStream(bak);
-            o.write(txt.getBytes("UTF-8"));
-            o.close();
+            bo = new FileOutputStream(bak);
+            bo.write(txt.getBytes("UTF-8"));
         } catch (Throwable t) {
+        } finally {
+            if (bo != null) {
+                try { bo.close(); } catch (Throwable x) { }
+            }
         }
+        FileOutputStream fo = null;
         try {
-            FileOutputStream o = new FileOutputStream(f, false);
-            o.write(out.getBytes("UTF-8"));
-            o.close();
+            fo = new FileOutputStream(f, false);
+            fo.write(out.getBytes("UTF-8"));
         } catch (Throwable t) {
             return "error: 写不回去 " + t;
+        } finally {
+            if (fo != null) {
+                try { fo.close(); } catch (Throwable x) { }
+            }
         }
         return "替换了 " + n + " 处，原文件备份在 " + bak.getName();
     }

@@ -23,7 +23,7 @@ public class NetKit {
     }
 
     static final HashMap<String, String> JAR = new HashMap<String, String>();
-    static String TOKEN = "";
+    static volatile String TOKEN = "";
     static android.content.Context ctx;
     static boolean loaded;
 
@@ -259,6 +259,8 @@ public class NetKit {
             return r;
         }
         HttpURLConnection c = null;
+        OutputStream out = null;
+        InputStream in = null;
         try {
             c = (HttpURLConnection) new URL(r.url).openConnection();
             String m = method == null || method.trim().length() == 0
@@ -304,10 +306,9 @@ public class NetKit {
                 c.setDoOutput(true);
                 byte[] bd = body.getBytes("UTF-8");
                 c.setFixedLengthStreamingMode(bd.length);
-                OutputStream o = c.getOutputStream();
-                o.write(bd);
-                o.flush();
-                o.close();
+                out = c.getOutputStream();
+                out.write(bd);
+                out.flush();
             }
             r.code = c.getResponseCode();
             eat(r.url, c);
@@ -332,7 +333,7 @@ public class NetKit {
                 }
                 r.heads = hb.toString();
             }
-            InputStream in = r.code >= 400 ? c.getErrorStream() : c.getInputStream();
+            in = r.code >= 400 ? c.getErrorStream() : c.getInputStream();
             if (in != null) {
                 ByteArrayOutputStream bo = new ByteArrayOutputStream();
                 byte[] b = new byte[8192];
@@ -344,7 +345,6 @@ public class NetKit {
                         bo.write(b, 0, n);
                     }
                 }
-                in.close();
                 r.body = new String(bo.toByteArray(), "UTF-8");
                 if (tot > 1048576) {
                     r.body = r.body + "\n[响应超 1MB，只取了前 1MB]";
@@ -356,6 +356,12 @@ public class NetKit {
                 r.code = -1;
             }
         } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable t) { }
+            }
+            if (out != null) {
+                try { out.close(); } catch (Throwable t) { }
+            }
             if (c != null) {
                 try {
                     c.disconnect();

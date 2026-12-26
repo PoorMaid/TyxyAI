@@ -51,13 +51,17 @@ public class Tpl {
             nm = nm.substring(0, 18);
         }
         del(c, nm);
+        FileOutputStream fo = null;
         try {
             String old = read(c);
-            FileOutputStream fo = new FileOutputStream(f(c), false);
+            fo = new FileOutputStream(f(c), false);
             fo.write((old + nm + "\t" + esc(text) + "\n").getBytes("UTF-8"));
-            fo.close();
             Evt.add("tpl", "存模板 " + nm);
         } catch (Throwable t) {
+        } finally {
+            if (fo != null) {
+                try { fo.close(); } catch (Throwable x) { }
+            }
         }
     }
 
@@ -74,27 +78,37 @@ public class Tpl {
                 }
                 b.append(ls.get(i)[0]).append('\t').append(esc(ls.get(i)[1])).append('\n');
             }
-            FileOutputStream fo = new FileOutputStream(f(c), false);
-            fo.write(b.toString().getBytes("UTF-8"));
-            fo.close();
-            Evt.add("tpl", "删模板 " + name);
+            FileOutputStream fo = null;
+            try {
+                fo = new FileOutputStream(f(c), false);
+                fo.write(b.toString().getBytes("UTF-8"));
+                Evt.add("tpl", "删模板 " + name);
+            } finally {
+                if (fo != null) {
+                    try { fo.close(); } catch (Throwable x) { }
+                }
+            }
         } catch (Throwable t) {
         }
     }
 
     static String read(Context c) {
+        FileInputStream fi = null;
         try {
             File x = f(c);
             if (!x.exists()) {
                 return "";
             }
-            FileInputStream fi = new FileInputStream(x);
+            fi = new FileInputStream(x);
             byte[] b = new byte[(int) Math.min(fi.available(), 60000)];
             int n = fi.read(b);
-            fi.close();
-            return n <= 0 ? "" : new String(b, 0, n, "UTF-8");
+            return n <= 0 ? "" : new String(b, 0, Math.max(n, 0), "UTF-8");
         } catch (Throwable t) {
             return "";
+        } finally {
+            if (fi != null) {
+                try { fi.close(); } catch (Throwable x) { }
+            }
         }
     }
 }

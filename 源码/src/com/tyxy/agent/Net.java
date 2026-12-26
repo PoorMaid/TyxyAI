@@ -71,18 +71,22 @@ public class Net {
         String head = "HTTP " + r.code + (r.err.length() > 0 ? "（" + r.err + "）" : "")
                 + "，正文 " + (r.body == null ? 0 : r.body.length()) + " 字";
         if (out != null && out.trim().length() > 0) {
+            FileOutputStream o = null;
             try {
                 java.io.File f = new java.io.File(out.trim());
                 java.io.File p = f.getParentFile();
                 if (p != null && !p.exists()) {
                     p.mkdirs();
                 }
-                java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+                o = new FileOutputStream(f);
                 o.write((r.body == null ? "" : r.body).getBytes("UTF-8"));
-                o.close();
                 return head + "，已存 " + out;
             } catch (Throwable t) {
                 return head + "，但写文件失败：" + t.getClass().getSimpleName();
+            } finally {
+                if (o != null) {
+                    try { o.close(); } catch (Throwable x) { }
+                }
             }
         }
         return head;
@@ -102,12 +106,18 @@ public class Net {
             if (p != null && !p.exists()) {
                 p.mkdirs();
             }
-            ZipOutputStream z = new ZipOutputStream(new FileOutputStream(o));
-            int[] cnt = new int[]{0};
-            long base = s.isDirectory() ? s.getAbsolutePath().length() + 1 : s.getAbsolutePath().length() - s.getName().length();
-            add(z, s, base, cnt);
-            z.close();
-            return "已打包 " + out + "（" + cnt[0] + " 个文件，" + (o.length() / 1024) + "KB）";
+            ZipOutputStream z = null;
+            try {
+                z = new ZipOutputStream(new FileOutputStream(o));
+                int[] cnt = new int[]{0};
+                long base = s.isDirectory() ? s.getAbsolutePath().length() + 1 : s.getAbsolutePath().length() - s.getName().length();
+                add(z, s, base, cnt);
+                return "已打包 " + out + "（" + cnt[0] + " 个文件，" + (o.length() / 1024) + "KB）";
+            } finally {
+                if (z != null) {
+                    try { z.close(); } catch (Throwable x) { }
+                }
+            }
         } catch (Throwable t) {
             return "error: 打包失败 " + t;
         }
@@ -131,16 +141,22 @@ public class Net {
         if (name.startsWith("/")) {
             name = name.substring(1);
         }
-        z.putNextEntry(new ZipEntry(name));
-        FileInputStream in = new FileInputStream(f);
-        byte[] b = new byte[8192];
-        int n;
-        while ((n = in.read(b)) > 0) {
-            z.write(b, 0, n);
+        FileInputStream in = null;
+        try {
+            z.putNextEntry(new ZipEntry(name));
+            in = new FileInputStream(f);
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = in.read(b)) > 0) {
+                z.write(b, 0, n);
+            }
+            z.closeEntry();
+            cnt[0]++;
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable x) { }
+            }
         }
-        in.close();
-        z.closeEntry();
-        cnt[0]++;
     }
 
     public static String unzip(String path, String out) {
@@ -157,8 +173,9 @@ public class Net {
         }
         String base = dir.getAbsolutePath();
         int n = 0;
+        ZipInputStream z = null;
         try {
-            ZipInputStream z = new ZipInputStream(new FileInputStream(zf));
+            z = new ZipInputStream(new FileInputStream(zf));
             ZipEntry e;
             byte[] b = new byte[8192];
             while ((e = z.getNextEntry()) != null) {
@@ -179,20 +196,29 @@ public class Net {
                     if (p != null && !p.exists()) {
                         p.mkdirs();
                     }
-                    FileOutputStream o = new FileOutputStream(f);
-                    int r;
-                    while ((r = z.read(b)) > 0) {
-                        o.write(b, 0, r);
+                    FileOutputStream o = null;
+                    try {
+                        o = new FileOutputStream(f);
+                        int r;
+                        while ((r = z.read(b)) > 0) {
+                            o.write(b, 0, r);
+                        }
+                        n++;
+                    } finally {
+                        if (o != null) {
+                            try { o.close(); } catch (Throwable x) { }
+                        }
                     }
-                    o.close();
-                    n++;
                 }
                 z.closeEntry();
             }
-            z.close();
             return "已解压 " + n + " 个文件到 " + out;
         } catch (Throwable t) {
             return "error: 解压失败 " + t;
+        } finally {
+            if (z != null) {
+                try { z.close(); } catch (Throwable x) { }
+            }
         }
     }
 
@@ -204,6 +230,9 @@ public class Net {
         if (!f.exists()) {
             return "error: 文件不存在 " + path;
         }
+        Bitmap bm = null;
+        Bitmap sc = null;
+        FileOutputStream fos = null;
         try {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;
@@ -220,7 +249,7 @@ public class Net {
             }
             BitmapFactory.Options o2 = new BitmapFactory.Options();
             o2.inSampleSize = sample;
-            Bitmap bm = BitmapFactory.decodeFile(path, o2);
+            bm = BitmapFactory.decodeFile(path, o2);
             if (bm == null) {
                 return "error: 解码失败";
             }
@@ -230,20 +259,26 @@ public class Net {
                 th = Math.max(1, th * want / tw);
                 tw = want;
             }
-            Bitmap sc = Bitmap.createScaledBitmap(bm, tw, th, true);
+            sc = Bitmap.createScaledBitmap(bm, tw, th, true);
             String dst = out == null || out.length() == 0
                     ? new File(f.getParentFile(), f.getName().replaceAll("\\.[A-Za-z0-9]+$", "") + "-" + tw + ".jpg").getAbsolutePath()
                     : out;
-            FileOutputStream fos = new FileOutputStream(dst);
+            fos = new FileOutputStream(dst);
             sc.compress(Bitmap.CompressFormat.JPEG, 86, fos);
-            fos.close();
-            if (sc != bm) {
-                sc.recycle();
-            }
-            bm.recycle();
+            fos.flush();
             return "已输出 " + dst + "（" + tw + "×" + th + "，" + (new File(dst).length() / 1024) + "KB，原图 " + w0 + "×" + h0 + "）";
         } catch (Throwable t) {
             return "error: 处理失败 " + t;
+        } finally {
+            if (fos != null) {
+                try { fos.close(); } catch (Throwable x) { }
+            }
+            if (sc != null && sc != bm) {
+                sc.recycle();
+            }
+            if (bm != null) {
+                bm.recycle();
+            }
         }
     }
 }

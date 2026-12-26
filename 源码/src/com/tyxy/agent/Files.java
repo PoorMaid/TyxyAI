@@ -226,23 +226,30 @@ public class Files {
             if (p != null && !p.exists()) {
                 p.mkdirs();
             }
-            java.io.FileOutputStream fo = new java.io.FileOutputStream(f, append);
-            fo.write(text.getBytes("UTF-8"));
-            fo.flush();
-            fo.close();
-            return "已写入 " + path + "，现在 " + f.length() + " 字节" + (append ? "" : "（原内容已备份成 .bak）");
+            java.io.FileOutputStream fo = null;
+            try {
+                fo = new java.io.FileOutputStream(f, append);
+                fo.write(text.getBytes("UTF-8"));
+                fo.flush();
+                return "已写入 " + path + "，现在 " + f.length() + " 字节" + (append ? "" : "（原内容已备份成 .bak）");
+            } finally {
+                if (fo != null) {
+                    try { fo.close(); } catch (Throwable x) { }
+                }
+            }
         } catch (Throwable t) {
             return "写入失败：" + t;
         }
     }
 
     public static String head(String path, int lines) {
+        FileInputStream in = null;
         try {
             File f = new File(path);
             if (!f.exists()) {
                 return "文件不存在：" + path;
             }
-            FileInputStream in = new FileInputStream(f);
+            in = new FileInputStream(f);
             byte[] b = new byte[(int) Math.min(f.length(), 16384)];
             int r = 0;
             while (r < b.length) {
@@ -252,7 +259,6 @@ public class Files {
                 }
                 r += n;
             }
-            in.close();
             String[] ls = new String(b, 0, r, "UTF-8").split("\n");
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < ls.length && i < lines; i++) {
@@ -264,6 +270,10 @@ public class Files {
             return sb.toString();
         } catch (Throwable t) {
             return "读取失败：" + t;
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable x) { }
+            }
         }
     }
 

@@ -17,22 +17,26 @@ public class TaskStore {
     }
 
     public static void save(Context c, String task, boolean pending) {
+        FileOutputStream fo = null;
         try {
             String s = (pending ? "1" : "0") + "\n" + (task == null ? "" : task.replace("\n", " "));
-            FileOutputStream fo = new FileOutputStream(f(c), false);
+            fo = new FileOutputStream(f(c), false);
             fo.write(s.getBytes("UTF-8"));
-            fo.close();
         } catch (Throwable t) {
+        } finally {
+            if (fo != null) {
+                try { fo.close(); } catch (Throwable x) { }
+            }
         }
     }
 
     public static String[] read(Context c) {
+        FileInputStream fi = null;
         try {
-            FileInputStream fi = new FileInputStream(f(c));
+            fi = new FileInputStream(f(c));
             byte[] b = new byte[(int) Math.min(fi.available(), 4000)];
             int n = fi.read(b);
-            fi.close();
-            String s = new String(b, 0, n, "UTF-8");
+            String s = new String(b, 0, Math.max(n, 0), "UTF-8");
             int nl = s.indexOf('\n');
             if (nl < 0) {
                 return new String[]{"0", ""};
@@ -40,6 +44,10 @@ public class TaskStore {
             return new String[]{s.substring(0, nl).trim(), s.substring(nl + 1).trim()};
         } catch (Throwable t) {
             return new String[]{"0", ""};
+        } finally {
+            if (fi != null) {
+                try { fi.close(); } catch (Throwable x) { }
+            }
         }
     }
 
@@ -74,15 +82,19 @@ public class TaskStore {
         if (c == null) {
             return;
         }
+        FileOutputStream fo = null;
         try {
             String t = plan == null ? "" : plan;
             if (t.length() > 4000) {
                 t = t.substring(0, 4000);
             }
-            FileOutputStream fo = new FileOutputStream(planf(c), false);
+            fo = new FileOutputStream(planf(c), false);
             fo.write(t.getBytes("UTF-8"));
-            fo.close();
         } catch (Throwable t) {
+        } finally {
+            if (fo != null) {
+                try { fo.close(); } catch (Throwable x) { }
+            }
         }
     }
 
@@ -177,23 +189,30 @@ public class TaskStore {
     }
 
     static String rw(File f, String write) {
+        FileInputStream fi = null;
+        FileOutputStream fo = null;
         try {
             if (write == null) {
                 if (!f.exists()) {
                     return "";
                 }
-                FileInputStream fi = new FileInputStream(f);
+                fi = new FileInputStream(f);
                 byte[] b = new byte[(int) Math.min(fi.available(), 64000)];
                 int n = fi.read(b);
-                fi.close();
-                return new String(b, 0, n, "UTF-8");
+                return new String(b, 0, Math.max(n, 0), "UTF-8");
             }
-            FileOutputStream fo = new FileOutputStream(f, false);
+            fo = new FileOutputStream(f, false);
             fo.write(write.getBytes("UTF-8"));
-            fo.close();
             return write;
         } catch (Throwable t) {
             return "";
+        } finally {
+            if (fi != null) {
+                try { fi.close(); } catch (Throwable x) { }
+            }
+            if (fo != null) {
+                try { fo.close(); } catch (Throwable x) { }
+            }
         }
     }
 

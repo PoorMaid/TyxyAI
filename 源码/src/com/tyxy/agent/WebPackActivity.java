@@ -63,6 +63,7 @@ public class WebPackActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         LinearLayout root = Style.page(this);
+        setContentView(root);
         root.addView(Style.topBar(this, "网页应用打包", new Runnable() {
             @Override
             public void run() {
@@ -345,12 +346,14 @@ public class WebPackActivity extends Activity {
         if (importedIcon != null && importedIcon.isFile()) {
             return importedIcon.getAbsolutePath();
         }
+        File dir = new File(getFilesDir(), "webpack/icons");
+        dir.mkdirs();
+        File f = new File(dir, "choice_" + iconChoice + ".png");
+        int size = 192;
+        Bitmap bp = null;
+        FileOutputStream out = null;
         try {
-            File dir = new File(getFilesDir(), "webpack/icons");
-            dir.mkdirs();
-            File f = new File(dir, "choice_" + iconChoice + ".png");
-            int size = 192;
-            Bitmap bp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            bp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(bp);
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             p.setColor(ICON_COLORS[iconChoice]);
@@ -360,12 +363,19 @@ public class WebPackActivity extends Activity {
             tp.setTextSize(96);
             tp.setTextAlign(Paint.Align.CENTER);
             c.drawText(String.valueOf(firstChar(name)), size / 2f, size / 2f - (tp.descent() + tp.ascent()) / 2, tp);
-            FileOutputStream out = new FileOutputStream(f);
+            out = new FileOutputStream(f);
             bp.compress(Bitmap.CompressFormat.PNG, 100, out);
-            out.close();
+            out.flush();
             return f.getAbsolutePath();
         } catch (Throwable t) {
             return "";
+        } finally {
+            if (out != null) {
+                try { out.close(); } catch (Throwable x) { }
+            }
+            if (bp != null) {
+                bp.recycle();
+            }
         }
     }
 
@@ -445,23 +455,30 @@ public class WebPackActivity extends Activity {
             return;
         }
         if (req == REQ_ICON) {
+            FileInputStream in = null;
+            FileOutputStream out = null;
             try {
                 File src = new File(path);
                 File dir = new File(getFilesDir(), "webpack/icons");
                 dir.mkdirs();
                 File dst = new File(dir, "import.png");
-                FileInputStream in = new FileInputStream(src);
-                FileOutputStream out = new FileOutputStream(dst);
+                in = new FileInputStream(src);
+                out = new FileOutputStream(dst);
                 byte[] buf = new byte[8192];
                 int n;
                 while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                out.close();
-                in.close();
                 importedIcon = dst;
                 iconChoice = -1;
                 toast("图标已导入");
             } catch (Throwable t) {
                 toast("图标导入失败：" + t);
+            } finally {
+                if (out != null) {
+                    try { out.close(); } catch (Throwable x) { }
+                }
+                if (in != null) {
+                    try { in.close(); } catch (Throwable x) { }
+                }
             }
             return;
         }

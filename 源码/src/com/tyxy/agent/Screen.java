@@ -776,26 +776,31 @@ public class Screen {
         if (b == null) {
             return "error: 截不到屏（先确认无障碍服务开着，或系统截屏权限已给）";
         }
+        java.io.FileOutputStream o = null;
         try {
             File f = new File(p);
             File dir = f.getParentFile();
             if (dir != null && !dir.exists()) {
                 dir.mkdirs();
             }
-            java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+            o = new java.io.FileOutputStream(f);
             int q = quality <= 0 ? 90 : Math.min(quality, 100);
             if (p.toLowerCase().endsWith(".png")) {
                 b.compress(Bitmap.CompressFormat.PNG, 100, o);
             } else {
                 b.compress(Bitmap.CompressFormat.JPEG, q, o);
             }
-            o.close();
             int w = b.getWidth();
             int h = b.getHeight();
             b.recycle();
             return "已保存 " + p + "（" + w + "×" + h + "，" + (f.length() / 1024) + "KB）";
         } catch (Throwable t) {
+            try { b.recycle(); } catch (Throwable t2) { }
             return "error: 存不了 " + t;
+        } finally {
+            if (o != null) {
+                try { o.close(); } catch (Throwable x) { }
+            }
         }
     }
 
@@ -932,13 +937,19 @@ public class Screen {
                 d.mkdirs();
             }
             java.io.File f = new java.io.File(d, "shot_" + System.currentTimeMillis() + ".jpg");
-            java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
-            b.compress(Bitmap.CompressFormat.JPEG, quality, fo);
-            fo.flush();
-            fo.close();
-            String r = f.getAbsolutePath() + "|" + b.getWidth() + "x" + b.getHeight() + "|" + f.length() + "|" + rw + "x" + rh;
-            b.recycle();
-            return r;
+            java.io.FileOutputStream fo = null;
+            try {
+                fo = new java.io.FileOutputStream(f);
+                b.compress(Bitmap.CompressFormat.JPEG, quality, fo);
+                fo.flush();
+                String r = f.getAbsolutePath() + "|" + b.getWidth() + "x" + b.getHeight() + "|" + f.length() + "|" + rw + "x" + rh;
+                b.recycle();
+                return r;
+            } finally {
+                if (fo != null) {
+                    try { fo.close(); } catch (Throwable x) { }
+                }
+            }
         } catch (Throwable t) {
             try {
                 b.recycle();
@@ -979,13 +990,19 @@ public class Screen {
                 d.mkdirs();
             }
             java.io.File f = new java.io.File(d, "shot_" + System.currentTimeMillis() + ".jpg");
-            java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
-            b.compress(Bitmap.CompressFormat.JPEG, quality, fo);
-            fo.flush();
-            fo.close();
-            String r = f.getAbsolutePath() + "|" + b.getWidth() + "x" + b.getHeight() + "|" + f.length() + "|" + rw + "x" + rh;
-            b.recycle();
-            return r;
+            java.io.FileOutputStream fo = null;
+            try {
+                fo = new java.io.FileOutputStream(f);
+                b.compress(Bitmap.CompressFormat.JPEG, quality, fo);
+                fo.flush();
+                String r = f.getAbsolutePath() + "|" + b.getWidth() + "x" + b.getHeight() + "|" + f.length() + "|" + rw + "x" + rh;
+                b.recycle();
+                return r;
+            } finally {
+                if (fo != null) {
+                    try { fo.close(); } catch (Throwable x) { }
+                }
+            }
         } catch (Throwable t) {
             try {
                 b.recycle();

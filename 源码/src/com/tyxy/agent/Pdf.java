@@ -22,6 +22,8 @@ public class Pdf {
     static final int PAD = 24;
 
     public static String make(String src, String out, String text, int size) {
+        PdfDocument doc = null;
+        FileOutputStream fo = null;
         try {
             ArrayList<File> imgs = new ArrayList<File>();
             if (src != null && src.trim().length() > 0) {
@@ -75,7 +77,7 @@ public class Pdf {
             if (od != null && !od.exists()) {
                 od.mkdirs();
             }
-            PdfDocument doc = new PdfDocument();
+            doc = new PdfDocument();
             int pageNo = 0;
             int fail = 0;
             for (int i = 0; i < imgs.size(); i++) {
@@ -84,22 +86,25 @@ public class Pdf {
                     fail++;
                     continue;
                 }
-                pageNo++;
-                PdfDocument.PageInfo pi = new PdfDocument.PageInfo.Builder(W, H, pageNo).create();
-                PdfDocument.Page pg = doc.startPage(pi);
-                Canvas cv = pg.getCanvas();
-                cv.drawColor(Color.WHITE);
-                int uw = W - PAD * 2;
-                int uh = H - PAD * 2;
-                float sc = Math.min(uw / (float) bm.getWidth(), uh / (float) bm.getHeight());
-                int dw = Math.max(1, (int) (bm.getWidth() * sc));
-                int dh = Math.max(1, (int) (bm.getHeight() * sc));
-                Rect r = new Rect((W - dw) / 2, (H - dh) / 2, (W + dw) / 2, (H + dh) / 2);
-                cv.drawBitmap(bm, null, r, null);
-                doc.finishPage(pg);
-                bm.recycle();
-                if (imgs.size() > 6) {
-                    Agent.status("生成 PDF " + (i + 1) + "/" + imgs.size());
+                try {
+                    pageNo++;
+                    PdfDocument.PageInfo pi = new PdfDocument.PageInfo.Builder(W, H, pageNo).create();
+                    PdfDocument.Page pg = doc.startPage(pi);
+                    Canvas cv = pg.getCanvas();
+                    cv.drawColor(Color.WHITE);
+                    int uw = W - PAD * 2;
+                    int uh = H - PAD * 2;
+                    float sc = Math.min(uw / (float) bm.getWidth(), uh / (float) bm.getHeight());
+                    int dw = Math.max(1, (int) (bm.getWidth() * sc));
+                    int dh = Math.max(1, (int) (bm.getHeight() * sc));
+                    Rect r = new Rect((W - dw) / 2, (H - dh) / 2, (W + dw) / 2, (H + dh) / 2);
+                    cv.drawBitmap(bm, null, r, null);
+                    doc.finishPage(pg);
+                    if (imgs.size() > 6) {
+                        Agent.status("生成 PDF " + (i + 1) + "/" + imgs.size());
+                    }
+                } finally {
+                    bm.recycle();
                 }
             }
             if (hasText) {
@@ -129,11 +134,9 @@ public class Pdf {
                     doc.finishPage(pg);
                 }
             }
-            FileOutputStream fo = new FileOutputStream(dst);
+            fo = new FileOutputStream(dst);
             doc.writeTo(fo);
             fo.flush();
-            fo.close();
-            doc.close();
             File of = new File(dst);
             long sz = of.isFile() ? of.length() : 0;
             StringBuilder b = new StringBuilder();
@@ -149,6 +152,13 @@ public class Pdf {
             return b.toString();
         } catch (Throwable t) {
             return "error: 做 PDF 失败（" + t.getClass().getSimpleName() + "）" + t.getMessage();
+        } finally {
+            if (fo != null) {
+                try { fo.close(); } catch (Throwable x) { }
+            }
+            if (doc != null) {
+                try { doc.close(); } catch (Throwable x) { }
+            }
         }
     }
 
