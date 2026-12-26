@@ -182,6 +182,11 @@ public final class Crew {
             if (l.get(i).name.equalsIgnoreCase(name == null ? "" : name.trim())) {
                 l.get(i).home = h;
                 l.get(i).chat = "";
+                l.get(i).url = "";
+                l.get(i).script = "";
+                l.get(i).last = "";
+                l.get(i).said = "";
+                l.get(i).state = "idle";
                 save(c, l);
                 return "「" + l.get(i).name + "」换到：" + h;
             }

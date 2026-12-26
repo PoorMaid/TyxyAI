@@ -11604,7 +11604,7 @@ public class MainActivity extends Activity {
             appendLog("编队：开后台窗口失败 " + t);
         }
         if (v == null) {
-            finishCrew(name, false, "后台窗口没开出来（这站可能要登录/验证/打不开），没切走你当前这页", null);
+            finishCrew(name, false, "后台窗口没开出来（这站可能要登录/验证/打不开），没切走你当前这页", null, false);
             return;
         }
         job.wv = v;
@@ -12074,20 +12074,21 @@ public class MainActivity extends Activity {
             public void run() {
                 crewTraceAdd(job.name, "派活：" + CrewClips.one(job.task == null ? "" : job.task, 40));
                 if (!crewWaitScript(v, 75000L)) {
-                    finishCrew(job.name, false, "后台窗口 75 秒没把网页脚本挂上（这站可能打不开、要验证，或还在加载）", null);
+                    finishCrew(job.name, false, "后台窗口 75 秒没把网页脚本挂上（这站可能打不开、要验证，或还在加载）", null, false);
                     return;
                 }
                 String said = job.said;
+                boolean acted = false;
                 for (int round = 0; round < 6; round++) {
                     final String base = crewLast(v);
                     crewTraceAdd(job.name, "第 " + (round + 1) + " 轮发出 " + CrewClips.one(said, 36));
                     if (!crewPush(v, said, 120000L)) {
-                        finishCrew(job.name, false, "没发出去（输入框没就绪 / 被弹层挡住 / 页面在验证）", null);
+                        finishCrew(job.name, false, "没发出去（输入框没就绪 / 被弹层挡住 / 页面在验证）", null, false);
                         return;
                     }
                     String reply = crewWaitReply(v, base, 240000L);
                     if (reply == null) {
-                        finishCrew(job.name, false, "发出去了，4 分钟没等到回话（多半在长思考，回头 read 再看）", null);
+                        finishCrew(job.name, false, "发出去了，4 分钟没等到回话（多半在长思考，回头 read 再看）", null, false);
                         return;
                     }
                     crewTraceAdd(job.name, "收到回话 " + reply.length() + " 字");
@@ -12101,9 +12102,10 @@ public class MainActivity extends Activity {
                     }
                     java.util.ArrayList<Tools.Call> cs = Tools.parse(reply);
                     if (cs.size() == 0) {
-                        finishCrew(job.name, true, null, reply);
+                        finishCrew(job.name, true, null, reply, acted);
                         return;
                     }
+                    acted = true;
                     StringBuilder rb = new StringBuilder();
                     int did = 0;
                     for (int i = 0; i < cs.size() && did < 10; i++) {
@@ -12126,7 +12128,7 @@ public class MainActivity extends Activity {
                     }
                     said = rb.toString() + "\n（以上是执行结果，接着做；不需要再执行就一句话总结。）";
                 }
-                finishCrew(job.name, true, null, "（6 轮够了，先停：它一直在要工具）\n" + crewLast(v));
+                finishCrew(job.name, true, null, "（6 轮够了，先停：它一直在要工具）\n" + crewLast(v), acted);
             }
         }, "tyxy-crew");
     }
@@ -12147,14 +12149,18 @@ public class MainActivity extends Activity {
         return false;
     }
 
-    void finishCrew(final String name, final boolean ok, final String why, final String reply) {
+    void finishCrew(final String name, final boolean ok, final String why, final String reply, final boolean acted) {
         runOnUiThread(new Runnable() {
             public void run() {
                 crewJobs.remove(name);
                 if (ok) {
                     com.tyxy.agent.core.Crew.mark(MainActivity.this, name, "done", null, reply);
                     chatAdd(name, reply);
-                    chatAdd("系统", "「" + name + "」回话了（" + reply.length() + " 字），已存进编队。要全文：<crew do=\"read\" name=\"" + name + "\"/>");
+                    if (acted) {
+                        chatAdd("系统", "「" + name + "」回话了（" + reply.length() + " 字），已存进编队。要全文：<crew do=\"read\" name=\"" + name + "\"/>");
+                    } else {
+                        chatAdd("系统", "「" + name + "」只回了文字，没有发出可在本机执行的操作（它是网页 AI，命令不会自动在本机跑）。回话 " + reply.length() + " 字，已存进编队。要全文：<crew do=\"read\" name=\"" + name + "\"/>");
+                    }
                 } else {
                     com.tyxy.agent.core.Crew.mark(MainActivity.this, name, "fail", null, why);
                     chatAdd("系统", "「" + name + "」这次没成：" + why);
