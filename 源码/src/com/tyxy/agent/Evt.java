@@ -83,11 +83,18 @@ public class Evt {
     }
 
     static void write(String line) {
+        FileOutputStream fo = null;
         try {
-            FileOutputStream fo = new FileOutputStream(today(), true);
+            fo = new FileOutputStream(today(), true);
             fo.write((line + "\n").getBytes("UTF-8"));
-            fo.close();
         } catch (Throwable t) {
+        } finally {
+            if (fo != null) {
+                try {
+                    fo.close();
+                } catch (Throwable t) {
+                }
+            }
         }
     }
 
@@ -108,6 +115,7 @@ public class Evt {
     }
 
     public static String tail(int n) {
+        FileInputStream fi = null;
         try {
             File f = today();
             if (!f.exists()) {
@@ -115,11 +123,10 @@ public class Evt {
             }
             long len = f.length();
             int want = (int) Math.min(len, 80000L);
-            FileInputStream fi = new FileInputStream(f);
+            fi = new FileInputStream(f);
             fi.skip(len - want);
             byte[] b = new byte[want];
             int r = fi.read(b);
-            fi.close();
             String s = new String(b, 0, Math.max(r, 0), "UTF-8");
             String[] lines = s.split("\n");
             int from = Math.max(0, lines.length - n);
@@ -132,6 +139,13 @@ public class Evt {
             return sb.toString();
         } catch (Throwable t) {
             return "";
+        } finally {
+            if (fi != null) {
+                try {
+                    fi.close();
+                } catch (Throwable t) {
+                }
+            }
         }
     }
 
@@ -178,6 +192,8 @@ public class Evt {
     }
 
     public static String export() {
+        FileOutputStream fo = null;
+        FileInputStream fi = null;
         try {
             File d = dir();
             File[] fs = d.listFiles();
@@ -190,14 +206,14 @@ public class Evt {
                 }
             });
             File out = new File(d, "event-export.txt");
-            FileOutputStream fo = new FileOutputStream(out, false);
+            fo = new FileOutputStream(out, false);
             for (int i = 0; i < fs.length; i++) {
                 if (fs[i].getName().startsWith("event-export")) {
                     continue;
                 }
                 fo.write(("### " + fs[i].getName() + "\n").getBytes("UTF-8"));
                 byte[] b = new byte[(int) Math.min(fs[i].length(), 2000000L)];
-                FileInputStream fi = new FileInputStream(fs[i]);
+                fi = new FileInputStream(fs[i]);
                 int r = fi.read(b);
                 fi.close();
                 fo.write(b, 0, Math.max(r, 0));
@@ -207,6 +223,13 @@ public class Evt {
             return out.getAbsolutePath();
         } catch (Throwable t) {
             return "";
+        } finally {
+            if (fi != null) {
+                try { fi.close(); } catch (Throwable t) { }
+            }
+            if (fo != null) {
+                try { fo.close(); } catch (Throwable t) { }
+            }
         }
     }
 

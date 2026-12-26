@@ -835,6 +835,7 @@ public class MainActivity extends Activity {
             tabViews.get(k).setVisibility(k == i ? View.VISIBLE : View.GONE);
         }
         bw = v;
+        hideErrPanel();
         String u = v.getUrl();
         webUrlNow = u == null ? "" : u;
         if (webAddr != null) {
@@ -23044,7 +23045,29 @@ public class MainActivity extends Activity {
     }
 
     void toastMsg(String s) {
+        if (s == null || s.length() == 0) {
+            return;
+        }
+        if (onMain()) {
+            showToast(s);
+            return;
+        }
+        final String t = s;
         try {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    showToast(t);
+                }
+            });
+        } catch (Throwable x) {
+        }
+    }
+
+    void showToast(String s) {
+        try {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
             android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show();
         } catch (Throwable t) {
         }
@@ -23576,6 +23599,20 @@ public class MainActivity extends Activity {
                 if (wv != null) {
                     wv.destroy();
                 }
+            } catch (Throwable t) {
+            }
+            try {
+                for (int i = 0; i < tabViews.size(); i++) {
+                    WebView vv = tabViews.get(i);
+                    if (vv != null) {
+                        try {
+                            vv.destroy();
+                        } catch (Throwable t) {
+                        }
+                    }
+                }
+                tabViews.clear();
+                bw = null;
             } catch (Throwable t) {
             }
         } else {
