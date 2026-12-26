@@ -225,6 +225,9 @@ public class SelfTest {
         ok(r, "泄露章节被剥离", lc.indexOf("BUDGET") < 0 && lc.indexOf("CAPABILITIES") < 0 && lc.indexOf("shows today") < 0, lc);
         ok(r, "工具标签保留", lc.indexOf("<rate/>") >= 0, lc);
         ok(r, "中文收尾保留", lc.indexOf("我已经看完结果了") >= 0, lc);
+        String bare = "BUDGET\nshell exec · file read\n好了。";
+        String bc = ReplyClean.display(bare);
+        ok(r, "裸大写内部标题被剥离", bc.indexOf("BUDGET") < 0 && bc.indexOf("shell exec") < 0 && bc.indexOf("好了") >= 0, bc);
         ok(r, "正常中文回复不丢", "我已经把文件复制好了，在下载目录。".equals(ReplyClean.display("我已经把文件复制好了，在下载目录。")), ReplyClean.display("我已经把文件复制好了，在下载目录。"));
         ok(r, "纯英文规则句清空", ReplyClean.display("You are the brain of an AI terminal.").length() == 0, ReplyClean.display("You are the brain of an AI terminal."));
         String fence = "```\n## BUDGET\nrule line inside code\n```\n好了。";

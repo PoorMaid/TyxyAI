@@ -66,6 +66,10 @@ public final class ReplyClean {
             Matcher m = HEADING.matcher(t);
             boolean heading = m.matches();
             boolean known = heading && SECTIONS.contains(norm(m.group(1)));
+            if (!known && !hasChinese(t) && t.length() > 0 && t.length() < 40
+                    && !t.contains(".") && SECTIONS.contains(norm(t))) {
+                known = true;
+            }
             if (known) {
                 dropping = true;
                 continue;

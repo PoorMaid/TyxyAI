@@ -38,12 +38,27 @@ public class ApkProv extends ContentProvider {
     }
 
     public ParcelFileDescriptor openFile(Uri u, String mode) throws FileNotFoundException {
-        String n = u.getLastPathSegment();
+        String n = u == null ? null : u.getLastPathSegment();
+        if (n == null || n.length() == 0) {
+            throw new FileNotFoundException("缺少文件名");
+        }
+        if (n.indexOf('/') >= 0 || n.indexOf('\\') >= 0 || n.indexOf("..") >= 0) {
+            throw new FileNotFoundException("非法文件名");
+        }
         File d = new File(getContext().getCacheDir(), "apk");
         if (!d.exists()) {
             d.mkdirs();
         }
         File f = new File(d, n);
+        try {
+            File base = d.getCanonicalFile();
+            File real = f.getCanonicalFile();
+            if (!real.getPath().startsWith(base.getPath() + File.separator)) {
+                throw new FileNotFoundException("越界路径");
+            }
+        } catch (Throwable t) {
+            throw new FileNotFoundException("路径校验失败");
+        }
         return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
     }
 }
