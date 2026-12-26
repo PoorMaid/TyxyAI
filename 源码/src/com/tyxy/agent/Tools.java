@@ -2600,7 +2600,7 @@ public class Tools {
                         sk = xs + "," + ys + (kd.length() > 0 ? ("," + kd) : "");
                     }
                 }
-                return wrap("site", "do=" + sd, Agent.UI.siteTool(sd, attr(c.attrs, "name"), sk));
+                return wrap("site", "do=" + sd, Agent.UI.siteTool(sd, attr(c.attrs, "name"), sk, attr(c.attrs, "ids")));
             }
             if (c.name.equals("script")) {
                 if (Agent.UI == null) {
@@ -2615,7 +2615,8 @@ public class Tools {
                         attr(c.attrs, "id"), attr(c.attrs, "part"), tx,
                         attr(c.attrs, "host"), attr(c.attrs, "name"), attr(c.attrs, "desc"),
                         attr(c.attrs, "start"), attr(c.attrs, "len"), attr(c.attrs, "file"),
-                        attr(c.attrs, "version"), attr(c.attrs, "author"), attr(c.attrs, "upurl"), attr(c.attrs, "sites"));
+                        attr(c.attrs, "version"), attr(c.attrs, "author"), attr(c.attrs, "upurl"), attr(c.attrs, "sites"),
+                        attr(c.attrs, "ids"));
                 return wrap("script", "do=" + sd, r);
             }
             if (c.name.equals("box")) {
@@ -4789,6 +4790,18 @@ public class Tools {
             if (d4.equals("del") || d4.equals("remove")) {
                 return "删脚本集；绑它的站点自动回基础脚本，基础集不能删";
             }
+            if (d4.equals("clone") || d4.equals("copy")) {
+                return "把已有集整集复制成一份自建副本，name 给副本名";
+            }
+            if (d4.equals("delmany") || d4.equals("rmany")) {
+                return "批量删除：ids=\"集1,集2\"，只读基础/专用集自动跳过";
+            }
+            if (d4.equals("bindmany") || d4.equals("mountmany")) {
+                return "批量挂载：ids=\"集1,集2\"，每个集挂到它配置的全部适用站";
+            }
+            if (d4.equals("copypart") || d4.equals("pastepart")) {
+                return "片段跨集复制：id=源集，ids=目标集，part=agent/webcore，file=片段名";
+            }
             return "脚本集管理（站点档案和注入脚本分开存，一个站绑一个集，集内多个脚本文件 + config.json）";
         }
         if (c.name.equals("webapp")) {
@@ -4975,6 +4988,12 @@ public class Tools {
             }
             if (d0.equals("best")) {
                 return "按台账挑一个最能用的站并切过去（优先本机真收到过回复、其次免费直连、再次体检通过）；key=\"0\" 只给建议不切";
+            }
+            if (d0.equals("favmany") || d0.equals("favaddmany")) {
+                return "批量收藏常用站：ids=\"站名1,站名2\"，已收藏的不重复加";
+            }
+            if (d0.equals("delfavmany") || d0.equals("unfavmany")) {
+                return "批量移出常用站：ids=\"站名1,站名2\"";
             }
             if (d0.equals("keys")) {
                 return "按站点列本机存档";

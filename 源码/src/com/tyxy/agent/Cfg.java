@@ -323,6 +323,43 @@ public class Cfg {
         p(c).edit().putString("favs", a.toString()).apply();
     }
 
+    public static int favAddMany(Context c, java.util.List<String[]> items) {
+        int n = 0;
+        if (items == null) {
+            return 0;
+        }
+        for (int i = 0; i < items.size(); i++) {
+            String[] it = items.get(i);
+            if (it == null || it.length < 2 || it[1] == null) {
+                continue;
+            }
+            boolean had = favHas(c, it[1]);
+            favAdd(c, it[0], it[1]);
+            if (!had) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    public static int favDelMany(Context c, java.util.List<String> homes) {
+        int n = 0;
+        if (homes == null) {
+            return 0;
+        }
+        for (int i = 0; i < homes.size(); i++) {
+            String h = homes.get(i);
+            if (h == null || h.trim().length() == 0) {
+                continue;
+            }
+            if (favHas(c, h)) {
+                favDel(c, h);
+                n++;
+            }
+        }
+        return n;
+    }
+
     public static String siteNote(Context c, String host) {
         if (host == null || host.trim().length() == 0) {
             return "";

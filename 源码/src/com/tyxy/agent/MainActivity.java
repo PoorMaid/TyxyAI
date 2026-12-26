@@ -4195,6 +4195,10 @@ public class MainActivity extends Activity {
                 new String[]{"打开设置"},
                 new Runnable[]{ new Runnable() { public void run() { settingsPage(); } } },
                 new boolean[]{true}));
+        cards.add(new Sheet.Card("常用站批量管理", "批量收藏、批量移出常用站，一次勾选多个",
+                new String[]{"批量管理"},
+                new Runnable[]{ new Runnable() { public void run() { siteBatchDlg(); } } },
+                new boolean[]{true}));
         if (fav.size() > 0) {
             cards.add(new Sheet.Card("我的常用站 · " + fav.size(), ""));
             for (int i = 0; i < fav.size(); i++) {
@@ -4999,6 +5003,106 @@ public class MainActivity extends Activity {
         });
     }
 
+    void siteBatchDlg() {
+        final java.util.ArrayList<Site> all = new java.util.ArrayList<Site>();
+        for (Site s : Site.all()) {
+            all.add(s);
+        }
+        java.util.ArrayList<String[]> fav = Cfg.favList(this);
+        for (int fi = 0; fi < fav.size(); fi++) {
+            String[] f = fav.get(fi);
+            boolean found = false;
+            for (Site s : all) {
+                if (s.home != null && s.home.equalsIgnoreCase(f[1])) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                all.add(new Site(f[0], f[1], "custom"));
+            }
+        }
+        final int n = all.size();
+        final String[] items = new String[n];
+        final boolean[] state = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            Site s = all.get(i);
+            boolean on = Cfg.favHas(this, s.home);
+            state[i] = on;
+            items[i] = s.name + "\n" + Site.host(s.home) + (on ? "　· 已收藏" : "");
+        }
+        final java.util.ArrayList<String[]> picked = new java.util.ArrayList<String[]>();
+        Runnable refresh = new Runnable() {
+            public void run() {
+                picked.clear();
+                for (int i = 0; i < n; i++) {
+                    if (state[i]) {
+                        picked.add(new String[]{all.get(i).name, all.get(i).home});
+                    }
+                }
+            }
+        };
+        final android.app.Dialog[] dh = new android.app.Dialog[1];
+        Runnable fill = new Runnable() {
+            public void run() {
+                if (dh[0] != null && dh[0].isShowing()) {
+                    dh[0].dismiss();
+                }
+                for (int i = 0; i < n; i++) {
+                    state[i] = true;
+                }
+                siteBatchDlg();
+            }
+        };
+        Runnable clear = new Runnable() {
+            public void run() {
+                if (dh[0] != null && dh[0].isShowing()) {
+                    dh[0].dismiss();
+                }
+                siteBatchDlg();
+            }
+        };
+        Runnable addSel = new Runnable() {
+            public void run() {
+                refresh.run();
+                if (picked.size() == 0) {
+                    toastMsg("先勾选要收藏的站");
+                    return;
+                }
+                int k = Cfg.favAddMany(MainActivity.this, picked);
+                toastMsg("已收藏 " + k + " 个到常用站");
+                if (dh[0] != null && dh[0].isShowing()) {
+                    dh[0].dismiss();
+                }
+                siteDlg();
+            }
+        };
+        Runnable delSel = new Runnable() {
+            public void run() {
+                refresh.run();
+                if (picked.size() == 0) {
+                    toastMsg("先勾选要移出的站");
+                    return;
+                }
+                java.util.ArrayList<String> homes = new java.util.ArrayList<String>();
+                for (int i = 0; i < picked.size(); i++) {
+                    homes.add(picked.get(i)[1]);
+                }
+                int k = Cfg.favDelMany(MainActivity.this, homes);
+                toastMsg("已移出 " + k + " 个常用站");
+                if (dh[0] != null && dh[0].isShowing()) {
+                    dh[0].dismiss();
+                }
+                siteDlg();
+            }
+        };
+        dh[0] = Sheet.multi(this, "批量管理常用站", "勾选站点批量收藏或移出常用站；内置站与自定义站都在这里。",
+                items, null, state, refresh,
+                new String[]{"全选", "清空", "收藏所选", "移出所选"},
+                new Runnable[]{fill, clear, addSel, delSel},
+                new boolean[]{false, false, true, false});
+    }
+
     void favMenu(final String name, final String home) {
         String[] items = {"切到这一站", "详细操作（校准 / 脚本集 / 收藏管理）", "从常用站移除"};
         Sheet.list(this, "★ " + name + "　" + Site.host(home), home, items, new DialogInterface.OnClickListener() {
@@ -5029,7 +5133,7 @@ public class MainActivity extends Activity {
     }
 
     String scriptTool(String d, String id, String part, String text, String host, String name, String desc,
-            String start, String len, String file, String version, String author, String upUrl, String sites) {
+            String start, String len, String file, String version, String author, String upUrl, String sites, String ids) {
         if (d == null) {
             d = "list";
         }
@@ -5041,6 +5145,43 @@ public class MainActivity extends Activity {
         }
         if (d.equals("updateall") || d.equals("update-all") || d.equals("refreshall")) {
             String r = com.tyxy.agent.core.ScriptPool.updateAll(this);
+            repool();
+            return r;
+        }
+        java.util.List<String> pidList = new java.util.ArrayList<String>();
+        String rawIds = ids == null ? "" : ids.trim();
+        if (rawIds.length() == 0) {
+            rawIds = id == null ? "" : id.trim();
+        }
+        String[] idArr = rawIds.split("[,，\\s]+");
+        for (int ii = 0; ii < idArr.length; ii++) {
+            String s = idArr[ii].trim();
+            if (s.length() > 0 && !pidList.contains(s)) {
+                pidList.add(s);
+            }
+        }
+        if (d.equals("delmany") || d.equals("rmany") || d.equals("delall")) {
+            if (pidList.size() == 0) {
+                return "批量删除要带 ids=\"集1,集2\"";
+            }
+            String r = com.tyxy.agent.core.ScriptPool.removeMany(this, pidList);
+            repool();
+            return r;
+        }
+        if (d.equals("bindmany") || d.equals("mountmany") || d.equals("bindallmany")) {
+            if (pidList.size() == 0) {
+                return "批量挂载要带 ids=\"集1,集2\"";
+            }
+            String r = com.tyxy.agent.core.ScriptPool.bindAllMany(this, pidList);
+            repool();
+            return r;
+        }
+        if (d.equals("copypart") || d.equals("pastepart")) {
+            String dst = ids == null ? "" : ids.trim();
+            if (dst.length() == 0) {
+                return "复制片段要带 ids=\"目标集\"，id=\"源集\"";
+            }
+            String r = com.tyxy.agent.core.ScriptPool.copyPart(this, id == null ? "" : id.trim(), part, file, dst);
             repool();
             return r;
         }
@@ -5211,7 +5352,7 @@ public class MainActivity extends Activity {
             com.tyxy.agent.core.ScriptPool.setMeta(this, pid, name, desc, version, author, upUrl, sites);
             return "已存集元信息：" + pid;
         }
-        return "script 动作不认识：" + d + "（list/new/clone/rename/desc/del/listparts/read/write/append/delpart/bind/bound/bindall/unbind/update/meta/official/updateall）";
+        return "script 动作不认识：" + d + "（list/new/clone/rename/desc/del/listparts/read/write/append/delpart/bind/bound/bindall/unbind/update/meta/official/updateall/delmany/bindmany/copypart）";
     }
 
     String partOf(String p) {
@@ -5425,7 +5566,7 @@ public class MainActivity extends Activity {
         final java.util.List<Sheet.Card> cards = new java.util.ArrayList<Sheet.Card>();
         cards.add(new Sheet.Card("脚本集 · " + l.size() + " 个",
                 "站点和脚本集分开存：一个站点绑一个集，集可被多个站共用；集被删掉，绑定它的站点自动回基础脚本。",
-                new String[]{"全部更新", "拉取官方集", "新建脚本集"},
+                new String[]{"全部更新", "拉取官方集", "批量管理", "新建脚本集"},
                 new Runnable[]{
                         new Runnable() { public void run() {
                             com.tyxy.agent.core.Pool.bg(new Runnable() {
@@ -5450,9 +5591,10 @@ public class MainActivity extends Activity {
                                 }
                             }, "tyxy-pool-official");
                         } },
+                        new Runnable() { public void run() { scriptPoolBatchDlg(); } },
                         new Runnable() { public void run() { scriptPoolNew(); } }
                 },
-                new boolean[]{false, false, true}));
+                new boolean[]{false, false, false, true}));
         for (int i = 0; i < l.size(); i++) {
             final com.tyxy.agent.core.ScriptPool.Meta m = l.get(i);
             StringBuilder sitesTag = new StringBuilder();
@@ -5564,6 +5706,105 @@ public class MainActivity extends Activity {
             cards.add(c);
         }
         Sheet.cards(this, "脚本集（网页注入脚本集）", "点卡片看全部片段与高级操作，按钮直接操作。", cards);
+    }
+
+    void scriptPoolBatchDlg() {
+        final java.util.List<com.tyxy.agent.core.ScriptPool.Meta> l = com.tyxy.agent.core.ScriptPool.list(this);
+        final int n = l.size();
+        final String[] items = new String[n];
+        final boolean[] disabled = new boolean[n];
+        final boolean[] state = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            com.tyxy.agent.core.ScriptPool.Meta m = l.get(i);
+            String tag = m.base ? "内置兜底" : (m.builtin ? "站点专用" : (m.official ? "官方" : "自建"));
+            String sub = (m.agentLines > 0 ? "对话 " + m.agentLines + " 行 · 浏览 " + m.webcoreLines + " 行" : "通用脚本")
+                    + (m.bound > 0 ? " · 绑 " + m.bound + " 站" : "");
+            items[i] = m.name + "（" + tag + "）\n" + sub;
+            disabled[i] = m.base || m.builtin;
+            state[i] = false;
+        }
+        final java.util.ArrayList<String> selected = new java.util.ArrayList<String>();
+        final android.app.Dialog[] dh = new android.app.Dialog[1];
+        Runnable refresh = new Runnable() {
+            public void run() {
+                selected.clear();
+                for (int i = 0; i < n; i++) {
+                    if (!disabled[i] && state[i]) {
+                        selected.add(l.get(i).id);
+                    }
+                }
+            }
+        };
+        Runnable fill = new Runnable() {
+            public void run() {
+                if (dh[0] != null && dh[0].isShowing()) {
+                    dh[0].dismiss();
+                }
+                for (int i = 0; i < n; i++) {
+                    state[i] = !disabled[i];
+                }
+                scriptPoolBatchDlg();
+            }
+        };
+        Runnable clear = new Runnable() {
+            public void run() {
+                if (dh[0] != null && dh[0].isShowing()) {
+                    dh[0].dismiss();
+                }
+                scriptPoolBatchDlg();
+            }
+        };
+        Runnable bindSel = new Runnable() {
+            public void run() {
+                refresh.run();
+                if (selected.size() == 0) {
+                    toastMsg("先勾选要挂载的自建集");
+                    return;
+                }
+                com.tyxy.agent.core.Pool.bg(new Runnable() {
+                    public void run() {
+                        final String r = com.tyxy.agent.core.ScriptPool.bindAllMany(MainActivity.this, selected);
+                        runOnUiThread(new Runnable() {
+                            public void run() {
+                                if (dh[0] != null && dh[0].isShowing()) {
+                                    dh[0].dismiss();
+                                }
+                                Sheet.info(MainActivity.this, "批量挂载", r);
+                                repool();
+                                scriptPoolDlg();
+                            }
+                        });
+                    }
+                }, "tyxy-pool-batch-bind");
+            }
+        };
+        Runnable delSel = new Runnable() {
+            public void run() {
+                refresh.run();
+                if (selected.size() == 0) {
+                    toastMsg("先勾选要删的自建集");
+                    return;
+                }
+                Sheet.confirm(MainActivity.this, "批量删除 " + selected.size() + " 个脚本集",
+                        "删了之后，绑这些集的站点会自动回到基础脚本，内容一并清掉，不能恢复。确认删？", "删",
+                        new Sheet.Go() {
+                            public void run() {
+                                String r = com.tyxy.agent.core.ScriptPool.removeMany(MainActivity.this, selected);
+                                if (dh[0] != null && dh[0].isShowing()) {
+                                    dh[0].dismiss();
+                                }
+                                toastMsg(r);
+                                repool();
+                                scriptPoolDlg();
+                            }
+                        });
+            }
+        };
+        dh[0] = Sheet.multi(this, "批量管理脚本集", "勾选自建集可批量挂载或删除；基础集/站点专用集只读，不可选。",
+                items, disabled, state, refresh,
+                new String[]{"全选", "清空", "挂载所选", "删除所选"},
+                new Runnable[]{fill, clear, bindSel, delSel},
+                new boolean[]{false, false, true, false});
     }
 
     void scriptPoolItemDlg(final String id) {
@@ -10361,7 +10602,50 @@ public class MainActivity extends Activity {
     }
 
     public String siteTool(String d, String name, String key) {
+        return siteTool(d, name, key, "");
+    }
+
+    public String siteTool(String d, String name, String key, String ids) {
         String k = d == null ? "" : d.trim().toLowerCase();
+        java.util.List<String> idTok = new java.util.ArrayList<String>();
+        String rawIds = ids == null ? "" : ids.trim();
+        if (rawIds.length() == 0) {
+            rawIds = name == null ? "" : name.trim();
+        }
+        String[] idArr = rawIds.split("[,，\\s]+");
+        for (int ii = 0; ii < idArr.length; ii++) {
+            String t = idArr[ii].trim();
+            if (t.length() > 0 && !idTok.contains(t)) {
+                idTok.add(t);
+            }
+        }
+        if (k.equals("favmany") || k.equals("favaddmany") || k.equals("favmanyadd")) {
+            java.util.List<String[]> items = resolveSiteTokens(idTok);
+            if (items.size() == 0) {
+                return "没匹配到站点：用 ids=\"站名1,站名2\"";
+            }
+            int n = Cfg.favAddMany(this, items);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < items.size(); i++) {
+                if (i > 0) {
+                    sb.append("、");
+                }
+                sb.append(items.get(i)[0]);
+            }
+            return "已收藏 " + n + " 个到常用站：" + sb;
+        }
+        if (k.equals("delfavmany") || k.equals("unfavmany") || k.equals("favdelmany")) {
+            java.util.List<String[]> items = resolveSiteTokens(idTok);
+            if (items.size() == 0) {
+                return "没匹配到站点：用 ids=\"站名1,站名2\"";
+            }
+            java.util.ArrayList<String> homes = new java.util.ArrayList<String>();
+            for (int i = 0; i < items.size(); i++) {
+                homes.add(items.get(i)[1]);
+            }
+            int n = Cfg.favDelMany(this, homes);
+            return "已移出 " + n + " 个常用站";
+        }
         if (k.equals("open")) {
             String nm = name == null ? "" : name.trim();
             if (nm.length() == 0) {
@@ -16266,6 +16550,36 @@ public class MainActivity extends Activity {
             }
         }
         return null;
+    }
+
+    java.util.List<String[]> resolveSiteTokens(java.util.List<String> tokens) {
+        java.util.List<String[]> out = new java.util.ArrayList<String[]>();
+        if (tokens == null) {
+            return out;
+        }
+        for (int i = 0; i < tokens.size(); i++) {
+            String q = tokens.get(i);
+            if (q == null || q.trim().length() == 0) {
+                continue;
+            }
+            Site s = siteByName(q);
+            if (s != null) {
+                out.add(new String[]{s.name, s.home});
+                continue;
+            }
+            boolean found = false;
+            for (String[] f : Cfg.favList(this)) {
+                if (f[1] != null && (f[1].equalsIgnoreCase(q) || Site.host(f[1]).equalsIgnoreCase(q))) {
+                    out.add(new String[]{f[0], f[1]});
+                    found = true;
+                    break;
+                }
+            }
+            if (!found && q.startsWith("http")) {
+                out.add(new String[]{Site.host(q), q});
+            }
+        }
+        return out;
     }
 
     void relayPickDlg(final String scope) {

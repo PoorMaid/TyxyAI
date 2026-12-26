@@ -435,6 +435,98 @@ public class Sheet {
         return d;
     }
 
+    public static Dialog multi(final Activity a, String title, String note, final String[] items,
+            final boolean[] disabled, final boolean[] state, final Runnable onChanged,
+            final String[] barLabels, final Runnable[] barActs, final boolean[] barPrim) {
+        if (bg(a, new Runnable() {
+            public void run() {
+                multi(a, title, note, items, disabled, state, onChanged, barLabels, barActs, barPrim);
+            }
+        })) {
+            return null;
+        }
+        if (items == null || items.length == 0) {
+            return null;
+        }
+        final Dialog d = base(a);
+        if (d == null) {
+            return null;
+        }
+        LinearLayout root = shell(a);
+        View gv = grip(a, root);
+        LinearLayout hv = title(a, root, title, note);
+        ScrollView sv = new ScrollView(a);
+        sv.setVerticalScrollBarEnabled(false);
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(box, new ViewGroup.LayoutParams(-1, -2));
+        root.addView(sv, new LinearLayout.LayoutParams(-1, -2));
+        for (int i = 0; i < items.length; i++) {
+            final int idx = i;
+            final boolean off = disabled != null && idx < disabled.length && disabled[idx];
+            final LinearLayout row = new LinearLayout(a);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            final TextView mark = new TextView(a);
+            mark.setTextSize(14f);
+            mark.setPadding(Style.dp(a, 4), 0, Style.dp(a, 10), 0);
+            final TextView label = Style.label(a, items[idx], 13.5f, off ? Style.SUB : Style.TXT);
+            label.setLineSpacing(Style.dp(a, 2), 1f);
+            row.addView(mark);
+            row.addView(label);
+            final Runnable paint = new Runnable() {
+                public void run() {
+                    boolean on = state != null && state[idx];
+                    mark.setText(on ? "✓" : "□");
+                    mark.setTextColor(off ? Style.SUB : (on ? Style.ACC : Style.SUB));
+                    row.setBackground(on ? Style.round(0x1C3DDC97, Style.dp(a, 14), Style.dp(a, 1), 0x333DDC97)
+                            : Style.round(0x00000000, Style.dp(a, 14), 0, 0));
+                }
+            };
+            paint.run();
+            row.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View x) {
+                    if (off) {
+                        return;
+                    }
+                    if (state != null) {
+                        state[idx] = !state[idx];
+                    }
+                    paint.run();
+                    if (onChanged != null) {
+                        onChanged.run();
+                    }
+                }
+            });
+            Style.press(row);
+            box.addView(row, Style.lp(-1, -2, 0, idx == 0 ? Style.dp(a, 2) : Style.dp(a, 2), 0, 0));
+        }
+        if (barLabels != null && barActs != null && barLabels.length == barActs.length) {
+            LinearLayout bar = new LinearLayout(a);
+            bar.setOrientation(LinearLayout.HORIZONTAL);
+            bar.setPadding(0, Style.dp(a, 10), 0, 0);
+            for (int k = 0; k < barLabels.length; k++) {
+                final Runnable r = barActs[k];
+                boolean prim = barPrim != null && k < barPrim.length && barPrim[k];
+                TextView b = Style.button(a, barLabels[k], prim);
+                b.setTextSize(12f);
+                b.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View x) {
+                        if (r != null) {
+                            r.run();
+                        }
+                    }
+                });
+                Style.press(b);
+                bar.addView(b, Style.lpw(0, -2, 0, 0, k == barLabels.length - 1 ? 0 : Style.dp(a, 8), 0, 1f));
+            }
+            root.addView(bar, Style.lp(-1, -2, 0, 0, 0, 0));
+        }
+        cancelRow(a, root, d);
+        show(a, d, root, sv, box, gv, hv);
+        return d;
+    }
+
     public static Dialog list(final Activity a, String title, String[] items, int cur, final Cb cb) {
         return list(a, title, "", items, cur, cb);
     }

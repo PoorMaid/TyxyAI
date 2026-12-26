@@ -718,6 +718,77 @@ public final class ScriptPool {
         }
     }
 
+    public static synchronized String removeMany(Context c, List<String> ids) {
+        if (c == null || ids == null) {
+            return "没有要删的集";
+        }
+        int ok = 0;
+        int skip = 0;
+        StringBuilder skipNames = new StringBuilder();
+        for (int i = 0; i < ids.size(); i++) {
+            String id = ids.get(i);
+            if (id == null || id.trim().length() == 0) {
+                continue;
+            }
+            if (BASE.equals(id) || isBuiltinId(id) || !exists(c, id)) {
+                skip++;
+                continue;
+            }
+            remove(c, id);
+            ok++;
+        }
+        StringBuilder b = new StringBuilder();
+        b.append("已删除 ").append(ok).append(" 个脚本集");
+        if (skip > 0) {
+            b.append("；基础集/专用集/不存在，跳过 ").append(skip).append(" 个");
+        }
+        return b.toString();
+    }
+
+    public static String bindAllMany(Context c, List<String> ids) {
+        if (c == null || ids == null) {
+            return "没有要挂载的集";
+        }
+        StringBuilder b = new StringBuilder();
+        int n = 0;
+        for (int i = 0; i < ids.size(); i++) {
+            String id = ids.get(i);
+            if (id == null || id.trim().length() == 0 || !exists(c, id)) {
+                continue;
+            }
+            String r = bindAll(c, id);
+            if (b.length() > 0) {
+                b.append("\n");
+            }
+            b.append(r);
+            n++;
+        }
+        return n == 0 ? "没有可挂载的集" : b.toString();
+    }
+
+    public static synchronized String copyPart(Context c, String srcId, String part, String file, String dstId) {
+        if (c == null || srcId == null || dstId == null) {
+            return "源集和目标集都要给";
+        }
+        if (BASE.equals(dstId) || isBuiltinId(dstId) || !exists(c, dstId)) {
+            return "目标集是只读基础/专用集，先复制成自建集再粘";
+        }
+        if (!exists(c, srcId)) {
+            return "源集不存在：" + srcId;
+        }
+        String p = "webcore".equals(part) ? "webcore" : "agent";
+        String fn = safePartFile(file);
+        if (fn.length() == 0) {
+            return "片段名不合法（字母数字 _.-，≤60）";
+        }
+        String body = readPartFile(c, srcId, p, fn);
+        if (body.length() == 0) {
+            return "源集里没有这个片段：" + fn;
+        }
+        boolean ok = writePartFile(c, dstId, p, fn, body);
+        return ok ? "已把 " + fn + " 复制到目标集" : "写入失败";
+    }
+
     private static JSONObject bindObj(Context c) {
         try {
             return new JSONObject(com.tyxy.agent.Cfg.scriptBindJson(c));
