@@ -22977,6 +22977,7 @@ public class MainActivity extends Activity {
         final boolean[] replied = new boolean[]{false};
         final String question = q == null ? "" : q;
         final String[] options = opts;
+        final android.app.AlertDialog[] dlgBox = new android.app.AlertDialog[1];
         runOnUiThread(new Runnable() {
             public void run() {
                 if (isFinishing() || isDestroyed()) {
@@ -23015,8 +23016,10 @@ public class MainActivity extends Activity {
                     edLp.topMargin = dp(10);
                     root.addView(ed, edLp);
 
-                    if (options != null) {
-                        for (int i = 0; i < options.length && i < 4; i++) {
+                    if (options != null && options.length > 0) {
+                        android.widget.LinearLayout optsBox = new android.widget.LinearLayout(MainActivity.this);
+                        optsBox.setOrientation(android.widget.LinearLayout.VERTICAL);
+                        for (int i = 0; i < options.length && i < 6; i++) {
                             final String opt = options[i];
                             if (opt == null || opt.trim().length() == 0) {
                                 continue;
@@ -23035,13 +23038,22 @@ public class MainActivity extends Activity {
                             bp.topMargin = dp(8);
                             b.setOnClickListener(new View.OnClickListener() {
                                 public void onClick(View v) {
+                                    if (dlgBox[0] != null) {
+                                        try { dlgBox[0].dismiss(); } catch (Throwable ignore) {}
+                                    }
                                     box[0] = opt.trim();
                                     replied[0] = true;
                                     l.countDown();
                                 }
                             });
-                            root.addView(b, bp);
+                            optsBox.addView(b, bp);
                         }
+                        android.widget.ScrollView osv = new android.widget.ScrollView(MainActivity.this);
+                        osv.setFillViewport(true);
+                        osv.addView(optsBox, new LinearLayout.LayoutParams(-1, -2));
+                        LinearLayout.LayoutParams svLp = new LinearLayout.LayoutParams(-1, dp(196));
+                        svLp.topMargin = dp(10);
+                        root.addView(osv, svLp);
                     }
 
                     android.widget.LinearLayout bar = new android.widget.LinearLayout(MainActivity.this);
@@ -23056,6 +23068,9 @@ public class MainActivity extends Activity {
                     skip.setPadding(dp(12), dp(9), dp(12), dp(9));
                     skip.setOnClickListener(new View.OnClickListener() {
                         public void onClick(View v) {
+                            if (dlgBox[0] != null) {
+                                try { dlgBox[0].dismiss(); } catch (Throwable ignore) {}
+                            }
                             replied[0] = true;
                             l.countDown();
                         }
@@ -23072,6 +23087,9 @@ public class MainActivity extends Activity {
                     ok.setBackground(okBg);
                     ok.setOnClickListener(new View.OnClickListener() {
                         public void onClick(View v) {
+                            if (dlgBox[0] != null) {
+                                try { dlgBox[0].dismiss(); } catch (Throwable ignore) {}
+                            }
                             box[0] = ed.getText().toString().trim();
                             replied[0] = true;
                             l.countDown();
@@ -23090,6 +23108,7 @@ public class MainActivity extends Activity {
                                 }
                             })
                             .show();
+                    dlgBox[0] = dlg;
                     try {
                         dlg.getWindow().setBackgroundDrawable(rootBg);
                     } catch (Throwable t) {

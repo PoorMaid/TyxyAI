@@ -634,7 +634,11 @@ public class Gadgets {
                     int r = numOr(ps[2], cw, cw);
                     int b = numOr(ps[3], ch, ch);
                     if (r > l && b > tp && l >= 0 && tp >= 0 && r <= cw && b <= ch) {
-                        step = Bitmap.createBitmap(step, l, tp, r - l, b - tp);
+                        Bitmap cropped = Bitmap.createBitmap(step, l, tp, r - l, b - tp);
+                        if (step != bm) {
+                            step.recycle();
+                        }
+                        step = cropped;
                     }
                 }
             }
@@ -674,8 +678,12 @@ public class Gadgets {
             int qq = q <= 0 ? 85 : Math.min(100, q);
             step.compress(cf, qq, bo);
             FileOutputStream fo = new FileOutputStream(of);
-            fo.write(bo.toByteArray());
-            fo.close();
+            try {
+                fo.write(bo.toByteArray());
+                fo.flush();
+            } finally {
+                fo.close();
+            }
             String res = "原图 " + ow + "x" + oh + " " + size(src.length()) + "\n"
                     + "输出 " + step.getWidth() + "x" + step.getHeight() + " " + size(of.length()) + "\n" + of.getAbsolutePath();
             if (step != bm) {
@@ -707,6 +715,9 @@ public class Gadgets {
 
     public static String dl(Context c, String url, String path, int maxMb) {
         HttpURLConnection conn = null;
+        java.io.InputStream in = null;
+        java.io.FileOutputStream fo = null;
+        File of = null;
         try {
             if (url == null || url.trim().length() == 0) {
                 return "error: 要 url=\"https://…\"";
@@ -730,7 +741,7 @@ public class Gadgets {
             } else if (dir.trim().endsWith("/")) {
                 dir = dir.trim() + name;
             }
-            File of = new File(dir.trim());
+            of = new File(dir.trim());
             if (of.getParentFile() != null && !of.getParentFile().exists()) {
                 of.getParentFile().mkdirs();
             }
@@ -748,8 +759,8 @@ public class Gadgets {
             if (len > cap) {
                 return "error: 文件 " + size(len) + " 超过上限 " + (cap / 1048576L) + " MB，想下就调大 max";
             }
-            InputStream in = conn.getInputStream();
-            FileOutputStream fo = new FileOutputStream(of);
+            in = conn.getInputStream();
+            fo = new FileOutputStream(of);
             byte[] buf = new byte[16384];
             long got = 0;
             long mark = 0;
@@ -764,15 +775,11 @@ public class Gadgets {
                     }
                 }
                 if (got > cap) {
-                    fo.close();
-                    in.close();
                     of.delete();
                     return "error: 超过 " + (cap / 1048576L) + " MB 上限，已中止并删掉半截文件";
                 }
                 fo.write(buf, 0, n);
             }
-            fo.close();
-            in.close();
             String type = conn.getContentType();
             return "ok  " + size(got) + (len > 0 ? " / " + size(len) : "") + "\n" + of.getAbsolutePath()
                     + (type != null && type.length() > 0 ? "\n类型：" + type : "");
@@ -786,6 +793,18 @@ public class Gadgets {
             }
             return "error: " + t + hint;
         } finally {
+            try {
+                if (fo != null) {
+                    fo.close();
+                }
+            } catch (Throwable t) {
+            }
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
             try {
                 if (conn != null) {
                     conn.disconnect();

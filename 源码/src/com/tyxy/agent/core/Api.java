@@ -687,11 +687,21 @@ public final class Api {
                     d.mkdirs();
                 }
                 java.io.File f = new java.io.File(d, "i" + System.currentTimeMillis() + "_" + i + "." + ext);
-                java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
-                fo.write(data);
-                fo.flush();
-                fo.close();
-                files.add(f.getAbsolutePath());
+                java.io.FileOutputStream fo = null;
+                try {
+                    fo = new java.io.FileOutputStream(f);
+                    fo.write(data);
+                    fo.flush();
+                    files.add(f.getAbsolutePath());
+                } catch (Throwable t3) {
+                } finally {
+                    try {
+                        if (fo != null) {
+                            fo.close();
+                        }
+                    } catch (Throwable t) {
+                    }
+                }
             } catch (Throwable t3) {
             }
         }
@@ -1355,18 +1365,25 @@ public final class Api {
                     return;
                 }
                 byte[] jpg;
+                java.io.FileInputStream fi = null;
                 try {
-                    java.io.FileInputStream fi = new java.io.FileInputStream(f);
+                    fi = new java.io.FileInputStream(f);
                     ByteArrayOutputStream bo = new ByteArrayOutputStream();
                     byte[] buf = new byte[16384];
                     int r;
                     while ((r = fi.read(buf)) > 0) {
                         bo.write(buf, 0, r);
                     }
-                    fi.close();
                     jpg = bo.toByteArray();
                 } catch (Throwable t) {
                     jpg = new byte[0];
+                } finally {
+                    try {
+                        if (fi != null) {
+                            fi.close();
+                        }
+                    } catch (Throwable t) {
+                    }
                 }
                 try {
                     new java.io.File(f).delete();
