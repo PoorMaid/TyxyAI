@@ -42,6 +42,7 @@ public class CronReceiver extends BroadcastReceiver {
             text = it.text;
         }
         boolean onlyNotify = it.notifyOnly;
+        int code = it.code;
         try {
             Cron.onFired(c, id);
         } catch (Throwable t) {
@@ -50,7 +51,7 @@ public class CronReceiver extends BroadcastReceiver {
             return;
         }
         if (onlyNotify) {
-            notify(c, id, text, true);
+            notify(c, id, code, text, true);
             return;
         }
         String tt = text.trim();
@@ -58,6 +59,7 @@ public class CronReceiver extends BroadcastReceiver {
             final Context fc = c.getApplicationContext();
             final String cmd = tt.substring(3).trim();
             final long fid = id;
+            final int fcode = code;
             if (cmd.length() == 0) {
                 return;
             }
@@ -78,7 +80,7 @@ public class CronReceiver extends BroadcastReceiver {
                             Hist.add(fc, "cron", "定时命令：" + cmd + "\n" + o, null, "");
                         } catch (Throwable t) {
                         }
-                        CronReceiver.notify(fc, fid, "定时命令跑完：" + (o.length() == 0 ? "没输出" : o), false);
+                        CronReceiver.notify(fc, fid, fcode, "定时命令跑完：" + (o.length() == 0 ? "没输出" : o), false);
                     } catch (Throwable t) {
                         o = "出错：" + t;
                     } finally {
@@ -103,7 +105,7 @@ public class CronReceiver extends BroadcastReceiver {
                 }
             } catch (Throwable t) {
             }
-            notify(c, id, "工作流「" + nm + "」到点了，但 App 不在前台。打开 App 后跑一次 <wf do=\"run\" name=\"" + nm + "\"/>", false);
+            notify(c, id, code, "工作流「" + nm + "」到点了，但 App 不在前台。打开 App 后跑一次 <wf do=\"run\" name=\"" + nm + "\"/>", false);
             return;
         }
         try {
@@ -117,10 +119,10 @@ public class CronReceiver extends BroadcastReceiver {
             }
         } catch (Throwable t) {
         }
-        notify(c, id, text, false);
+        notify(c, id, code, text, false);
     }
 
-    static void notify(Context c, long id, String text, boolean plain) {
+    static void notify(Context c, long id, int code, String text, boolean plain) {
         try {
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) {
@@ -135,7 +137,7 @@ public class CronReceiver extends BroadcastReceiver {
             m.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             m.putExtra("cronText", text);
             m.putExtra("cronId", id);
-            PendingIntent pi = PendingIntent.getActivity(c, (int) (id % 100000), m,
+            PendingIntent pi = PendingIntent.getActivity(c, code, m,
                     PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH) : new Notification.Builder(c);
             b.setSmallIcon(android.R.drawable.ic_popup_reminder)
@@ -144,7 +146,7 @@ public class CronReceiver extends BroadcastReceiver {
                     .setAutoCancel(true)
                     .setStyle(new Notification.BigTextStyle().bigText(text))
                     .setContentIntent(pi);
-            nm.notify((int) (100 + id % 900), b.build());
+            nm.notify(100 + Math.abs(code) % 900, b.build());
         } catch (Throwable t) {
         }
     }

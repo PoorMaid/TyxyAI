@@ -38,6 +38,7 @@ public class Backup {
                 t.put("e", it.enabled);
                 t.put("x", it.text);
                 t.put("o", it.notifyOnly);
+                t.put("i", it.everyMin);
                 cr.put(t);
             }
             o.put("cron", cr);
@@ -51,6 +52,15 @@ public class Backup {
                 mp.put(t);
             }
             o.put("mcp", mp);
+            JSONArray fv = new JSONArray();
+            ArrayList<String[]> fl = Cfg.favList(c);
+            for (int i = 0; i < fl.size(); i++) {
+                JSONObject f = new JSONObject();
+                f.put("n", fl.get(i)[0]);
+                f.put("h", fl.get(i)[1]);
+                fv.put(f);
+            }
+            o.put("fav", fv);
             Cfg cf = Cfg.load(c);
             JSONObject g = new JSONObject();
             g.put("dmin", cf.delayMin);
@@ -90,8 +100,11 @@ public class Backup {
             }
             File t = new File(d, nm);
             FileOutputStream fo = new FileOutputStream(t);
-            fo.write(dump(c).getBytes("UTF-8"));
-            fo.close();
+            try {
+                fo.write(dump(c).getBytes("UTF-8"));
+            } finally {
+                fo.close();
+            }
             return t.getAbsolutePath();
         } catch (Throwable t) {
             return "";
@@ -151,24 +164,39 @@ public class Backup {
         try {
             JSONArray cr = o.optJSONArray("cron");
             ArrayList<Cron.Item> now = Cron.load(c);
-            long base = System.currentTimeMillis();
             for (int i = 0; cr != null && i < cr.length(); i++) {
                 JSONObject t = cr.optJSONObject(i);
                 if (t == null) {
                     continue;
                 }
-                Cron.Item it = new Cron.Item();
-                it.id = base + i * 17;
-                it.hour = t.optInt("h", 8);
-                it.min = t.optInt("m", 0);
+                int ch = t.optInt("h", 8);
+                int cm = t.optInt("m", 0);
+                int ce = t.optInt("i", 0);
+                String cx = t.optString("x", "");
+                if (cx.length() == 0) {
+                    continue;
+                }
+                boolean dup = false;
+                for (int j = 0; j < now.size(); j++) {
+                    Cron.Item q = now.get(j);
+                    if (q.hour == ch && q.min == cm && q.everyMin == ce && cx.equals(q.text)) {
+                        dup = true;
+                        break;
+                    }
+                }
+                if (dup) {
+                    continue;
+                }
+                Cron.Item it = Cron.newItem();
+                it.hour = ch;
+                it.min = cm;
+                it.everyMin = ce;
                 it.daily = t.optBoolean("d", true);
                 it.enabled = t.optBoolean("e", true);
-                it.text = t.optString("x", "");
+                it.text = cx;
                 it.notifyOnly = t.optBoolean("o", false);
-                if (it.text.length() > 0) {
-                    now.add(it);
-                    nCron++;
-                }
+                now.add(it);
+                nCron++;
             }
             if (nCron > 0) {
                 Cron.saveAll(c, now);
@@ -192,6 +220,26 @@ public class Backup {
             }
             if (nMCP > 0) {
                 sb.append("· MCP 服务器 ").append(nMCP).append(" 个（要重新刷新工具清单）\n");
+            }
+        } catch (Throwable t) {
+        }
+        int nFav = 0;
+        try {
+            JSONArray fv = o.optJSONArray("fav");
+            for (int i = 0; fv != null && i < fv.length(); i++) {
+                JSONObject f = fv.optJSONObject(i);
+                if (f == null) {
+                    continue;
+                }
+                String fn = f.optString("n", "");
+                String fh = f.optString("h", "");
+                if (fh.startsWith("http") && !Cfg.favHas(c, fh)) {
+                    Cfg.favAdd(c, fn, fh);
+                    nFav++;
+                }
+            }
+            if (nFav > 0) {
+                sb.append("· 收藏站 ").append(nFav).append(" 个\n");
             }
         } catch (Throwable t) {
         }

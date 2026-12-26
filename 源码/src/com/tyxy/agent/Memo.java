@@ -26,14 +26,17 @@ public class Memo {
                 return "";
             }
             FileInputStream in = new FileInputStream(file);
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            byte[] b = new byte[4096];
-            int r;
-            while ((r = in.read(b)) > 0) {
-                bo.write(b, 0, r);
+            try {
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] b = new byte[4096];
+                int r;
+                while ((r = in.read(b)) > 0) {
+                    bo.write(b, 0, r);
+                }
+                return new String(bo.toByteArray(), "UTF-8");
+            } finally {
+                in.close();
             }
-            in.close();
-            return new String(bo.toByteArray(), "UTF-8");
         } catch (Throwable t) {
             return "";
         }
@@ -48,9 +51,12 @@ public class Memo {
                 s = s.substring(0, HEAD) + "\n…（中间省略）…\n" + s.substring(s.length() - (MAX - HEAD));
             }
             FileOutputStream fo = new FileOutputStream(f(c), false);
-            fo.write(s.getBytes("UTF-8"));
-            fo.flush();
-            fo.close();
+            try {
+                fo.write(s.getBytes("UTF-8"));
+                fo.flush();
+            } finally {
+                fo.close();
+            }
         } catch (Throwable t) {
             Agent.log("记忆写入失败：" + t);
         }

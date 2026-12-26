@@ -121,9 +121,12 @@ public class ChatStore {
                 }
                 ensureNl(f);
                 FileOutputStream fo = new FileOutputStream(f, true);
-                fo.write(chunk.getBytes("UTF-8"));
-                fo.getFD().sync();
-                fo.close();
+                try {
+                    fo.write(chunk.getBytes("UTF-8"));
+                    fo.getFD().sync();
+                } finally {
+                    fo.close();
+                }
             } catch (Throwable t) {
             }
         }
@@ -138,8 +141,11 @@ public class ChatStore {
                 }
                 ensureNl(f);
                 FileOutputStream fo = new FileOutputStream(f, true);
-                fo.write((line + "\n").getBytes("UTF-8"));
-                fo.close();
+                try {
+                    fo.write((line + "\n").getBytes("UTF-8"));
+                } finally {
+                    fo.close();
+                }
             } catch (Throwable t) {
             }
         }
@@ -158,8 +164,11 @@ public class ChatStore {
                 String one = who + "\t" + System.currentTimeMillis() + "\t" + text.replace("\t", " ").replace("\n", "\\n") + "\n";
                 ensureNl(f);
                 FileOutputStream fo = new FileOutputStream(f, true);
-                fo.write(one.getBytes("UTF-8"));
-                fo.close();
+                try {
+                    fo.write(one.getBytes("UTF-8"));
+                } finally {
+                    fo.close();
+                }
             } catch (Throwable t) {
             }
         }
@@ -177,11 +186,14 @@ public class ChatStore {
                 File tmp = new File(f.getAbsolutePath() + ".tmp");
                 FileOutputStream fo = new FileOutputStream(tmp, false);
                 int from = Math.max(0, lines.length - keep);
-                for (int i = from; i < lines.length; i++) {
-                    fo.write((lines[i] + "\n").getBytes("UTF-8"));
+                try {
+                    for (int i = from; i < lines.length; i++) {
+                        fo.write((lines[i] + "\n").getBytes("UTF-8"));
+                    }
+                    fo.getFD().sync();
+                } finally {
+                    fo.close();
                 }
-                fo.getFD().sync();
-                fo.close();
                 if (!tmp.renameTo(f)) {
                     f.delete();
                     tmp.renameTo(f);
@@ -192,8 +204,9 @@ public class ChatStore {
     }
 
     static String[] readAll(Context c, String key) {
+        BufferedReader r = null;
         try {
-            BufferedReader r = new BufferedReader(new FileReader(file(c, key)));
+            r = new BufferedReader(new FileReader(file(c, key)));
             StringBuilder sb = new StringBuilder();
             String l;
             while ((l = r.readLine()) != null) {
@@ -202,7 +215,6 @@ public class ChatStore {
                 }
                 sb.append(l);
             }
-            r.close();
             String s = sb.toString();
             if (s.length() == 0) {
                 return new String[0];
@@ -210,6 +222,13 @@ public class ChatStore {
             return s.split("\n");
         } catch (Throwable t) {
             return new String[0];
+        } finally {
+            if (r != null) {
+                try {
+                    r.close();
+                } catch (Throwable t) {
+                }
+            }
         }
     }
 
@@ -256,13 +275,20 @@ public class ChatStore {
 
     public static int count(Context c, String key) {
         int n = 0;
+        BufferedReader r = null;
         try {
-            BufferedReader r = new BufferedReader(new FileReader(file(c, key)));
+            r = new BufferedReader(new FileReader(file(c, key)));
             while (r.readLine() != null) {
                 n++;
             }
-            r.close();
         } catch (Throwable t) {
+        } finally {
+            if (r != null) {
+                try {
+                    r.close();
+                } catch (Throwable t) {
+                }
+            }
         }
         return n;
     }

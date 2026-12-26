@@ -14,8 +14,11 @@ import java.util.Calendar;
 
 public class Cron {
 
+    static final java.util.concurrent.atomic.AtomicInteger SEQ = new java.util.concurrent.atomic.AtomicInteger(1);
+
     public static class Item {
         public long id;
+        public int code;
         public int hour;
         public int min;
         public boolean daily = true;
@@ -76,6 +79,11 @@ public class Cron {
                 } catch (Throwable t) {
                     it.everyMin = 0;
                 }
+                try {
+                    it.code = p.length > 8 ? Integer.parseInt(p[8].trim()) : SEQ.getAndIncrement();
+                } catch (Throwable t) {
+                    it.code = SEQ.getAndIncrement();
+                }
                 out.add(it);
             }
         } catch (Throwable t) {
@@ -92,11 +100,15 @@ public class Cron {
                         .append(it.daily ? "1" : "0").append('\t').append(it.enabled ? "1" : "0").append('\t')
                         .append(it.text.replace("\t", " ").replace("\n", " ")).append('\t')
                         .append(it.notifyOnly ? "1" : "0").append('\t')
-                        .append(it.everyMin).append('\n');
+                        .append(it.everyMin).append('\t')
+                        .append(it.code).append('\n');
             }
             FileOutputStream fo = new FileOutputStream(f(c), false);
-            fo.write(b.toString().getBytes("UTF-8"));
-            fo.close();
+            try {
+                fo.write(b.toString().getBytes("UTF-8"));
+            } finally {
+                fo.close();
+            }
         } catch (Throwable t) {
         }
     }
@@ -105,6 +117,17 @@ public class Cron {
         String a = h < 10 ? "0" + h : "" + h;
         String b = m < 10 ? "0" + m : "" + m;
         return a + ":" + b;
+    }
+
+    static long nextId() {
+        return System.currentTimeMillis() * 1000L + SEQ.getAndIncrement() % 1000;
+    }
+
+    static Item newItem() {
+        Item it = new Item();
+        it.id = nextId();
+        it.code = SEQ.getAndIncrement();
+        return it;
     }
 
     public static String add(Context c, String time, boolean daily, String text) {
@@ -134,8 +157,7 @@ public class Cron {
         if (text == null || text.trim().length() == 0) {
             return "error: 没给要发的内容";
         }
-        Item it = new Item();
-        it.id = System.currentTimeMillis() % 100000000L;
+        Item it = newItem();
         it.hour = h;
         it.min = m;
         it.daily = daily;
@@ -244,8 +266,7 @@ public class Cron {
         if (text == null || text.trim().length() == 0) {
             return "error: 没给要发的内容";
         }
-        Item it = new Item();
-        it.id = System.currentTimeMillis() % 100000000L;
+        Item it = newItem();
         it.everyMin = everyMin;
         it.hour = -1;
         it.min = 0;
@@ -278,7 +299,7 @@ public class Cron {
         if (Build.VERSION.SDK_INT >= 23) {
             flag |= PendingIntent.FLAG_IMMUTABLE;
         }
-        return PendingIntent.getBroadcast(c, (int) (it.id % 100000), i, flag);
+        return PendingIntent.getBroadcast(c, it.code, i, flag);
     }
 
     static long nextAt(int h, int m) {

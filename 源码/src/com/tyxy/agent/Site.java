@@ -250,7 +250,11 @@ public class Site {
             String u = url == null ? "" : url;
             int s = u.indexOf("://");
             if (s < 0) {
-                return u.toLowerCase(Locale.US);
+                String h = u.toLowerCase(Locale.US);
+                if (h.startsWith("www.")) {
+                    h = h.substring(4);
+                }
+                return h;
             }
             String rest = u.substring(s + 3);
             int e = rest.indexOf('/');
@@ -263,7 +267,11 @@ public class Site {
             if (c > 0) {
                 h = h.substring(0, c);
             }
-            return h.toLowerCase(Locale.US);
+            h = h.toLowerCase(Locale.US);
+            if (h.startsWith("www.")) {
+                h = h.substring(4);
+            }
+            return h;
         } catch (Throwable t) {
             return "";
         }
