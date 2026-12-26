@@ -588,11 +588,14 @@
     }
 
     function selHit(kind) {
-        var p = presetOf();
-        if (!p) {
-            return null;
+        var arr = siteList(kind);
+        if (!arr || !arr.length) {
+            var p = presetOf();
+            if (!p) {
+                return null;
+            }
+            arr = p[kind];
         }
-        var arr = p[kind];
         if (!arr || !arr.length) {
             return null;
         }
@@ -1991,6 +1994,15 @@
             var sj = window.__tyxySite && window.__tyxySite.junk;
             if (sj && sj.length) {
                 words = words.concat(sj);
+            }
+            var se = window.__tyxySite && window.__tyxySite.enter;
+            if (se && se.length) {
+                for (var se1 = 0; se1 < se.length; se1++) {
+                    var sw = String(se[se1] || '');
+                    if (/^(跳过|开始|进入|立即|免费|打开对话)/.test(sw)) {
+                        words.push(sw);
+                    }
+                }
             }
         } catch (e0) {
         }
@@ -4391,12 +4403,12 @@
         if (m0 && m0.reply) {
             sels.push(m0.reply);
         }
-        if (p && p.reply) {
-            sels.push(p.reply);
-        }
         var sa = siteList('ai');
         for (var si = 0; si < sa.length; si++) {
             sels.push(sa[si]);
+        }
+        if (p && p.reply) {
+            sels.push(p.reply);
         }
         var m = m0;
         for (var i = 0; i < REPLY_SEL.length; i++) {

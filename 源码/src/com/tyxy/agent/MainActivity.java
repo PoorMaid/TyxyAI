@@ -5889,8 +5889,12 @@ public class MainActivity extends Activity {
             it.add("改名");
             it.add("改说明");
         }
-        it.add("看对话脚本（前 120 行）");
-        it.add("看浏览脚本（前 120 行）");
+        if (builtin) {
+            it.add("看站点适配档案（选择器与限额）");
+        } else {
+            it.add("看对话脚本（前 120 行）");
+            it.add("看浏览脚本（前 120 行）");
+        }
         if (!base && !builtin) {
             it.add("覆盖写对话脚本（粘贴整段）");
             it.add("覆盖写浏览脚本（粘贴整段）");
@@ -5962,6 +5966,8 @@ public class MainActivity extends Activity {
                     scriptPoolRename(id);
                 } else if (v.equals("改说明")) {
                     scriptPoolDesc(id);
+                } else if (v.startsWith("看站点适配档案")) {
+                    siteProfileDlg(m.bookKey);
                 } else if (v.startsWith("看对话脚本")) {
                     scriptPoolView(id, "agent");
                 } else if (v.startsWith("看浏览脚本")) {
@@ -6014,6 +6020,16 @@ public class MainActivity extends Activity {
                 }
             }
         });
+    }
+
+    void siteProfileDlg(String bookKey) {
+        com.tyxy.agent.site.SiteBook.P p = com.tyxy.agent.site.SiteBook.byKey(bookKey);
+        if (p == null) {
+            Sheet.info(this, "站点适配档案", "没有找到这一站的档案，可能还没登记。");
+            return;
+        }
+        String url = p.hosts.length == 0 ? p.name : "https://" + p.hosts[0] + "/";
+        Sheet.info(this, "站点适配档案 · " + p.name, com.tyxy.agent.site.SiteBook.detail(url));
     }
 
     void scriptPoolNew() {
@@ -10166,6 +10182,10 @@ public class MainActivity extends Activity {
             }
             return "点了入口（" + r1 + "）但还没长出输入框，地址现在是 " + bw.getUrl()
                     + "。可以再 enter 一次，或手动点一下「开始对话」。";
+        }
+        if (k.equals("profile") || k.equals("detail") || k.equals("档案")) {
+            String u = a != null && a.length() > 0 ? a : bw.getUrl();
+            return "站点适配档案：\n" + com.tyxy.agent.site.SiteBook.detail(u);
         }
         if (k.equals("site")) {
             String u = a != null && a.length() > 0 ? a : bw.getUrl();
