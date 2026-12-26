@@ -24,7 +24,7 @@ public final class ScriptPool {
     public static final String BASE = "base";
     public static final String SITE_PREFIX = "site_";
 
-    private static final Map<String, Meta> META_CACHE = new HashMap<String, Meta>();
+    private static final java.util.concurrent.ConcurrentHashMap<String, Meta> META_CACHE = new java.util.concurrent.ConcurrentHashMap<String, Meta>();
     private static List<Meta> BUILTIN_CACHE = null;
 
     public static boolean isBuiltinId(String id) {

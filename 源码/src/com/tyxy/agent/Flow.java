@@ -435,7 +435,7 @@ public class Flow {
     }
 
     static String exec(MainActivity ui, ArrayList<Node> ns) {
-        LinkedHashMap<String, Res> res = new LinkedHashMap<String, Res>();
+        java.util.concurrent.ConcurrentHashMap<String, Res> res = new java.util.concurrent.ConcurrentHashMap<String, Res>();
         LinkedHashMap<String, Node> byId = new LinkedHashMap<String, Node>();
         for (int i = 0; i < ns.size(); i++) {
             byId.put(ns.get(i).id, ns.get(i));
@@ -445,6 +445,7 @@ public class Flow {
         int okn = 0;
         int stopAt = -1;
         ArrayList<String> log = new ArrayList<String>();
+        java.util.List<String> logSync = java.util.Collections.synchronizedList(log);
         ArrayList<Node> left = new ArrayList<Node>(ns);
         while (!left.isEmpty()) {
             if (System.currentTimeMillis() - t0 > MAXMS) {
@@ -503,10 +504,10 @@ public class Flow {
                 }
             }
             if (!par.isEmpty()) {
-                runBatch(ui, par, res, byId, log);
+                runBatch(ui, par, res, byId, logSync);
             }
             for (int i = 0; i < ser.size(); i++) {
-                runOne(ui, ser.get(i), res, byId, log);
+                runOne(ui, ser.get(i), res, byId, logSync);
             }
             for (int i = 0; i < batch.size(); i++) {
                 Node n = batch.get(i);
@@ -584,8 +585,8 @@ public class Flow {
         return b.toString();
     }
 
-    static void runBatch(MainActivity ui, ArrayList<Node> batch, LinkedHashMap<String, Res> res,
-                         LinkedHashMap<String, Node> byId, ArrayList<String> log) {
+    static void runBatch(MainActivity ui, ArrayList<Node> batch, java.util.concurrent.ConcurrentHashMap<String, Res> res,
+                         LinkedHashMap<String, Node> byId, java.util.List<String> log) {
         if (batch.size() == 1) {
             runOne(ui, batch.get(0), res, byId, log);
             return;
@@ -619,8 +620,8 @@ public class Flow {
         }
     }
 
-    static void runOne(MainActivity ui, Node n, LinkedHashMap<String, Res> res,
-                       LinkedHashMap<String, Node> byId, ArrayList<String> log) {
+    static void runOne(MainActivity ui, Node n, java.util.concurrent.ConcurrentHashMap<String, Res> res,
+                       LinkedHashMap<String, Node> byId, java.util.List<String> log) {
         if (n.done || n.skip) {
             return;
         }
@@ -710,7 +711,7 @@ public class Flow {
         }
     }
 
-    static String cond(String expr, LinkedHashMap<String, Res> res, LinkedHashMap<String, Node> byId) {
+    static String cond(String expr, java.util.Map<String, Res> res, LinkedHashMap<String, Node> byId) {
         if (expr == null || expr.trim().length() == 0) {
             return "";
         }
@@ -754,7 +755,7 @@ public class Flow {
         return v ? "" : (hit.length() > 0 ? hit : "条件不成立：" + e);
     }
 
-    static String atom(String one, LinkedHashMap<String, Res> res, LinkedHashMap<String, Node> byId) {
+    static String atom(String one, java.util.Map<String, Res> res, LinkedHashMap<String, Node> byId) {
         int dot = one.indexOf('.');
         String id = dot > 0 ? one.substring(0, dot).trim() : one;
         String f = dot > 0 ? one.substring(dot + 1).trim() : "ok";

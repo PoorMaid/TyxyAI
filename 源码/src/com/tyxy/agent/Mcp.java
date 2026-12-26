@@ -56,7 +56,7 @@ public class Mcp {
     static final String OFF = "mcp_off";
     static final String DEF_VER = "2025-06-18";
 
-    static final HashMap<String, Conn> CONNS = new HashMap<String, Conn>();
+    static final java.util.concurrent.ConcurrentHashMap<String, Conn> CONNS = new java.util.concurrent.ConcurrentHashMap<String, Conn>();
     static long IDS = 100;
 
     static SharedPreferences sp(Context c) {
