@@ -73,6 +73,14 @@ public final class FlowCanvasView extends View {
 
         layoutFallback();
         measureCanvas();
+        setClickable(true);
+        setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                if (li != null) {
+                    li.onBlank(downX / density, downY / density);
+                }
+            }
+        });
     }
 
     private void layoutFallback() {
@@ -226,6 +234,12 @@ public final class FlowCanvasView extends View {
                 downY = y;
                 moved = false;
                 dragNode = hit(x, y);
+                if (dragNode == null) {
+                    return false;
+                }
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (dragNode != null) {
@@ -242,6 +256,9 @@ public final class FlowCanvasView extends View {
                 return true;
             case MotionEvent.ACTION_UP:
                 if (dragNode != null) {
+                    if (getParent() != null) {
+                        getParent().requestDisallowInterceptTouchEvent(false);
+                    }
                     if (moved) {
                         if (li != null) li.onMoved();
                     } else if (li != null) {
@@ -250,10 +267,7 @@ public final class FlowCanvasView extends View {
                     dragNode = null;
                     return true;
                 }
-                if (!moved && li != null) {
-                    li.onBlank(x / density, y / density);
-                }
-                return true;
+                return false;
             default:
                 return false;
         }

@@ -136,25 +136,28 @@ public final class FlowGraph {
         }
         try {
             FileInputStream in = new FileInputStream(f);
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            byte[] b = new byte[8192];
-            int n;
-            while ((n = in.read(b)) > 0) {
-                bo.write(b, 0, n);
-            }
-            in.close();
-            JSONObject o = new JSONObject(new String(bo.toByteArray(), "UTF-8"));
-            JSONArray na = o.optJSONArray("nodes");
-            if (na != null) {
-                for (int i = 0; i < na.length(); i++) {
-                    g.nodes.add(Node.of(na.optJSONObject(i)));
+            try {
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] b = new byte[8192];
+                int n;
+                while ((n = in.read(b)) > 0) {
+                    bo.write(b, 0, n);
                 }
-            }
-            JSONArray ea = o.optJSONArray("edges");
-            if (ea != null) {
-                for (int i = 0; i < ea.length(); i++) {
-                    g.edges.add(Edge.of(ea.optJSONObject(i)));
+                JSONObject o = new JSONObject(new String(bo.toByteArray(), "UTF-8"));
+                JSONArray na = o.optJSONArray("nodes");
+                if (na != null) {
+                    for (int i = 0; i < na.length(); i++) {
+                        g.nodes.add(Node.of(na.optJSONObject(i)));
+                    }
                 }
+                JSONArray ea = o.optJSONArray("edges");
+                if (ea != null) {
+                    for (int i = 0; i < ea.length(); i++) {
+                        g.edges.add(Edge.of(ea.optJSONObject(i)));
+                    }
+                }
+            } finally {
+                in.close();
             }
         } catch (Throwable t) {
         }
@@ -176,9 +179,12 @@ public final class FlowGraph {
             o.put("nodes", na);
             o.put("edges", ea);
             FileOutputStream fo = new FileOutputStream(file(c, name));
-            fo.write(o.toString().getBytes("UTF-8"));
-            fo.flush();
-            fo.close();
+            try {
+                fo.write(o.toString().getBytes("UTF-8"));
+                fo.flush();
+            } finally {
+                fo.close();
+            }
             return "已存图「" + name + "」，" + nodes.size() + " 节点 · " + edges.size() + " 连线";
         } catch (Throwable t) {
             return "保存失败：" + t;
@@ -221,6 +227,34 @@ public final class FlowGraph {
         return addNode(id, title, body, kind, arg, state, -1, -1);
     }
 
+    static String normState(String s) {
+        String v = s == null ? "" : s.trim().toLowerCase(Locale.ROOT);
+        if ("working".equals(v) || "done".equals(v) || "paused".equals(v) || "fail".equals(v)) {
+            return v;
+        }
+        return "idle";
+    }
+
+    static String normKind(String k) {
+        String v = k == null ? "" : k.trim().toLowerCase(Locale.ROOT);
+        if ("exec".equals(v) || "cmd".equals(v) || "sh".equals(v)) {
+            return "exec";
+        }
+        if ("link".equals(v) || "url".equals(v) || "open".equals(v) || "file".equals(v) || "folder".equals(v)) {
+            return "link";
+        }
+        if ("app".equals(v) || "intent".equals(v)) {
+            return "app";
+        }
+        if ("path".equals(v)) {
+            return "path";
+        }
+        if ("settings".equals(v) || "config".equals(v)) {
+            return "settings";
+        }
+        return "note";
+    }
+
     public String addNode(String id, String title, String body, String kind, String arg, String state, double nx, double ny) {
         String nid = id == null || id.trim().length() == 0 ? "n" + Integer.toString(nodes.size() + 1) : id.trim();
         if (node(nid) != null) {
@@ -230,9 +264,9 @@ public final class FlowGraph {
         n.id = nid;
         n.title = title == null ? "" : title.trim();
         n.body = body == null ? "" : body.trim();
-        n.kind = kind == null || kind.trim().length() == 0 ? "note" : kind.trim().toLowerCase(Locale.ROOT);
+        n.kind = normKind(kind);
         n.arg = arg == null ? "" : arg.trim();
-        n.state = state == null || state.trim().length() == 0 ? "idle" : state.trim().toLowerCase(Locale.ROOT);
+        n.state = normState(state);
         int idx = nodes.size();
         n.x = nx >= 0 ? nx : (idx % 3) * 190.0;
         n.y = ny >= 0 ? ny : (idx / 3) * 130.0;
@@ -252,13 +286,13 @@ public final class FlowGraph {
             n.body = body.trim();
         }
         if (kind != null && kind.trim().length() > 0) {
-            n.kind = kind.trim().toLowerCase(Locale.ROOT);
+            n.kind = normKind(kind);
         }
         if (arg != null) {
             n.arg = arg.trim();
         }
         if (state != null && state.trim().length() > 0) {
-            n.state = state.trim().toLowerCase(Locale.ROOT);
+            n.state = normState(state);
         }
         return "已改节点 " + id;
     }
@@ -307,7 +341,9 @@ public final class FlowGraph {
     public String delEdge(String from, String to) {
         for (int i = 0; i < edges.size(); i++) {
             Edge e = edges.get(i);
-            if (e.from.equals(from) && e.to.equals(to)) {
+            boolean one = e.from.equals(from) && e.to.equals(to);
+            boolean bi = "bi".equals(e.dir) && e.from.equals(to) && e.to.equals(from);
+            if (one || bi) {
                 edges.remove(i);
                 return "已删连线 " + from + " → " + to;
             }

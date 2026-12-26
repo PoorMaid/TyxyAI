@@ -8,6 +8,7 @@ import java.io.RandomAccessFile;
 public class Files {
 
     public static final int CHUNK_MAX = 65536;
+    static final long LINE_FILE_MAX = 2L * 1024 * 1024;
 
     static String q(String p) {
         return "'" + p.replace("'", "'\\''") + "'";
@@ -267,15 +268,22 @@ public class Files {
     }
 
     static String[] readAllLines(File f) throws Throwable {
-        FileInputStream in = new FileInputStream(f);
-        ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        byte[] b = new byte[8192];
-        int n;
-        while ((n = in.read(b)) > 0) {
-            bo.write(b, 0, n);
+        if (f.length() > LINE_FILE_MAX) {
+            throw new Exception("文件约 " + (f.length() / 1024) + " KB，行级整读超限；请用 head/read 分段读取，或先裁剪再改");
         }
-        in.close();
-        return new String(bo.toByteArray(), "UTF-8").split("\n", -1);
+        FileInputStream in = new FileInputStream(f);
+        try {
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = in.read(b)) > 0) {
+                bo.write(b, 0, n);
+            }
+            String txt = new String(bo.toByteArray(), "UTF-8").replace("\r\n", "\n").replace("\r", "\n");
+            return txt.split("\n", -1);
+        } finally {
+            in.close();
+        }
     }
 
     public static String readLines(String path, int from, int to) {
@@ -322,9 +330,12 @@ public class Files {
                 }
             }
             java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
-            fo.write(sb.toString().getBytes("UTF-8"));
-            fo.flush();
-            fo.close();
+            try {
+                fo.write(sb.toString().getBytes("UTF-8"));
+                fo.flush();
+            } finally {
+                fo.close();
+            }
             return "已写入 " + f.getAbsolutePath() + "，现在 " + lines.size() + " 行（原内容备份成 .bak）";
         } catch (Throwable t) {
             return "写行失败：" + t;
