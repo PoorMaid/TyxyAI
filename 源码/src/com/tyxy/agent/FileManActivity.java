@@ -62,8 +62,6 @@ public class FileManActivity extends Activity {
     ScrollView scroll;
     boolean storedDenied = false;
 
-    static final int REQ_SAF = 107;
-
     static final String[] TEXT_EXT = {
         "txt", "md", "json", "js", "webmini", "yml", "yaml", "xml", "csv", "log",
         "ini", "conf", "properties", "sh", "bash", "css", "py", "java", "kt", "c",
@@ -335,21 +333,80 @@ public class FileManActivity extends Activity {
         upBtn.setAlpha(root ? 0.4f : 1f);
     }
 
+    static final int REQ_SAF = 107;
+    static final int REQ_SAF_DOC = 108;
+
+    Intent safTreeIntent() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        try {
+            i.putExtra("android.provider.extra.SHOW_ADVANCED", true);
+        } catch (Throwable t) { }
+        return i;
+    }
+
+    Intent safDocIntent() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        return i;
+    }
+
+    boolean resolvable(Intent i) {
+        try {
+            return i.resolveActivity(getPackageManager()) != null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     void pickSafTree() {
         try {
-            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            try {
-                i.putExtra("android.provider.extra.SHOW_ADVANCED", true);
-            } catch (Throwable t) { }
-            if (i.resolveActivity(getPackageManager()) == null) {
-                toast("本机缺少系统目录选择器，无法拉起授权；请先在系统设置里启用「文件」/「文档」应用");
-                return;
+            startActivityForResult(safTreeIntent(), REQ_SAF);
+            return;
+        } catch (Throwable t) { }
+        try {
+            startActivityForResult(safDocIntent(), REQ_SAF_DOC);
+            return;
+        } catch (Throwable t) { }
+        safFailDlg();
+    }
+
+    void safFailDlg() {
+        StringBuilder diag = new StringBuilder();
+        diag.append("系统没有可处理目录授权的应用。\n");
+        diag.append("安卓版本：").append(android.os.Build.VERSION.SDK_INT).append('\n');
+        diag.append("目录选择器：").append(resolvable(safTreeIntent()) ? "可用" : "无匹配")
+                .append(" · 文件选择器：").append(resolvable(safDocIntent()) ? "可用" : "无匹配").append('\n');
+        try {
+            Intent q = new Intent(Intent.ACTION_GET_CONTENT);
+            q.setType("*/*");
+            java.util.List<android.content.pm.ResolveInfo> ri = getPackageManager().queryIntentActivities(q, 0);
+            String self = getPackageName();
+            int shown = 0;
+            for (int i = 0; i < ri.size(); i++) {
+                android.content.pm.ResolveInfo r = ri.get(i);
+                String p = r.activityInfo != null ? r.activityInfo.packageName : "";
+                if (p.length() == 0 || p.equals(self)) continue;
+                if (shown == 0) diag.append("可处理文件的应用：\n");
+                diag.append("· ").append(p).append('\n');
+                shown++;
             }
-            startActivityForResult(i, REQ_SAF);
-        } catch (Throwable t) {
-            toast("系统不支持目录授权：" + t.getMessage());
-        }
+            if (shown == 0) diag.append("系统里也没有其它文件类应用。\n");
+        } catch (Throwable t) { }
+        diag.append("\n可改走「全文件访问」授权，无需系统选择器。");
+        new AlertDialog.Builder(this)
+                .setTitle("授权目录打不开")
+                .setMessage(diag.toString())
+                .setPositiveButton("申请全文件访问", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) { Perm.ask(FileManActivity.this); }
+                })
+                .setNeutralButton("再试一次", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) { pickSafTree(); }
+                })
+                .setNegativeButton("关闭", null)
+                .show();
     }
 
     String uriToPath(String uriStr) {
@@ -424,21 +481,27 @@ public class FileManActivity extends Activity {
         toast("已撤销授权");
     }
 
-    void onSafResult(Intent data) {
-        if (data == null || data.getData() == null) return;
+    void onSafResult(Intent data, boolean tree) {
+        if (data == null || data.getData() == null) { toast("已取消授权"); return; }
         Uri u = data.getData();
-        try {
-            int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
-            getContentResolver().takePersistableUriPermission(u, flags);
-        } catch (Throwable t) {
-            toast("授权未被持久化：" + t);
-            return;
+        int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+        boolean persisted = false;
+        if (tree) {
+            try {
+                getContentResolver().takePersistableUriPermission(u, flags);
+                persisted = true;
+            } catch (Throwable t) { }
+        } else {
+            try {
+                getContentResolver().takePersistableUriPermission(u, flags);
+                persisted = true;
+            } catch (Throwable t) { }
         }
         String s = u.toString();
         if (!safUris.contains(s)) safUris.add(s);
         saveSaf();
         String p = uriToPath(s);
-        toast("已授权：" + (p.length() > 0 ? p : s));
+        toast("已授权：" + (p.length() > 0 ? p : s) + (persisted ? "" : "（未持久化，重启后可能失效）"));
     }
 
     void navDlg() {
@@ -1137,6 +1200,7 @@ public class FileManActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (res != RESULT_OK) return;
-        if (req == REQ_SAF) { onSafResult(data); }
+        if (req == REQ_SAF) { onSafResult(data, true); return; }
+        if (req == REQ_SAF_DOC) { onSafResult(data, false); }
     }
 }
