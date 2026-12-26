@@ -4246,6 +4246,35 @@
         return t.replace(/\u200b/g, '').trim();
     }
 
+    var LANDING_ANCHORS = ["常见问题", "另请参阅", "如何免费使用", "AI 聊天功能", "AI 聊天使用场景", "回答模式", "AI 工具", "免费 AI 聊天如何运作", "AI 聊天是免费的吗", "如何免费使用 AI 聊天"];
+    var LANDING_MARKET = ["无需注册", "无需邮箱", "无需翻墙", "无付费墙", "起始积分", "24 小时可用", "免费试用", "付费墙", "隐藏收费", "海外账号", "免费提供"];
+
+    function looksLikeLanding(t) {
+        if (!t) {
+            return false;
+        }
+        var s = String(t);
+        var low = s.toLowerCase();
+        var comment = 0;
+        if (/用户\s*#/.test(s)) { comment++; }
+        if (/★/.test(s)) { comment++; }
+        if (/google\s*play/.test(low)) { comment++; }
+        if (/web\s*·/.test(low)) { comment++; }
+        if (/\d\.\d\d?\s*评分|评分\s*\d/.test(low)) { comment++; }
+        if (comment >= 1) { return true; }
+        var anchor = 0;
+        for (var i = 0; i < LANDING_ANCHORS.length; i++) {
+            if (s.indexOf(LANDING_ANCHORS[i]) >= 0) { anchor++; }
+        }
+        if (anchor >= 2) { return true; }
+        var market = 0;
+        for (var j = 0; j < LANDING_MARKET.length; j++) {
+            if (s.indexOf(LANDING_MARKET[j]) >= 0) { market++; }
+        }
+        if (market >= 3) { return true; }
+        return false;
+    }
+
     function scan() {
         var el = latest();
         if (!el) {
@@ -4262,6 +4291,10 @@
             var e2 = latest();
             var now = textOf(e2);
             if (!now || now === lastSent || now === baseline) {
+                return;
+            }
+            if (looksLikeLanding(now)) {
+                lastSent = now;
                 return;
             }
             lastSent = now;

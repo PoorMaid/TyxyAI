@@ -256,6 +256,11 @@ public class SelfTest {
         String bc2 = ReplyClean.display(bareTag);
         ok(r, "裸章节标题段剥离", bc2.indexOf("NO MANUAL") < 0 && bc2.indexOf("Plain Chinese") < 0 && bc2.indexOf("好了") >= 0, bc2);
 
+        String landing = "AI 聊天功能\n常见问题\nAI 聊天是免费的吗？\n是的，完全免费，无需注册、无需邮箱、无需翻墙。\n用户 #4365351\n★★★★★ 4.92 18437 评分\n另请参阅\n拍照解题";
+        ok(r, "落地页营销正文判为非对话", ReplyClean.looksLandingPage(landing), landing);
+        ok(r, "正常中文回复不被拦", !ReplyClean.looksLandingPage("我已经把文件复制好了，在下载目录。"), "");
+        ok(r, "单提常见问题不误伤", !ReplyClean.looksLandingPage("关于常见问题这块，我补充一点：设置里可以开关。"), "");
+
         com.tyxy.agent.core.Term.T tt = com.tyxy.agent.core.Term.newSess("selftest");
         String te1 = com.tyxy.agent.core.Term.run(tt.id, "export AA=hello");
         String te2 = com.tyxy.agent.core.Term.run(tt.id, "env");

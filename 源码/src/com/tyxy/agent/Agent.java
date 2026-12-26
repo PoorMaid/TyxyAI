@@ -1886,6 +1886,11 @@ public class Agent {
     }
 
     public void onReply(final String text) {
+        if (text != null && text.trim().length() > 0 && com.tyxy.agent.core.ReplyClean.looksLandingPage(text)) {
+            log("像落地页/营销正文，不当作 AI 回复上屏：" + brief(text));
+            Evt.add("recv", "落地页正文已拦，" + text.length() + " 字");
+            return;
+        }
         lastReplyAt = System.currentTimeMillis();
         if (rescueCount > 0) {
             log("有回复了，救援计数归零（之前救过 " + rescueCount + " 次）");

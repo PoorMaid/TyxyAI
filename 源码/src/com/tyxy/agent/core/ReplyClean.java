@@ -274,4 +274,58 @@ public final class ReplyClean {
         }
         return c.trim();
     }
+
+    private static final String[] LANDING_ANCHORS = {
+            "常见问题", "另请参阅", "如何免费使用", "AI 聊天功能", "AI 聊天使用场景", "回答模式",
+            "AI 工具", "免费 AI 聊天如何运作", "AI 聊天是免费的吗", "如何免费使用 AI 聊天"
+    };
+    private static final String[] LANDING_MARKET = {
+            "无需注册", "无需邮箱", "无需翻墙", "无付费墙", "起始积分", "24 小时可用",
+            "免费试用", "付费墙", "隐藏收费", "海外账号", "免费提供"
+    };
+    private static final Pattern LANDING_STAR = Pattern.compile("★");
+    private static final Pattern LANDING_RATE = Pattern.compile("\\d\\.\\d\\d?\\s*评分|评分\\s*\\d");
+
+    public static boolean looksLandingPage(String raw) {
+        if (raw == null) {
+            return false;
+        }
+        String s = raw;
+        String low = s.toLowerCase(Locale.US);
+        int comment = 0;
+        if (s.contains("用户 #") || s.matches(".*用户\\s*#.*")) {
+            comment++;
+        }
+        if (LANDING_STAR.matcher(s).find()) {
+            comment++;
+        }
+        if (low.contains("google play")) {
+            comment++;
+        }
+        if (low.contains("web ·")) {
+            comment++;
+        }
+        if (LANDING_RATE.matcher(low).find()) {
+            comment++;
+        }
+        if (comment >= 1) {
+            return true;
+        }
+        int anchor = 0;
+        for (int i = 0; i < LANDING_ANCHORS.length; i++) {
+            if (s.contains(LANDING_ANCHORS[i])) {
+                anchor++;
+            }
+        }
+        if (anchor >= 2) {
+            return true;
+        }
+        int market = 0;
+        for (int i = 0; i < LANDING_MARKET.length; i++) {
+            if (s.contains(LANDING_MARKET[i])) {
+                market++;
+            }
+        }
+        return market >= 3;
+    }
 }
