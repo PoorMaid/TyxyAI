@@ -31,6 +31,8 @@ import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
+import com.tyxy.agent.core.Installer;
+
 public class FileManActivity extends Activity {
 
     static final class Item {
@@ -335,6 +337,9 @@ public class FileManActivity extends Activity {
 
     static final int REQ_SAF = 107;
     static final int REQ_SAF_DOC = 108;
+    static final int REQ_INSTALL_AUTH = 109;
+
+    private File pendingInstall;
 
     Intent safTreeIntent() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
@@ -827,14 +832,29 @@ public class FileManActivity extends Activity {
     }
 
     void installApk(File f) {
+        if (f == null || !f.isFile()) {
+            toast("安装包不存在或已被删除");
+            return;
+        }
+        if (!Installer.canInstall(this)) {
+            pendingInstall = f;
+            try {
+                startActivityForResult(Installer.authIntent(this), REQ_INSTALL_AUTH);
+                toast("请先允许本应用安装未知应用，返回后自动继续安装");
+            } catch (Throwable t) {
+                pendingInstall = null;
+                toast("当前系统无法打开安装授权页，请在系统设置中允许本应用安装未知应用后重试");
+            }
+            return;
+        }
+        launchInstaller(f);
+    }
+
+    private void launchInstaller(File f) {
         try {
-            Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(FileProv.uriOf(f.getAbsolutePath()), "application/vnd.android.package-archive");
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
+            startActivity(Installer.viewIntent(f));
         } catch (Throwable t) {
-            toast("没有安装器可打开：" + t);
+            toast("没有可打开的安装器：" + t.getClass().getSimpleName());
         }
     }
 
@@ -1197,8 +1217,29 @@ public class FileManActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (pendingInstall != null && Installer.canInstall(this)) {
+            File f = pendingInstall;
+            pendingInstall = null;
+            launchInstaller(f);
+        }
+    }
+
+    @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_INSTALL_AUTH) {
+            File f = pendingInstall;
+            pendingInstall = null;
+            if (f == null) return;
+            if (Installer.canInstall(this)) {
+                launchInstaller(f);
+            } else {
+                toast("仍未授权，安装已取消");
+            }
+            return;
+        }
         if (res != RESULT_OK) return;
         if (req == REQ_SAF) { onSafResult(data, true); return; }
         if (req == REQ_SAF_DOC) { onSafResult(data, false); }

@@ -18,6 +18,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.tyxy.agent.core.Installer;
 import com.tyxy.agent.core.WebPack;
 
 import java.io.File;
@@ -36,6 +37,7 @@ public class WebPackActivity extends Activity {
     private static final int REQ_SPLASH = 104;
     private static final int REQ_BG = 105;
     private static final int REQ_BGM = 106;
+    private static final int REQ_INSTALL_AUTH = 107;
 
     private static final int[] ICON_COLORS = {
             0xFF3DDC97, 0xFF4C8DFF, 0xFFA06BFF, 0xFFFF8A4C
@@ -57,6 +59,7 @@ public class WebPackActivity extends Activity {
     private File importedSplash;
     private File importedBg;
     private File importedBgm;
+    private File pendingInstall;
     private TextView titleBtn, dataBtn, dlBtn, urlBarBtn, lockBtn;
 
     @Override
@@ -439,14 +442,29 @@ public class WebPackActivity extends Activity {
     }
 
     private void installApk(File f) {
+        if (f == null || !f.isFile()) {
+            toast("安装包不存在或已被删除");
+            return;
+        }
+        if (!Installer.canInstall(this)) {
+            pendingInstall = f;
+            try {
+                startActivityForResult(Installer.authIntent(this), REQ_INSTALL_AUTH);
+                toast("请先允许本应用安装未知应用，返回后自动继续安装");
+            } catch (Throwable t) {
+                pendingInstall = null;
+                toast("当前系统无法打开安装授权页，请在系统设置中允许本应用安装未知应用后重试");
+            }
+            return;
+        }
+        launchInstaller(f);
+    }
+
+    private void launchInstaller(File f) {
         try {
-            Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(FileProv.uriOf(f.getAbsolutePath()), "application/vnd.android.package-archive");
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
+            startActivity(Installer.viewIntent(f));
         } catch (Throwable t) {
-            toast("没有安装器可打开：" + t);
+            toast("没有可打开的安装器：" + t.getClass().getSimpleName());
         }
     }
 
@@ -461,8 +479,30 @@ public class WebPackActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (pendingInstall != null && (android.os.Build.VERSION.SDK_INT < 26
+                || getPackageManager().canRequestPackageInstalls())) {
+            File f = pendingInstall;
+            pendingInstall = null;
+            launchInstaller(f);
+        }
+    }
+
+    @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_INSTALL_AUTH) {
+            File f = pendingInstall;
+            pendingInstall = null;
+            if (f == null) return;
+            if (android.os.Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls()) {
+                launchInstaller(f);
+            } else {
+                toast("仍未授权，安装已取消");
+            }
+            return;
+        }
         if (res != RESULT_OK || data == null) return;
         String path = data.getStringExtra("path");
         if (path == null) return;
