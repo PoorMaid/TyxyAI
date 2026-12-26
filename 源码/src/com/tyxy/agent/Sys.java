@@ -431,6 +431,61 @@ public class Sys {
         }
     }
 
+    public static String mail(String to, String cc, String subject, String body) {
+        Context c = ctx();
+        if (c == null) {
+            return "error: 没有上下文";
+        }
+        String t = to == null ? "" : to.trim();
+        if (t.length() == 0) {
+            return "error: 要收件人 to=\"邮箱\"";
+        }
+        try {
+            StringBuilder sb = new StringBuilder("mailto:").append(t);
+            boolean first = true;
+            if (subject != null && subject.trim().length() > 0) {
+                sb.append(first ? "?" : "&").append("subject=").append(java.net.URLEncoder.encode(subject.trim(), "UTF-8"));
+                first = false;
+            }
+            if (cc != null && cc.trim().length() > 0) {
+                sb.append(first ? "?" : "&").append("cc=").append(java.net.URLEncoder.encode(cc.trim(), "UTF-8"));
+                first = false;
+            }
+            if (body != null && body.trim().length() > 0) {
+                sb.append(first ? "?" : "&").append("body=").append(java.net.URLEncoder.encode(body.trim(), "UTF-8"));
+                first = false;
+            }
+            Intent it = new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse(sb.toString()));
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            c.startActivity(it);
+            return "已调起邮件应用给 " + t + "（主题/正文已填好，确认后发出；本机没装邮件客户端会报错）";
+        } catch (Throwable e) {
+            return "error: 调不起邮件应用 " + e.getClass().getSimpleName() + "，可能没装邮件客户端或地址写法不对";
+        }
+    }
+
+    public static String sms(String to, String body) {
+        Context c = ctx();
+        if (c == null) {
+            return "error: 没有上下文";
+        }
+        String t = to == null ? "" : to.trim();
+        if (t.length() == 0) {
+            return "error: 要收件人 to=\"手机号\"";
+        }
+        try {
+            Intent it = new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + t));
+            if (body != null && body.trim().length() > 0) {
+                it.putExtra("sms_body", body.trim());
+            }
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            c.startActivity(it);
+            return "已调起短信应用给 " + t + "（正文已填好，确认后发出）";
+        } catch (Throwable e) {
+            return "error: 调不起短信应用 " + e.getClass().getSimpleName();
+        }
+    }
+
     public static String vol(String set) {
         Context c = ctx();
         if (c == null) {

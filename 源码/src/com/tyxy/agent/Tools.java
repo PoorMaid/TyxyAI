@@ -119,7 +119,7 @@ public class Tools {
             "sysinfo", "find", "vol", "sleep", "wake", "appinfo", "intent", "http", "zip", "unzip", "shrink",
             "say", "shutup", "rm", "rmdir", "mkdir", "cp", "mv", "grep", "replace", "alarm", "cap",
             "torch", "notify", "settings", "regen", "copy", "cron", "loc", "ask", "dismiss", "env", "plan", "bak",
-            "mcp", "stop", "self", "cfg", "quick", "priv", "steps", "history", "task", "ctx", "battery", "net", "scrollto", "log", "hitmem", "pm", "act", "hash", "calc", "time", "du", "mem", "img", "dl", "diff", "count", "csv", "b64", "regex", "json", "sort", "webtext", "units", "rand", "hashdir", "md", "view", "share", "rec", "pdf", "stats", "flow", "rate", "draft", "manual", "setting", "web", "panel", "doctor", "serve", "api", "site", "page", "run", "wf", "replay", "resend", "box", "crew", "art", "script", "ext", "digest", "gh", "term", "toolchain", "flowgraph", "webapp"};
+            "mcp", "stop", "self", "cfg", "quick", "priv", "steps", "history", "task", "ctx", "battery", "net", "scrollto", "log", "hitmem", "pm", "act", "hash", "calc", "time", "du", "mem", "img", "dl", "diff", "count", "csv", "b64", "regex", "json", "sort", "webtext", "units", "rand", "hashdir", "md", "view", "share", "rec", "pdf", "stats", "flow", "rate", "draft", "manual", "setting", "web", "panel", "doctor", "serve", "api", "site", "page", "run", "wf", "replay", "resend", "box", "crew", "art", "script", "ext", "digest", "gh", "term", "toolchain", "flowgraph", "webapp", "mail", "sms"};
 
     static final Pattern TAGISH = buildTagish();
 
@@ -253,6 +253,9 @@ public class Tools {
         clean = stripFences(clean);
         clean = stripTicks(clean);
         clean = tightenLt(clean);
+        if (manualEcho(clean)) {
+            return out;
+        }
         scan(clean, out);
         if (out.isEmpty()) {
             String alt = angleAlt(clean);
@@ -303,6 +306,32 @@ public class Tools {
             }
         }
         return out;
+    }
+
+    static boolean manualEcho(String src) {
+        if (src == null) {
+            return false;
+        }
+        String low = src.toLowerCase(java.util.Locale.US);
+        String prose = TAG.matcher(low).replaceAll(" ");
+        prose = prose.replaceAll("[^a-z0-9\\s]", " ").replaceAll("\\s+", " ").trim();
+        int letters = prose.replace(" ", "").length();
+        if (letters < 150) {
+            return false;
+        }
+        String[] sig = {"tag name", "tool name", "never emit", "never write", "no manual in context",
+                "capabilities", "budget", "http is", "next message", "not a lament", "re-logs in",
+                "never repeat", "attribute values", "self-closed", "never guess", "dead mcp", "lost its script",
+                "reload a page", "says what it did", "meta=error", "follow it", "different action",
+                "self-hosted", "bearer", "header guessing", "cooldown", "night silence", "specify a name",
+                "tool tag", "different action", "your last message", "cannot do x"};
+        int hit = 0;
+        for (int i = 0; i < sig.length; i++) {
+            if (prose.indexOf(sig[i]) >= 0) {
+                hit++;
+            }
+        }
+        return hit >= 3;
     }
 
     static String normAi(String t) {
@@ -2492,6 +2521,28 @@ public class Tools {
                 }
                 return wrap("share", sp.length() > 0 ? sp : "text",
                         Share.share(Agent.UI, sp, st, attr(c.attrs, "to"), attr(c.attrs, "title")));
+            }
+            if (c.name.equals("mail")) {
+                String mt = attr(c.attrs, "to");
+                if (mt.length() == 0) {
+                    mt = attr(c.attrs, "addr");
+                }
+                String mb = attr(c.attrs, "body");
+                if (mb.length() == 0) {
+                    mb = c.body;
+                }
+                return wrap("mail", mt, Sys.mail(mt, attr(c.attrs, "cc"), attr(c.attrs, "subject"), mb));
+            }
+            if (c.name.equals("sms")) {
+                String st2 = attr(c.attrs, "to");
+                if (st2.length() == 0) {
+                    st2 = attr(c.attrs, "addr");
+                }
+                String sb2 = attr(c.attrs, "body");
+                if (sb2.length() == 0) {
+                    sb2 = c.body;
+                }
+                return wrap("sms", st2, Sys.sms(st2, sb2));
             }
             if (c.name.equals("rec")) {
                 boolean rs = "1".equals(attr(c.attrs, "stop")) || "true".equals(attr(c.attrs, "stop"));
@@ -5759,6 +5810,12 @@ public class Tools {
         if (c.name.equals("share")) {
             String sp2 = attr(c.attrs, "path");
             return "分享" + (sp2.length() > 0 ? "文件：" + sp2 : "一段文字");
+        }
+        if (c.name.equals("mail")) {
+            return "发邮件给 " + attr(c.attrs, "to") + (attr(c.attrs, "subject").length() > 0 ? "（主题：" + attr(c.attrs, "subject") + "）" : "");
+        }
+        if (c.name.equals("sms")) {
+            return "发短信给 " + attr(c.attrs, "to");
         }
         if (c.name.equals("rec")) {
             if ("1".equals(attr(c.attrs, "stop"))) {
