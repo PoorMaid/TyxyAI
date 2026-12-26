@@ -535,6 +535,10 @@ public class Sheet {
         return list(a, title, "", items, -1, cb);
     }
 
+    public static Dialog list(final Activity a, String title, String note, String[] items, final Cb cb) {
+        return list(a, title, note, items, -1, cb);
+    }
+
     public static Dialog info(final Activity a, final String title, final String body) {
         if (bg(a, new Runnable() {
             public void run() {

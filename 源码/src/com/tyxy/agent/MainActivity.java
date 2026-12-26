@@ -207,6 +207,9 @@ public class MainActivity extends Activity {
     LinearLayout chatView;
     ScrollView chatScroll;
     LinearLayout msgBox;
+    final ArrayList<View> msgOrder = new ArrayList<View>();
+    final java.util.WeakHashMap<View, String> msgTexts = new java.util.WeakHashMap<View, String>();
+    final java.util.WeakHashMap<View, Integer> msgTypes = new java.util.WeakHashMap<View, Integer>();
     TextView chatText;
     LinearLayout attachBox;
     LinearLayout quickBar;
@@ -3809,6 +3812,9 @@ public class MainActivity extends Activity {
                     }
                     if (msgBox != null && msgBox.getChildCount() > 160) {
                         int cut = msgBox.getChildCount() - 160;
+                        for (int q = 0; q < cut; q++) {
+                            dropMsgIndex(msgBox.getChildAt(q));
+                        }
                         msgBox.removeViews(0, cut);
                         if (!trimmed) {
                             trimmed = true;
@@ -3895,6 +3901,11 @@ public class MainActivity extends Activity {
                 }
             }
         }));
+        quick.addView(chip("多选", new View.OnClickListener() {
+            public void onClick(View x) {
+                msgPickDlg();
+            }
+        }));
         quick.addView(chip("导出", new View.OnClickListener() {
             public void onClick(View x) {
                 exportChat();
@@ -3929,7 +3940,7 @@ public class MainActivity extends Activity {
         }));
         quick.addView(chip("清屏", new View.OnClickListener() {
             public void onClick(View x) {
-                msgBox.removeAllViews();
+                wipeMsgs();
                 lastAiTv = null;
                 lastAiText = "";
                 lastAiShown = "";
@@ -7527,7 +7538,7 @@ public class MainActivity extends Activity {
         }
         if (k.equals("clear") || k.equals("清屏") || k.equals("cls")) {
             if (msgBox != null) {
-                msgBox.removeAllViews();
+                wipeMsgs();
             }
             foldedViews.clear();
             foldBar = null;
@@ -7542,7 +7553,7 @@ public class MainActivity extends Activity {
                 return "会把本机这条对话的存档一起删掉，不可恢复。确实要清重发：<panel do=\"clearall\" confirm=\"1\"/>";
             }
             if (msgBox != null) {
-                msgBox.removeAllViews();
+                wipeMsgs();
             }
             foldedViews.clear();
             foldBar = null;
@@ -14461,7 +14472,7 @@ public class MainActivity extends Activity {
         Sheet.list(this, "清空对话", "清屏幕不影响存档；清存档不可恢复", opts, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
                         if (msgBox != null) {
-                            msgBox.removeAllViews();
+                            wipeMsgs();
                         }
                         foldedViews.clear();
                         foldBar = null;
@@ -16064,44 +16075,332 @@ public class MainActivity extends Activity {
     }
 
     void bubbleMenu(final String text, final View row, final int type) {
-        final String[] items = type == 0
-                ? new String[]{"复制", "朗读这条", "用这条再发一次", "编辑后重发", "删除这条"}
-                : new String[]{"复制", "用这条再发一次", "编辑后重发", "删除这条"};
-        Sheet.list(this, type == 0 ? "这条回复" : "你这条", "", items, new DialogInterface.OnClickListener() {
-            public void onClick(DialogInterface d, int w) {
-                int off = type == 0 ? 1 : 0;
-                        if (w == 0) {
-                            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                            cm.setPrimaryClip(android.content.ClipData.newPlainText("chat", text));
-                            Toast.makeText(MainActivity.this, "已复制", Toast.LENGTH_SHORT).show();
-                        } else if (type == 0 && w == 1) {
-                            String msg = Sys.say(text);
-                            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
-                        } else if (w == 1 + off) {
-                            sendQuick(text);
-                        } else if (w == 2 + off) {
-                            if (chatInput != null) {
-                                chatInput.setText(text);
-                                chatInput.setSelection(chatInput.getText().length());
-                                chatInput.requestFocus();
-                            }
-                        } else {
-                            if (msgBox != null && row != null) {
-                                msgBox.removeView(row);
-                                if (lastAiTv != null && row == lastAiTv.getParent()) {
-                                    lastAiTv = null;
-                                    lastAiBox = null;
-                                    lastAiText = "";
-                                } else if (lastAiBox != null && row == lastAiBox.getParent()) {
-                                    lastAiBox = null;
-                                    lastAiTv = null;
-                                    lastAiText = "";
-                                }
-                            }
+        final java.util.ArrayList<String> labels = new java.util.ArrayList<String>();
+        final java.util.ArrayList<Runnable> acts = new java.util.ArrayList<Runnable>();
+        labels.add("复制");
+        acts.add(new Runnable() {
+            public void run() {
+                clipSet(text);
+                toastMsg("已复制");
+            }
+        });
+        labels.add("引用到输入框");
+        acts.add(new Runnable() {
+            public void run() {
+                quoteMsg(text);
+            }
+        });
+        if (type == 0) {
+            labels.add("朗读这条");
+            acts.add(new Runnable() {
+                public void run() {
+                    String msg = Sys.say(text);
+                    toastMsg(msg);
+                }
+            });
+        }
+        labels.add("用这条再发一次");
+        acts.add(new Runnable() {
+            public void run() {
+                sendQuick(text);
+            }
+        });
+        labels.add("编辑后重发");
+        acts.add(new Runnable() {
+            public void run() {
+                if (chatInput != null) {
+                    chatInput.setText(text);
+                    chatInput.setSelection(chatInput.getText().length());
+                    chatInput.requestFocus();
+                }
+            }
+        });
+        labels.add("多选 / 批量处理");
+        acts.add(new Runnable() {
+            public void run() {
+                msgPickDlg();
+            }
+        });
+        labels.add("删除这条");
+        acts.add(new Runnable() {
+            public void run() {
+                removeMsgRow(row);
+            }
+        });
+        Sheet.list(this, type == 0 ? "这条回复" : "你这条",
+                "单条可复制、引用、重发、编辑；多选可批量复制、存备忘、删屏。",
+                labels.toArray(new String[0]), new Sheet.Cb() {
+                    public void on(int i) {
+                        if (i >= 0 && i < acts.size() && acts.get(i) != null) {
+                            acts.get(i).run();
                         }
                     }
-                })
-                .show();
+                });
+    }
+
+    void quoteMsg(String text) {
+        if (chatInput == null) {
+            return;
+        }
+        String t = text == null ? "" : text.trim();
+        if (t.length() == 0) {
+            return;
+        }
+        String q = "> " + t.replace("\n", "\n> ") + "\n\n";
+        try {
+            int st = chatInput.getSelectionStart();
+            if (st < 0) {
+                st = chatInput.getText().length();
+            }
+            chatInput.getText().insert(st, q);
+            chatInput.requestFocus();
+            toastMsg("已引用，接着写你的问题");
+        } catch (Throwable e) {
+            chatInput.setText(q + chatInput.getText());
+            chatInput.setSelection(chatInput.getText().length());
+        }
+    }
+
+    void dropMsgIndex(View v) {
+        if (v == null) {
+            return;
+        }
+        synchronized (msgOrder) {
+            msgTexts.remove(v);
+            msgTypes.remove(v);
+            msgOrder.remove(v);
+        }
+    }
+
+    void wipeMsgs() {
+        if (msgBox != null) {
+            ((android.view.ViewGroup) msgBox).removeAllViews();
+        }
+        synchronized (msgOrder) {
+            msgOrder.clear();
+        }
+        msgTexts.clear();
+        msgTypes.clear();
+        lastAiBox = null;
+        lastAiTv = null;
+        lastAiText = "";
+    }
+
+    public String msgTool(String d, String nStr, String text) {
+        String act = d == null ? "" : d.trim().toLowerCase(java.util.Locale.US);
+        if (act.length() == 0) {
+            act = "list";
+        }
+        int n = 4;
+        try {
+            if (nStr != null && nStr.trim().length() > 0) {
+                n = Integer.parseInt(nStr.trim());
+            }
+        } catch (Throwable e) {
+        }
+        if (n < 1) {
+            n = 1;
+        }
+        if (n > 40) {
+            n = 40;
+        }
+        java.util.ArrayList<View> rows = new java.util.ArrayList<View>();
+        java.util.ArrayList<String> texts = new java.util.ArrayList<String>();
+        int total = 0;
+        synchronized (msgOrder) {
+            total = msgOrder.size();
+            for (int i = 0; i < msgOrder.size(); i++) {
+                View v = msgOrder.get(i);
+                Integer tp = msgTypes.get(v);
+                String tx = msgTexts.get(v);
+                if (v != null && tx != null && tp != null && tp.intValue() == 0) {
+                    rows.add(v);
+                    texts.add(tx);
+                }
+            }
+        }
+        if (act.equals("count") || act.equals("counts") || act.equals("数")) {
+            return "屏幕上 AI 回复 " + rows.size() + " 条，总消息 " + total + " 条（只算屏幕，不含存档）";
+        }
+        if (rows.size() == 0) {
+            return "屏幕上还没有 AI 回复；先发一轮，或用 <page do=\"read\"/> 读网页里的对话。";
+        }
+        int from = rows.size() > n ? rows.size() - n : 0;
+        StringBuilder b = new StringBuilder();
+        for (int i = from; i < rows.size(); i++) {
+            String t = texts.get(i);
+            if (t == null) {
+                continue;
+            }
+            if (act.equals("list") || act.equals("ls") || act.equals("看") || act.equals("读")) {
+                b.append('[').append(i).append("] ").append(t.replace("\n", " ")).append('\n');
+            } else {
+                if (b.length() > 0) {
+                    b.append("\n\n");
+                }
+                b.append(t);
+            }
+        }
+        if (act.equals("list") || act.equals("ls") || act.equals("看") || act.equals("读")) {
+            return "最近 " + (rows.size() - from) + " 条 AI 回复：\n" + b.toString().trim();
+        }
+        if (b.length() == 0) {
+            return "没取到消息内容";
+        }
+        if (act.equals("memo") || act.equals("save") || act.equals("记")) {
+            String ts = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
+                    .format(new java.util.Date());
+            Memo.append(this, "\n### 对话摘录 " + ts + "\n- " + b.toString().replace("\n", "\n  ") + "\n");
+            return "已把最近 " + (rows.size() - from) + " 条 AI 回复存进长期记忆（下一轮自动带上）";
+        }
+        if (act.equals("copy") || act.equals("复制")) {
+            clipSet(b.toString());
+            return "已复制最近 " + (rows.size() - from) + " 条 AI 回复到剪贴板";
+        }
+        if (act.equals("quote") || act.equals("引用")) {
+            final String q = b.toString();
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    quoteMsg(q);
+                }
+            });
+            return "已把最近 " + (rows.size() - from) + " 条 AI 回复引用到输入框";
+        }
+        return "msg 支持 do=list|count|copy|quote|memo，n=取最近几条";
+    }
+
+    void removeMsgRow(View row) {
+        if (row == null || msgBox == null) {
+            return;
+        }
+        if (lastAiTv != null && row == lastAiTv.getParent()) {
+            lastAiTv = null;
+            lastAiBox = null;
+            lastAiText = "";
+        } else if (lastAiBox != null && row == lastAiBox.getParent()) {
+            lastAiBox = null;
+            lastAiTv = null;
+            lastAiText = "";
+        }
+        dropMsgIndex(row);
+        try {
+            msgBox.removeView(row);
+        } catch (Throwable e) {
+        }
+    }
+
+    void msgPickDlg() {
+        if (msgBox == null) {
+            return;
+        }
+        final java.util.ArrayList<View> rows = new java.util.ArrayList<View>();
+        final java.util.ArrayList<String> texts = new java.util.ArrayList<String>();
+        for (int i = 0; i < msgBox.getChildCount(); i++) {
+            View v = msgBox.getChildAt(i);
+            String t = msgTexts.get(v);
+            Integer tp = msgTypes.get(v);
+            if (t == null || tp == null || (tp.intValue() != 0 && tp.intValue() != 1)) {
+                continue;
+            }
+            String one = t.replace("\n", " ").trim();
+            if (one.length() > 64) {
+                one = one.substring(0, 64) + "…";
+            }
+            rows.add(v);
+            texts.add((tp.intValue() == 1 ? "我：" : "AI：") + one);
+        }
+        if (rows.size() == 0) {
+            toastMsg("这段对话还没有可多选的消息");
+            return;
+        }
+        final boolean[] state = new boolean[rows.size()];
+        final Dialog[] dg = new Dialog[1];
+        Runnable copy = new Runnable() {
+            public void run() {
+                StringBuilder b = new StringBuilder();
+                int n = 0;
+                for (int i = 0; i < rows.size(); i++) {
+                    if (!state[i]) {
+                        continue;
+                    }
+                    String t = msgTexts.get(rows.get(i));
+                    if (t == null) {
+                        continue;
+                    }
+                    if (b.length() > 0) {
+                        b.append("\n\n");
+                    }
+                    b.append(t);
+                    n++;
+                }
+                if (n == 0) {
+                    toastMsg("先勾选要复制的消息");
+                    return;
+                }
+                clipSet(b.toString());
+                if (dg[0] != null) {
+                    dg[0].dismiss();
+                }
+                toastMsg("已复制 " + n + " 条");
+            }
+        };
+        Runnable memo = new Runnable() {
+            public void run() {
+                StringBuilder b = new StringBuilder();
+                int n = 0;
+                for (int i = 0; i < rows.size(); i++) {
+                    if (!state[i]) {
+                        continue;
+                    }
+                    String t = msgTexts.get(rows.get(i));
+                    if (t == null) {
+                        continue;
+                    }
+                    b.append("\n- ").append(t.replace("\n", "\n  "));
+                    n++;
+                }
+                if (n == 0) {
+                    toastMsg("先勾选要存的消息");
+                    return;
+                }
+                String ts = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
+                        .format(new java.util.Date());
+                Memo.append(MainActivity.this, "\n### 对话摘录 " + ts + "\n" + b.toString() + "\n");
+                if (dg[0] != null) {
+                    dg[0].dismiss();
+                }
+                toastMsg("已存 " + n + " 条到长期记忆，AI 下一轮能看到");
+            }
+        };
+        Runnable del = new Runnable() {
+            public void run() {
+                int n = 0;
+                for (int i = 0; i < rows.size(); i++) {
+                    if (!state[i]) {
+                        continue;
+                    }
+                    View v = rows.get(i);
+                    if (v != null && msgBox != null && v.getParent() == msgBox) {
+                        removeMsgRow(v);
+                        n++;
+                    }
+                }
+                if (dg[0] != null) {
+                    dg[0].dismiss();
+                }
+                if (n > 0) {
+                    chatAdd("系统", "已从屏幕删掉 " + n + " 条；本机存档没动，要清存档走「清空对话」。");
+                } else {
+                    toastMsg("先勾选要删的消息");
+                }
+            }
+        };
+        dg[0] = Sheet.multi(this, "多选消息 · " + rows.size() + " 条",
+                "勾选后批量复制、存进长期记忆或从屏幕删除；删除不动本机存档。",
+                texts.toArray(new String[0]), null, state, null,
+                new String[]{"复制已选", "存为备忘", "删除已选"},
+                new Runnable[]{copy, memo, del},
+                new boolean[]{true, false, false});
     }
 
     void pickImage() {
@@ -16233,7 +16532,7 @@ public class MainActivity extends Activity {
             Agent.I.newChat();
         }
         if (msgBox != null) {
-            msgBox.removeAllViews();
+            wipeMsgs();
         }
         ChatStore.clear(MainActivity.this, oldKey);
         lastAiTv = null;
@@ -16555,7 +16854,7 @@ public class MainActivity extends Activity {
                         if (w == 0) {
                             viewKey = "#mix";
                             if (msgBox != null) {
-                                msgBox.removeAllViews();
+                                wipeMsgs();
                             }
                             lastAiTv = null;
                             lastAiText = "";
@@ -16571,7 +16870,7 @@ public class MainActivity extends Activity {
                         String k = keys.get(order[w - 1].intValue());
                         viewKey = k;
                         if (msgBox != null) {
-                            msgBox.removeAllViews();
+                            wipeMsgs();
                         }
                         lastAiTv = null;
                         lastAiText = "";
@@ -17565,7 +17864,7 @@ public class MainActivity extends Activity {
         if (jumpBar != null) {
             jumpBar.setSub(0f);
         }
-        msgBox.removeAllViews();
+        wipeMsgs();
         foldedViews.clear();
         foldBar = null;
         flowUpBar = null;
@@ -18253,7 +18552,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     public void run() {
                         if (msgBox != null) {
-                            msgBox.removeAllViews();
+                            wipeMsgs();
                         }
                         lastAiTv = null;
                         lastAiText = "";
@@ -19236,6 +19535,7 @@ public class MainActivity extends Activity {
                     }
                 }
             }
+            dropMsgIndex(old);
             msgBox.removeViewAt(0);
         }
         if (chatScroll != null) {
@@ -19376,6 +19676,7 @@ public class MainActivity extends Activity {
             if (old == row) {
                 break;
             }
+            dropMsgIndex(old);
             msgBox.removeViewAt(0);
             if (lastAiBox != null && old == lastAiBox.getParent()) {
                 lastAiBox = null;
@@ -19576,6 +19877,11 @@ public class MainActivity extends Activity {
         }
         final String copy = body;
         final LinearLayout rowRef = row;
+        synchronized (msgOrder) {
+            msgTexts.put(row, body);
+            msgTypes.put(row, Integer.valueOf(type));
+            msgOrder.add(row);
+        }
         tv2.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View x) {
                 bubbleMenu(copy, rowRef, type);
@@ -19591,6 +19897,7 @@ public class MainActivity extends Activity {
             while (msgBox.getChildCount() > WINMAX && cut < 80) {
                 View old = msgBox.getChildAt(0);
                 if (old == flowUpBar || old == flowDnBar) {
+                    dropMsgIndex(old);
                     msgBox.removeViewAt(0);
                     continue;
                 }
@@ -19605,6 +19912,7 @@ public class MainActivity extends Activity {
                     lastAiText = "";
                     lastAiShown = "";
                 }
+                dropMsgIndex(old);
                 msgBox.removeViewAt(0);
                 flowFrom++;
                 flowN = Math.max(1, flowN - 1);

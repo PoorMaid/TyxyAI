@@ -115,7 +115,7 @@ public class Tools {
     static final Pattern FENCE = Pattern.compile("```[\\s\\S]*?```");
     public static final String[] NAMES = {"exec", "read", "ls", "ocr", "tap", "pixel", "wait", "write",
             "screen", "shot", "image", "clip", "click", "swipe", "key", "open", "type", "waitfor",
-            "longpress", "scroll", "memo", "file", "fileread", "help", "ui", "auth", "mode", "apps",
+            "longpress", "scroll", "memo", "msg", "file", "fileread", "help", "ui", "auth", "mode", "apps",
             "sysinfo", "find", "vol", "sleep", "wake", "appinfo", "intent", "http", "zip", "unzip", "shrink",
             "say", "shutup", "rm", "rmdir", "mkdir", "cp", "mv", "grep", "replace", "alarm", "cap",
             "torch", "notify", "settings", "regen", "copy", "cron", "loc", "ask", "dismiss", "env", "plan", "bak",
@@ -2671,6 +2671,15 @@ public class Tools {
                 }
                 return wrap("self", "ok", Agent.UI.selfText());
             }
+            if (c.name.equals("msg")) {
+                if (Agent.UI == null) {
+                    return wrap("msg", "error", "代理还没初始化");
+                }
+                String md = attr(c.attrs, "do").trim().toLowerCase();
+                String mn = attr(c.attrs, "n").trim();
+                return wrap("msg", "do=" + (md.length() == 0 ? "list" : md),
+                        Agent.UI.msgTool(md, mn, attr(c.attrs, "text")));
+            }
             if (c.name.equals("site")) {
                 if (Agent.UI == null) {
                     return wrap("site", "error", "代理还没初始化");
@@ -5046,6 +5055,22 @@ public class Tools {
                 return "读当前空间的额度，并判断次数是记在本机还是按 IP 算的";
             }
             return "列出现有独立空间：名称、当前所在、创建时间、设备指纹";
+        }
+        if (c.name.equals("msg")) {
+            String d0 = attr(c.attrs, "do").trim().toLowerCase();
+            if (d0.equals("count")) {
+                return "数屏幕上现在有多少条 AI 回复（只算屏幕，不含存档）";
+            }
+            if (d0.equals("copy")) {
+                return "把最近 n 条 AI 回复拼起来复制到剪贴板";
+            }
+            if (d0.equals("quote")) {
+                return "把最近 n 条 AI 回复作为引用塞进输入框，接着追问";
+            }
+            if (d0.equals("memo")) {
+                return "把最近 n 条 AI 回复存进长期记忆，下一轮自动带上";
+            }
+            return "读屏幕上最近的 AI 回复：list/count/copy/quote/memo，n=取最近几条（默认 4）";
         }
         if (c.name.equals("site")) {
             String d0 = attr(c.attrs, "do").trim().toLowerCase();

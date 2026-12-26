@@ -15,6 +15,7 @@ public class Docs {
                     + "- web     drive the chat page (DeepSeek by default, site is switchable): send, attach, read replies\n"
                     + "- file    send any file to the chat; unsupported types become TXT\n"
                     + "- memo    long-term memory read/write\n"
+                    + "- msg     screen conversation messages: list, count, copy, quote into input, save to long-term memory (n=last N)\n"
                     + "- chat    history backup / import / copy / push into the page; ‹history q=\"kw\" all=\"1\"/› greps the archive\n"
                     + "- task    task budget, steps, ctx counters\n"
                     + "- rules   one tag per turn, result format, retry policy\n"
@@ -84,7 +85,7 @@ public class Docs {
                     + "- 这些都不需要 shell、不需要 root，零权限也能用；打不开某功能时优先想到它们。";
 
     public static final String[] KEYS = new String[]{"exec", "read", "ls", "ui", "tap", "shot", "ocr", "swipe", "type", "key",
-            "find", "grep", "fileread", "http", "mcp", "task", "ctx", "steps", "history", "plan", "memo",
+            "find", "grep", "fileread", "http", "mcp", "task", "ctx", "steps", "history", "plan", "memo", "msg",
             "ask", "notify", "battery", "net", "priv", "cfg", "safety", "rules", "appinfo", "apps", "gadget", "webtext", "share", "rec", "site", "script", "ext", "crew", "art", "box", "digest", "gh", "term", "toolchain", "flowgraph", "webapp", "mail", "sms"};
 
     public static String search(String kw) {
