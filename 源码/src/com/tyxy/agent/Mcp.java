@@ -826,12 +826,7 @@ public class Mcp {
     }
 
     static Conn conn(String url) {
-        Conn c = CONNS.get(url);
-        if (c == null) {
-            c = new Conn();
-            CONNS.put(url, c);
-        }
-        return c;
+        return CONNS.computeIfAbsent(url, k -> new Conn());
     }
 
     static JSONObject capsOut() {

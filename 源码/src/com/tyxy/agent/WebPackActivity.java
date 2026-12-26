@@ -334,7 +334,7 @@ public class WebPackActivity extends Activity {
 
         packBtn.setEnabled(false);
         status.setText("正在打包…");
-        Thread pt = new Thread(new Runnable() {
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
             @Override
             public void run() {
                 try {
@@ -358,8 +358,6 @@ public class WebPackActivity extends Activity {
                 }
             }
         }, "tyxy-webpack");
-        pt.setDaemon(true);
-        pt.start();
     }
 
     private String resolveIcon(String name) {
