@@ -338,13 +338,17 @@ public class FileManActivity extends Activity {
     void pickSafTree() {
         try {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             try {
                 i.putExtra("android.provider.extra.SHOW_ADVANCED", true);
             } catch (Throwable t) { }
+            if (i.resolveActivity(getPackageManager()) == null) {
+                toast("本机缺少系统目录选择器，无法拉起授权；请先在系统设置里启用「文件」/「文档」应用");
+                return;
+            }
             startActivityForResult(i, REQ_SAF);
         } catch (Throwable t) {
-            toast("系统不支持目录授权：" + t);
+            toast("系统不支持目录授权：" + t.getMessage());
         }
     }
 

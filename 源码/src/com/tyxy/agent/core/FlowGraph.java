@@ -274,6 +274,88 @@ public final class FlowGraph {
         return "已加节点 " + nid;
     }
 
+    public boolean allZeroPos() {
+        for (int i = 0; i < nodes.size(); i++) {
+            Node n = nodes.get(i);
+            if (n.x != 0 || n.y != 0) return false;
+        }
+        return true;
+    }
+
+    public void layoutColumns() {
+        int n = nodes.size();
+        if (n == 0) {
+            return;
+        }
+        int[] indeg = new int[n];
+        int[][] adj = new int[n][0];
+        for (int i = 0; i < edges.size(); i++) {
+            Edge e = edges.get(i);
+            int a = indexOf(e.from);
+            int b = indexOf(e.to);
+            if (a < 0 || b < 0 || a == b) {
+                continue;
+            }
+            indeg[b]++;
+            int[] na = adj[a];
+            int[] nb = new int[na.length + 1];
+            System.arraycopy(na, 0, nb, 0, na.length);
+            nb[na.length] = b;
+            adj[a] = nb;
+        }
+        int[] level = new int[n];
+        java.util.Arrays.fill(level, -1);
+        java.util.LinkedList<Integer> q = new java.util.LinkedList<Integer>();
+        for (int i = 0; i < n; i++) {
+            if (indeg[i] == 0) {
+                level[i] = 0;
+                q.add(i);
+            }
+        }
+        while (!q.isEmpty()) {
+            int cur = q.removeFirst();
+            for (int k = 0; k < adj[cur].length; k++) {
+                int nx = adj[cur][k];
+                if (level[nx] < level[cur] + 1) {
+                    level[nx] = level[cur] + 1;
+                }
+                if (--indeg[nx] <= 0) {
+                    q.add(nx);
+                }
+            }
+        }
+        int maxLv = 0;
+        for (int i = 0; i < n; i++) {
+            if (level[i] < 0) {
+                level[i] = 0;
+            }
+            maxLv = Math.max(maxLv, level[i]);
+        }
+        int[] count = new int[maxLv + 1];
+        for (int i = 0; i < n; i++) {
+            count[level[i]]++;
+        }
+        int[] cursor = new int[maxLv + 1];
+        double colGap = 190.0;
+        double rowGap = 120.0;
+        for (int i = 0; i < n; i++) {
+            int lv = level[i];
+            Node node = nodes.get(i);
+            node.x = lv * colGap;
+            node.y = cursor[lv] * rowGap;
+            cursor[lv]++;
+        }
+    }
+
+    int indexOf(String id) {
+        for (int i = 0; i < nodes.size(); i++) {
+            if (nodes.get(i).id.equals(id)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     public String updNode(String id, String title, String body, String kind, String arg, String state) {
         Node n = node(id);
         if (n == null) {

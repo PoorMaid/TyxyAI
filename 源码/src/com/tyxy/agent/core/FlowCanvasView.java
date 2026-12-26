@@ -28,6 +28,7 @@ public final class FlowCanvasView extends View {
     private final Paint arrowPaint;
     private final Paint labelPaint;
     private final Paint labelBg;
+    private final Paint hintPaint;
 
     private final float nodeW;
     private final float nodeH;
@@ -36,8 +37,15 @@ public final class FlowCanvasView extends View {
     private float downX;
     private float downY;
     private boolean moved;
-    private int canvasW = 0;
-    private int canvasH = 0;
+    private float scale = 1f;
+    private float ox = 0f;
+    private float oy = 0f;
+    private int viewW = 0;
+    private int viewH = 0;
+    private float lastX = 0f;
+    private float lastY = 0f;
+    private float lastDist = 0f;
+    private int pointers = 0;
 
     public FlowCanvasView(Context c, FlowGraph graph, Listener l) {
         super(c);
@@ -70,64 +78,85 @@ public final class FlowCanvasView extends View {
         labelPaint.setTextSize(10 * density);
         labelBg = new Paint(Paint.ANTI_ALIAS_FLAG);
         labelBg.setColor(0xFF111E26);
+        hintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        hintPaint.setColor(0xFF8FA6B2);
+        hintPaint.setTextSize(13 * density);
 
-        layoutFallback();
-        measureCanvas();
+        if (graph.allZeroPos()) {
+            graph.layoutColumns();
+        }
         setClickable(true);
-        setOnClickListener(new OnClickListener() {
-            public void onClick(View v) {
-                if (li != null) {
-                    li.onBlank(downX / density, downY / density);
-                }
-            }
-        });
     }
 
-    private void layoutFallback() {
-        boolean hasPos = false;
+    public void refit() {
+        fit();
+        invalidate();
+    }
+
+    public void resetLayout() {
+        g.layoutColumns();
+        fit();
+        invalidate();
+    }
+
+    private float contentW() {
+        float m = pad;
         for (int i = 0; i < g.nodes.size(); i++) {
             FlowGraph.Node n = g.nodes.get(i);
-            if (n.x != 0 || n.y != 0) {
-                hasPos = true;
-                break;
-            }
+            m = Math.max(m, (float) (n.x * density) + nodeW + pad);
         }
-        if (hasPos) {
+        return m;
+    }
+
+    private float contentH() {
+        float m = pad;
+        for (int i = 0; i < g.nodes.size(); i++) {
+            FlowGraph.Node n = g.nodes.get(i);
+            m = Math.max(m, (float) (n.y * density) + nodeH + pad);
+        }
+        return m;
+    }
+
+    private void fit() {
+        if (viewW <= 0 || viewH <= 0 || g.nodes.isEmpty()) {
+            scale = 1f;
+            ox = 0f;
+            oy = 0f;
             return;
         }
-        for (int i = 0; i < g.nodes.size(); i++) {
-            FlowGraph.Node n = g.nodes.get(i);
-            int col = i % 3;
-            int row = i / 3;
-            n.x = col * 190;
-            n.y = row * 130;
-        }
-    }
-
-    private void measureCanvas() {
-        float maxX = pad;
-        float maxY = pad;
-        for (int i = 0; i < g.nodes.size(); i++) {
-            FlowGraph.Node n = g.nodes.get(i);
-            maxX = Math.max(maxX, (float) (n.x * density) + nodeW + pad);
-            maxY = Math.max(maxY, (float) (n.y * density) + nodeH + pad);
-        }
-        int w = (int) Math.max(maxX, getResources().getDisplayMetrics().widthPixels);
-        int h = (int) Math.max(maxY, getResources().getDisplayMetrics().heightPixels);
-        canvasW = w;
-        canvasH = h;
-        setMeasuredDimension(w, h);
+        float cw = contentW();
+        float ch = contentH();
+        float s = Math.min(viewW / cw, viewH / ch);
+        s = Math.max(0.35f, Math.min(s, 1.15f));
+        scale = s;
+        ox = (viewW - cw * scale) / 2f;
+        oy = (viewH - ch * scale) / 2f;
     }
 
     @Override
     protected void onMeasure(int wms, int hms) {
-        measureCanvas();
+        int w = MeasureSpec.getSize(wms);
+        int h = MeasureSpec.getSize(hms);
+        if (w <= 0) w = getResources().getDisplayMetrics().widthPixels;
+        if (h <= 0) h = getResources().getDisplayMetrics().heightPixels;
+        viewW = w;
+        viewH = h;
+        setMeasuredDimension(w, h);
+        fit();
     }
 
     private RectF rectOf(FlowGraph.Node n) {
-        float l = (float) (n.x * density);
-        float t = (float) (n.y * density);
-        return new RectF(l, t, l + nodeW, t + nodeH);
+        float l = ox + (float) (n.x * density) * scale;
+        float t = oy + (float) (n.y * density) * scale;
+        return new RectF(l, t, l + nodeW * scale, t + nodeH * scale);
+    }
+
+    private float toLogicX(float sx) {
+        return (sx - ox) / scale / density;
+    }
+
+    private float toLogicY(float sy) {
+        return (sy - oy) / scale / density;
     }
 
     private int stateColor(FlowGraph.Node n) {
@@ -143,6 +172,15 @@ public final class FlowCanvasView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         canvas.drawColor(0xFF0B141A);
+        if (g.nodes.isEmpty()) {
+            String h1 = "这张图还没有节点";
+            String h2 = "点空白处加节点，或用顶栏「＋节点」「＋连线」";
+            float w1 = hintPaint.measureText(h1);
+            float w2 = hintPaint.measureText(h2);
+            canvas.drawText(h1, (viewW - w1) / 2f, viewH / 2f - 12 * density, hintPaint);
+            canvas.drawText(h2, (viewW - w2) / 2f, viewH / 2f + 14 * density, hintPaint);
+            return;
+        }
         for (int i = 0; i < g.edges.size(); i++) {
             FlowGraph.Node a = g.node(g.edges.get(i).from);
             FlowGraph.Node b = g.node(g.edges.get(i).to);
@@ -164,7 +202,7 @@ public final class FlowCanvasView extends View {
             drawArrow(canvas, ax, ay, bx, by);
             if (g.edges.get(i).label != null && g.edges.get(i).label.length() > 0) {
                 float mx = (ax + bx) / 2;
-                float my = (ay + by) / 2 - 10 * density;
+                float my = (ay + by) / 2 - 10 * density * scale;
                 String lb = g.edges.get(i).label;
                 float tw = labelPaint.measureText(lb);
                 RectF lr = new RectF(mx - tw / 2 - 6 * density, my - 12 * density,
@@ -179,22 +217,22 @@ public final class FlowCanvasView extends View {
             int col = stateColor(n);
             nodeFill.setColor(adjust(col, 26));
             nodeStroke.setColor(col);
-            canvas.drawRoundRect(r, 14 * density, 14 * density, nodeFill);
-            canvas.drawRoundRect(r, 14 * density, 14 * density, nodeStroke);
+            canvas.drawRoundRect(r, 14 * scale, 14 * scale, nodeFill);
+            canvas.drawRoundRect(r, 14 * scale, 14 * scale, nodeStroke);
             String title = n.title.length() > 0 ? n.title : n.id;
-            float tx = r.left + 10 * density;
-            canvas.drawText(fit(title, titlePaint, nodeW - 20 * density), tx, r.top + 24 * density, titlePaint);
+            float tx = r.left + 10 * density * scale;
+            canvas.drawText(fit(title, titlePaint, r.width() - 20 * density), tx, r.top + 24 * density * scale, titlePaint);
             String sub = n.kind + " · " + n.stateText();
-            canvas.drawText(fit(sub, subPaint, nodeW - 20 * density), tx, r.top + 46 * density, subPaint);
+            canvas.drawText(fit(sub, subPaint, r.width() - 20 * density), tx, r.top + 46 * density * scale, subPaint);
             if (n.body.length() > 0) {
-                canvas.drawText(fit(n.body, subPaint, nodeW - 20 * density), tx, r.top + 64 * density, subPaint);
+                canvas.drawText(fit(n.body, subPaint, r.width() - 20 * density), tx, r.top + 64 * density * scale, subPaint);
             }
         }
     }
 
     private void drawArrow(Canvas c, float fromX, float fromY, float toX, float toY) {
         double ang = Math.atan2(toY - fromY, toX - fromX);
-        float sz = 9 * density;
+        float sz = 9 * density * scale;
         float x1 = fromX - (float) Math.cos(ang - 0.45) * sz;
         float y1 = fromY - (float) Math.sin(ang - 0.45) * sz;
         float x2 = fromX - (float) Math.cos(ang + 0.45) * sz;
@@ -226,51 +264,94 @@ public final class FlowCanvasView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        float x = e.getX();
-        float y = e.getY();
-        switch (e.getAction()) {
+        pointers = e.getPointerCount();
+        switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                downX = x;
-                downY = y;
+                downX = e.getX();
+                downY = e.getY();
                 moved = false;
-                dragNode = hit(x, y);
-                if (dragNode == null) {
-                    return false;
-                }
+                lastX = e.getX();
+                lastY = e.getY();
+                dragNode = hit(e.getX(), e.getY());
                 if (getParent() != null) {
                     getParent().requestDisallowInterceptTouchEvent(true);
                 }
                 return true;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                lastDist = dist(e);
+                dragNode = null;
+                return true;
             case MotionEvent.ACTION_MOVE:
+                if (pointers >= 2) {
+                    float d = dist(e);
+                    if (lastDist > 0) {
+                        float ns = Math.max(0.35f, Math.min(1.6f, scale * (d / lastDist)));
+                        float midX = (e.getX(0) + e.getX(1)) / 2f;
+                        float midY = (e.getY(0) + e.getY(1)) / 2f;
+                        ox = midX - (midX - ox) * (ns / scale);
+                        oy = midY - (midY - oy) * (ns / scale);
+                        scale = ns;
+                    }
+                    lastDist = d;
+                    moved = true;
+                    invalidate();
+                    return true;
+                }
+                float x = e.getX();
+                float y = e.getY();
                 if (dragNode != null) {
                     if (Math.abs(x - downX) > 8 * density || Math.abs(y - downY) > 8 * density) {
                         moved = true;
                     }
                     if (moved) {
-                        dragNode.x = Math.max(0, x - nodeW / 2) / density;
-                        dragNode.y = Math.max(0, y - nodeH / 2) / density;
-                        measureCanvas();
+                        dragNode.x = Math.max(0, toLogicX(x) - nodeW / 2 / density);
+                        dragNode.y = Math.max(0, toLogicY(y) - nodeH / 2 / density);
                         invalidate();
                     }
+                } else {
+                    ox += x - lastX;
+                    oy += y - lastY;
+                    if (Math.abs(x - downX) > 6 * density || Math.abs(y - downY) > 6 * density) {
+                        moved = true;
+                    }
+                    invalidate();
                 }
+                lastX = x;
+                lastY = y;
+                return true;
+            case MotionEvent.ACTION_POINTER_UP:
+                lastDist = 0f;
                 return true;
             case MotionEvent.ACTION_UP:
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(false);
+                }
                 if (dragNode != null) {
-                    if (getParent() != null) {
-                        getParent().requestDisallowInterceptTouchEvent(false);
-                    }
                     if (moved) {
                         if (li != null) li.onMoved();
                     } else if (li != null) {
                         li.onTap(dragNode);
                     }
-                    dragNode = null;
-                    return true;
+                } else if (!moved && li != null) {
+                    li.onBlank(toLogicX(downX), toLogicY(downY));
                 }
+                dragNode = null;
+                pointers = 0;
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                dragNode = null;
+                pointers = 0;
                 return false;
             default:
                 return false;
         }
+    }
+
+    private float dist(MotionEvent e) {
+        if (e.getPointerCount() < 2) return 0f;
+        float dx = e.getX(0) - e.getX(1);
+        float dy = e.getY(0) - e.getY(1);
+        return (float) Math.sqrt(dx * dx + dy * dy);
     }
 
     private FlowGraph.Node hit(float x, float y) {

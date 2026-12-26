@@ -190,7 +190,8 @@ public class MainActivity extends Activity {
     TextView ball;
     FrameLayout ballLayer;
     FrameLayout stepLayer;
-    FrameLayout canvasLayer;
+    android.app.Dialog canvasDlg;
+    com.tyxy.agent.core.FlowCanvasView canvasView;
     TextView stepPill;
     View stepScrim;
     FrameLayout.LayoutParams drawerLp;
@@ -8281,51 +8282,69 @@ public class MainActivity extends Activity {
     }
 
     void flowCanvasDlg(final String name) {
-        final com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(this, name);
-        final FrameLayout layer = new FrameLayout(this);
-        layer.setBackgroundColor(BG);
-        ScrollView sv = new ScrollView(this);
-        HorizontalScrollView hs = new HorizontalScrollView(this);
-        final com.tyxy.agent.core.FlowCanvasView cv = new com.tyxy.agent.core.FlowCanvasView(this, g, new com.tyxy.agent.core.FlowCanvasView.Listener() {
-            public void onTap(com.tyxy.agent.core.FlowGraph.Node n) {
-                flowNodeActDlg(name, n);
+        try {
+            if (canvasDlg != null) {
+                try { canvasDlg.dismiss(); } catch (Throwable t) { }
             }
-            public void onBlank(float lx, float ly) {
-                flowNodeForm(name, null, lx, ly);
-            }
-            public void onMoved() {
-                g.save(MainActivity.this);
-            }
-        });
-        hs.addView(cv);
-        sv.addView(hs);
-        FrameLayout.LayoutParams svlp = new FrameLayout.LayoutParams(-1, -1);
-        svlp.topMargin = dp(48);
-        layer.addView(sv, svlp);
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setPadding(dp(12), dp(10), dp(12), dp(10));
-        bar.addView(barBtn("← 返回", false, new Runnable() {
-            public void run() { closeCanvas(); }
-        }));
-        bar.addView(barBtn("＋ 节点", true, new Runnable() {
-            public void run() { flowNodeDlg(name); }
-        }));
-        bar.addView(barBtn("＋ 连线", false, new Runnable() {
-            public void run() { flowEdgeDlg(name); }
-        }));
-        bar.addView(barBtn("跑图", false, new Runnable() {
-            public void run() { flowRunGraph(name); }
-        }));
-        layer.addView(bar, new FrameLayout.LayoutParams(-1, -2));
-        root.addView(layer, new FrameLayout.LayoutParams(-1, -1));
-        canvasLayer = layer;
+            final com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(this, name);
+            final android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar);
+            LinearLayout root = Style.page(this);
+            root.addView(Style.topBar(this, name, new Runnable() {
+                public void run() { d.dismiss(); }
+            }), new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout bar = new LinearLayout(this);
+            bar.setOrientation(LinearLayout.HORIZONTAL);
+            bar.setPadding(dp(10), dp(8), dp(10), dp(8));
+            bar.addView(barBtn("＋节点", true, new Runnable() {
+                public void run() { flowNodeDlg(name); }
+            }));
+            bar.addView(barBtn("＋连线", false, new Runnable() {
+                public void run() { flowEdgeDlg(name); }
+            }));
+            bar.addView(barBtn("跑图", false, new Runnable() {
+                public void run() { flowRunGraph(name); }
+            }));
+            bar.addView(barBtn("适配", false, new Runnable() {
+                public void run() { if (canvasView != null) canvasView.refit(); }
+            }));
+            bar.addView(barBtn("重排", false, new Runnable() {
+                public void run() { if (canvasView != null) canvasView.resetLayout(); }
+            }));
+            root.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+            final com.tyxy.agent.core.FlowCanvasView cv = new com.tyxy.agent.core.FlowCanvasView(this, g, new com.tyxy.agent.core.FlowCanvasView.Listener() {
+                public void onTap(com.tyxy.agent.core.FlowGraph.Node n) {
+                    flowNodeActDlg(name, n);
+                }
+                public void onBlank(float lx, float ly) {
+                    flowNodeForm(name, null, lx, ly);
+                }
+                public void onMoved() {
+                    g.save(MainActivity.this);
+                }
+            });
+            canvasView = cv;
+            root.addView(cv, new LinearLayout.LayoutParams(-1, 0, 1f));
+            d.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                public void onDismiss(DialogInterface dd) {
+                    canvasView = null;
+                    canvasDlg = null;
+                }
+            });
+            d.setContentView(root);
+            canvasDlg = d;
+            d.show();
+            cv.post(new Runnable() {
+                public void run() { cv.refit(); }
+            });
+        } catch (Throwable t) {
+            toastMsg("画布打不开：" + t);
+        }
     }
 
     void closeCanvas() {
-        if (canvasLayer != null) {
-            root.removeView(canvasLayer);
-            canvasLayer = null;
+        if (canvasDlg != null) {
+            try { canvasDlg.dismiss(); } catch (Throwable t) { }
+            canvasDlg = null;
         }
     }
 
