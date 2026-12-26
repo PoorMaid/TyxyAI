@@ -106,7 +106,8 @@ public class WebPack {
                 o.showTitle, o.saveData, o.dlAllowed, webUrl, o.urlBar, o.lockHost,
                 splash, bg, bgHtml, bgm, ks, alias, pass);
 
-        File outDir = new File(c.getExternalFilesDir(null), "WebApp");
+        File ext = c.getExternalFilesDir(null);
+        File outDir = new File(ext != null ? ext : c.getFilesDir(), "WebApp");
         outDir.mkdirs();
         String outName = trim(o.outName, "");
         if (outName.length() == 0) {
@@ -120,9 +121,16 @@ public class WebPack {
         if (out.exists()) {
             out.delete();
         }
-        java.io.FileOutputStream fo = new java.io.FileOutputStream(out);
-        fo.write(apk);
-        fo.close();
+        java.io.FileOutputStream fo = null;
+        try {
+            fo = new java.io.FileOutputStream(out);
+            fo.write(apk);
+            fo.flush();
+        } finally {
+            if (fo != null) {
+                try { fo.close(); } catch (Throwable x) { }
+            }
+        }
         return out.getAbsolutePath();
     }
 
@@ -198,22 +206,34 @@ public class WebPack {
     }
 
     private static byte[] readAsset(Context c, String name) throws Throwable {
-        InputStream in = c.getAssets().open(name);
+        InputStream in = null;
         ByteArrayOutputStream o = new ByteArrayOutputStream();
-        byte[] buf = new byte[8192];
-        int n;
-        while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
-        in.close();
+        try {
+            in = c.getAssets().open(name);
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable x) { }
+            }
+        }
         return o.toByteArray();
     }
 
     private static byte[] readFile(File f) throws Throwable {
-        FileInputStream in = new FileInputStream(f);
+        FileInputStream in = null;
         ByteArrayOutputStream o = new ByteArrayOutputStream();
-        byte[] buf = new byte[8192];
-        int n;
-        while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
-        in.close();
+        try {
+            in = new FileInputStream(f);
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable x) { }
+            }
+        }
         return o.toByteArray();
     }
 

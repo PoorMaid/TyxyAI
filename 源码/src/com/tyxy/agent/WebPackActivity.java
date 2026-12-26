@@ -64,130 +64,137 @@ public class WebPackActivity extends Activity {
         super.onCreate(b);
         LinearLayout root = Style.page(this);
         setContentView(root);
-        root.addView(Style.topBar(this, "网页应用打包", new Runnable() {
-            @Override
-            public void run() {
-                finish();
+        try {
+            root.addView(Style.topBar(this, "网页应用打包", new Runnable() {
+                @Override
+                public void run() {
+                    finish();
+                }
+            }));
+
+            ScrollView scroll = new ScrollView(this);
+            root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+            LinearLayout body = new LinearLayout(this);
+            body.setOrientation(LinearLayout.VERTICAL);
+            body.setPadding(Style.dp(this, 14), Style.dp(this, 12), Style.dp(this, 14), Style.dp(this, 24));
+            scroll.addView(body);
+
+            LinearLayout card = Style.card(this);
+            body.addView(card);
+
+            card.addView(Style.label(this, "网页目录", 13f, Style.TXT));
+            LinearLayout dirRow = new LinearLayout(this);
+            dirRow.setOrientation(LinearLayout.HORIZONTAL);
+            dirRow.setGravity(Gravity.CENTER_VERTICAL);
+            dirRow.setPadding(0, Style.dp(this, 8), 0, 0);
+            TextView pickDir = Style.button(this, "选择目录", false);
+            pickDir.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Intent i = new Intent(WebPackActivity.this, FileManActivity.class);
+                    i.putExtra("pick", "dir");
+                    startActivityForResult(i, REQ_DIR);
+                }
+            });
+            dirPath = Style.label(this, "未选择（需含 index.html 的整个 HTML 工程目录）", 12f, Style.SUB);
+            dirPath.setSingleLine(false);
+            dirRow.addView(pickDir, Style.lpw(-2, -2, 0, 0, 10, 0, 0f));
+            dirRow.addView(dirPath, Style.lpw(-1, -2, 0, 0, 0, 0, 1f));
+            card.addView(dirRow);
+
+            card.addView(Style.label(this, "远程网址（与本地目录二选一，留空则用本地目录）", 13f, Style.TXT));
+            urlEdit = edit(card, "https://", "");
+
+            nameEdit = edit(card, "应用名", "WebApp");
+            pkgEdit = edit(card, "包名", "com.tyxy.webapp.app");
+            LinearLayout verRow = new LinearLayout(this);
+            verRow.setOrientation(LinearLayout.HORIZONTAL);
+            vcEdit = edit(verRow, "版本码", "1");
+            vnEdit = edit(verRow, "版本名", "1.0");
+            card.addView(verRow, Style.lpw(-1, -2, 0, 8, 0, 0, 0f));
+            entryEdit = edit(card, "首页", "index.html");
+
+            card.addView(Style.label(this, "图标", 13f, Style.TXT));
+            iconRow = new LinearLayout(this);
+            iconRow.setOrientation(LinearLayout.HORIZONTAL);
+            iconRow.setPadding(0, Style.dp(this, 8), 0, 0);
+            refreshIcons();
+            card.addView(iconRow);
+            TextView importIcon = Style.button(this, "导入图片", false);
+            importIcon.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Intent i = new Intent(WebPackActivity.this, FileManActivity.class);
+                    i.putExtra("pick", "file");
+                    i.putExtra("filter", "png,jpg,jpeg,webp");
+                    startActivityForResult(i, REQ_ICON);
+                }
+            });
+            card.addView(importIcon, Style.lpw(-2, -2, 0, 10, 0, 0, 0f));
+
+            LinearLayout optRow = new LinearLayout(this);
+            optRow.setOrientation(LinearLayout.HORIZONTAL);
+            optRow.setPadding(0, Style.dp(this, 12), 0, 0);
+            titleBtn = toggleBtn("标题栏", true);
+            dataBtn = toggleBtn("数据持久化", true);
+            dlBtn = toggleBtn("允许下载", true);
+            urlBarBtn = toggleBtn("地址栏", true);
+            lockBtn = toggleBtn("锁定域名", false);
+            for (TextView t : new TextView[]{titleBtn, dataBtn, dlBtn, urlBarBtn, lockBtn}) {
+                optRow.addView(t, Style.lpw(-2, -2, 0, 0, 8, 0, 0f));
             }
-        }));
+            card.addView(optRow);
 
-        ScrollView scroll = new ScrollView(this);
-        root.addView(scroll, Style.lpw(-1, -1, 0, 0, 0, 0, 1f));
-        LinearLayout body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(Style.dp(this, 14), Style.dp(this, 12), Style.dp(this, 14), Style.dp(this, 24));
-        scroll.addView(body);
+            card.addView(Style.label(this, "签名库（可选，留空则运行时生成自签密钥）", 13f, Style.TXT));
+            LinearLayout ksRow = new LinearLayout(this);
+            ksRow.setOrientation(LinearLayout.HORIZONTAL);
+            ksRow.setGravity(Gravity.CENTER_VERTICAL);
+            TextView pickKs = Style.button(this, "选择签名库", false);
+            pickKs.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Intent i = new Intent(WebPackActivity.this, FileManActivity.class);
+                    i.putExtra("pick", "file");
+                    i.putExtra("filter", "p12,pfx,jks,bks,keystore");
+                    startActivityForResult(i, REQ_KS);
+                }
+            });
+            ksPathView = Style.label(this, "未选择", 12f, Style.SUB);
+            ksPathView.setSingleLine(false);
+            ksRow.addView(pickKs, Style.lpw(-2, -2, 0, 0, 10, 0, 0f));
+            ksRow.addView(ksPathView, Style.lpw(-1, -2, 0, 0, 0, 0, 1f));
+            card.addView(ksRow);
+            ksPassEdit = edit(card, "库密码（可空）", "");
+            ksAliasEdit = edit(card, "别名（可空，取首个密钥）", "");
 
-        LinearLayout card = Style.card(this);
-        body.addView(card);
+            card.addView(Style.label(this, "启动图 / 背景 / 背景音乐（均可空）", 13f, Style.TXT));
+            splashView = materialRow(card, "启动图", REQ_SPLASH, "png,jpg,jpeg,webp");
+            bgView = materialRow(card, "背景(图/网页)", REQ_BG, "png,jpg,jpeg,webp,html");
+            bgmView = materialRow(card, "背景音乐", REQ_BGM, "mp3,m4a,ogg");
 
-        card.addView(Style.label(this, "网页目录", 13f, Style.TXT));
-        LinearLayout dirRow = new LinearLayout(this);
-        dirRow.setOrientation(LinearLayout.HORIZONTAL);
-        dirRow.setGravity(Gravity.CENTER_VERTICAL);
-        dirRow.setPadding(0, Style.dp(this, 8), 0, 0);
-        TextView pickDir = Style.button(this, "选择目录", false);
-        pickDir.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent i = new Intent(WebPackActivity.this, FileManActivity.class);
-                i.putExtra("pick", "dir");
-                startActivityForResult(i, REQ_DIR);
-            }
-        });
-        dirPath = Style.label(this, "未选择（需含 index.html 的整个 HTML 工程目录）", 12f, Style.SUB);
-        dirPath.setSingleLine(false);
-        dirRow.addView(pickDir, Style.lpw(-2, -2, 0, 0, 10, 0, 0f));
-        dirRow.addView(dirPath, Style.lpw(-1, -2, 0, 0, 0, 0, 1f));
-        card.addView(dirRow);
+            packBtn = Style.button(this, "开始打包", true);
+            packBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startPack();
+                }
+            });
+            card.addView(packBtn, Style.lpw(-1, -2, 0, 16, 0, 0, 0f));
 
-        card.addView(Style.label(this, "远程网址（与本地目录二选一，留空则用本地目录）", 13f, Style.TXT));
-        urlEdit = edit(card, "https://", "");
+            status = Style.label(this, "", 12f, Style.SUB);
+            card.addView(status, Style.lpw(-1, -2, 0, 10, 0, 0, 0f));
 
-        nameEdit = edit(card, "应用名", "WebApp");
-        pkgEdit = edit(card, "包名", "com.tyxy.webapp.app");
-        LinearLayout verRow = new LinearLayout(this);
-        verRow.setOrientation(LinearLayout.HORIZONTAL);
-        vcEdit = edit(verRow, "版本码", "1");
-        vnEdit = edit(verRow, "版本名", "1.0");
-        card.addView(verRow, Style.lpw(-1, -2, 0, 8, 0, 0, 0f));
-        entryEdit = edit(card, "首页", "index.html");
-
-        card.addView(Style.label(this, "图标", 13f, Style.TXT));
-        iconRow = new LinearLayout(this);
-        iconRow.setOrientation(LinearLayout.HORIZONTAL);
-        iconRow.setPadding(0, Style.dp(this, 8), 0, 0);
-        refreshIcons();
-        card.addView(iconRow);
-        TextView importIcon = Style.button(this, "导入图片", false);
-        importIcon.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent i = new Intent(WebPackActivity.this, FileManActivity.class);
-                i.putExtra("pick", "file");
-                i.putExtra("filter", "png,jpg,jpeg,webp");
-                startActivityForResult(i, REQ_ICON);
-            }
-        });
-        card.addView(importIcon, Style.lpw(-2, -2, 0, 10, 0, 0, 0f));
-
-        LinearLayout optRow = new LinearLayout(this);
-        optRow.setOrientation(LinearLayout.HORIZONTAL);
-        optRow.setPadding(0, Style.dp(this, 12), 0, 0);
-        titleBtn = toggleBtn("标题栏", true);
-        dataBtn = toggleBtn("数据持久化", true);
-        dlBtn = toggleBtn("允许下载", true);
-        urlBarBtn = toggleBtn("地址栏", true);
-        lockBtn = toggleBtn("锁定域名", false);
-        for (TextView t : new TextView[]{titleBtn, dataBtn, dlBtn, urlBarBtn, lockBtn}) {
-            optRow.addView(t, Style.lpw(-2, -2, 0, 0, 8, 0, 0f));
+            body.addView(Style.label(this, "已打包产物", 13f, Style.TXT));
+            productList = new LinearLayout(this);
+            productList.setOrientation(LinearLayout.VERTICAL);
+            body.addView(productList, Style.lpw(-1, -2, 0, 10, 0, 0, 0f));
+            refreshProducts();
+        } catch (Throwable t) {
+            TextView err = Style.label(this, "页面初始化失败：" + t.getClass().getSimpleName()
+                    + (t.getMessage() == null ? "" : " " + t.getMessage()), 13f, 0xFFFF8A4C);
+            err.setPadding(Style.dp(this, 16), Style.dp(this, 24), Style.dp(this, 16), 0);
+            root.addView(err);
         }
-        card.addView(optRow);
-
-        card.addView(Style.label(this, "签名库（可选，留空则运行时生成自签密钥）", 13f, Style.TXT));
-        LinearLayout ksRow = new LinearLayout(this);
-        ksRow.setOrientation(LinearLayout.HORIZONTAL);
-        ksRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView pickKs = Style.button(this, "选择签名库", false);
-        pickKs.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent i = new Intent(WebPackActivity.this, FileManActivity.class);
-                i.putExtra("pick", "file");
-                i.putExtra("filter", "p12,pfx,jks,bks,keystore");
-                startActivityForResult(i, REQ_KS);
-            }
-        });
-        ksPathView = Style.label(this, "未选择", 12f, Style.SUB);
-        ksPathView.setSingleLine(false);
-        ksRow.addView(pickKs, Style.lpw(-2, -2, 0, 0, 10, 0, 0f));
-        ksRow.addView(ksPathView, Style.lpw(-1, -2, 0, 0, 0, 0, 1f));
-        card.addView(ksRow);
-        ksPassEdit = edit(card, "库密码（可空）", "");
-        ksAliasEdit = edit(card, "别名（可空，取首个密钥）", "");
-
-        card.addView(Style.label(this, "启动图 / 背景 / 背景音乐（均可空）", 13f, Style.TXT));
-        splashView = materialRow(card, "启动图", REQ_SPLASH, "png,jpg,jpeg,webp");
-        bgView = materialRow(card, "背景(图/网页)", REQ_BG, "png,jpg,jpeg,webp,html");
-        bgmView = materialRow(card, "背景音乐", REQ_BGM, "mp3,m4a,ogg");
-
-        packBtn = Style.button(this, "开始打包", true);
-        packBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startPack();
-            }
-        });
-        card.addView(packBtn, Style.lpw(-1, -2, 0, 16, 0, 0, 0f));
-
-        status = Style.label(this, "", 12f, Style.SUB);
-        card.addView(status, Style.lpw(-1, -2, 0, 10, 0, 0, 0f));
-
-        body.addView(Style.label(this, "已打包产物", 13f, Style.TXT));
-        productList = new LinearLayout(this);
-        productList.setOrientation(LinearLayout.VERTICAL);
-        body.addView(productList, Style.lpw(-1, -2, 0, 10, 0, 0, 0f));
-        refreshProducts();
     }
 
     private TextView materialRow(LinearLayout parent, String title, final int req, final String filter) {
@@ -223,7 +230,8 @@ public class WebPackActivity extends Activity {
         return e;
     }
 
-    private TextView toggleBtn(String label, boolean on) {        TextView b = Style.button(this, label + "：" + (on ? "开" : "关"), false);
+    private TextView toggleBtn(String label, boolean on) {
+        TextView b = Style.button(this, label + "：" + (on ? "开" : "关"), false);
         b.setTag(on);
         b.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -244,7 +252,14 @@ public class WebPackActivity extends Activity {
             final int idx = i;
             ImageView iv = new ImageView(this);
             int size = Style.dp(this, 52);
-            Bitmap bp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            if (size <= 0) size = 104;
+            Bitmap bp = null;
+            try {
+                bp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            } catch (Throwable ignored) {
+                bp = null;
+            }
+            if (bp == null) continue;
             Canvas c = new Canvas(bp);
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             p.setColor(color);
@@ -381,7 +396,9 @@ public class WebPackActivity extends Activity {
 
     private void refreshProducts() {
         productList.removeAllViews();
-        File dir = new File(getExternalFilesDir(null), "WebApp");
+        File ext = getExternalFilesDir(null);
+        File base = ext != null ? ext : getFilesDir();
+        File dir = new File(base, "WebApp");
         File[] fs = dir.listFiles();
         if (fs == null || fs.length == 0) {
             productList.addView(Style.label(this, "还没有产物", 12f, Style.SUB));
