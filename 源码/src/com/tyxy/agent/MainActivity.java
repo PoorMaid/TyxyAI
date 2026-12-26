@@ -17564,7 +17564,7 @@ public class MainActivity extends Activity {
         } catch (Throwable t) {
         }
         StringBuilder b = new StringBuilder();
-        b.append("已生成（").append(js.length()).append(" 字）。内容是：记忆、模板、定时任务、MCP 服务器、收藏站、字号与开关。\n\n");
+        b.append("已生成（").append(js.length()).append(" 字）。内容是：记忆、模板、定时任务、MCP 服务器、收藏站、自建脚本集、字号与开关。\n\n");
         if (path.length() > 0) {
             b.append("文件：\n").append(path).append("\n\n");
         } else {
@@ -17610,7 +17610,7 @@ public class MainActivity extends Activity {
         ScrollView scv = new ScrollView(this);
         scv.addView(et, new LinearLayout.LayoutParams(-1, dp(210)));
         box.addView(scv, new LinearLayout.LayoutParams(-1, dp(210)));
-        TextView tip = Style.label(this, "合并写回，不会删掉现有的记忆和模板；同名模板会被覆盖，同名 MCP 服务器会被更新，已有的收藏站和定时任务不重复加。", 11f, Style.SUB);
+        TextView tip = Style.label(this, "合并写回，不会删掉现有的记忆和模板；同名模板会被覆盖，同名 MCP 服务器会被更新，已有的收藏站、定时任务和自建脚本集按名去重、不重复加。", 11f, Style.SUB);
         tip.setPadding(dp(4), dp(8), dp(4), 0);
         box.addView(tip, new LinearLayout.LayoutParams(-1, -2));
         new AlertDialog.Builder(this)

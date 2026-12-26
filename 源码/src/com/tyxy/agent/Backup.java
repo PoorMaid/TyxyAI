@@ -5,6 +5,8 @@ import android.content.Context;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import com.tyxy.agent.core.ScriptPool;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
@@ -76,6 +78,32 @@ public class Backup {
             g.put("care", Care.on(c));
             g.put("reuse", Manual.reuse(c));
             o.put("set", g);
+        } catch (Throwable t) {
+        }
+        try {
+            JSONArray sc = new JSONArray();
+            ArrayList<ScriptPool.Meta> sl = new ArrayList<ScriptPool.Meta>(ScriptPool.list(c));
+            for (int i = 0; i < sl.size(); i++) {
+                ScriptPool.Meta m = sl.get(i);
+                if (m.base || m.builtin || m.official) {
+                    continue;
+                }
+                String ag = ScriptPool.readAgent(c, m.id);
+                String wc = ScriptPool.readWebcore(c, m.id);
+                if ((ag == null || ag.trim().length() == 0) && (wc == null || wc.trim().length() == 0)) {
+                    continue;
+                }
+                JSONObject j = new JSONObject();
+                j.put("n", m.name == null ? "" : m.name);
+                j.put("d", m.desc == null ? "" : m.desc);
+                j.put("v", m.version == null ? "" : m.version);
+                j.put("a", m.author == null ? "" : m.author);
+                j.put("u", m.upUrl == null ? "" : m.upUrl);
+                j.put("ag", ag == null ? "" : ag);
+                j.put("wc", wc == null ? "" : wc);
+                sc.put(j);
+            }
+            o.put("scripts", sc);
         } catch (Throwable t) {
         }
         return o.toString();
@@ -240,6 +268,48 @@ public class Backup {
             }
             if (nFav > 0) {
                 sb.append("· 收藏站 ").append(nFav).append(" 个\n");
+            }
+        } catch (Throwable t) {
+        }
+        int nScript = 0;
+        try {
+            JSONArray sc = o.optJSONArray("scripts");
+            java.util.HashSet<String> haveNames = new java.util.HashSet<String>();
+            ArrayList<ScriptPool.Meta> exist = new ArrayList<ScriptPool.Meta>(ScriptPool.list(c));
+            for (int i = 0; i < exist.size(); i++) {
+                if (exist.get(i).name != null) {
+                    haveNames.add(exist.get(i).name.trim());
+                }
+            }
+            for (int i = 0; sc != null && i < sc.length(); i++) {
+                JSONObject j = sc.optJSONObject(i);
+                if (j == null) {
+                    continue;
+                }
+                String nm = j.optString("n", "").trim();
+                String ag = j.optString("ag", "");
+                String wc = j.optString("wc", "");
+                if (nm.length() == 0 || (ag.trim().length() == 0 && wc.trim().length() == 0)) {
+                    continue;
+                }
+                if (haveNames.contains(nm)) {
+                    continue;
+                }
+                ScriptPool.Meta m = ScriptPool.create(c, nm, j.optString("d", ""));
+                if (m == null) {
+                    continue;
+                }
+                if (ag.trim().length() > 0) {
+                    ScriptPool.writePart(c, m.id, "agent", ag);
+                }
+                if (wc.trim().length() > 0) {
+                    ScriptPool.writePart(c, m.id, "webcore", wc);
+                }
+                haveNames.add(nm);
+                nScript++;
+            }
+            if (nScript > 0) {
+                sb.append("· 自建脚本集 ").append(nScript).append(" 个（可在脚本池面板查看）\n");
             }
         } catch (Throwable t) {
         }

@@ -290,6 +290,11 @@ public class Cron {
         return t.length() > 40 ? t.substring(0, 40) + "…" : t;
     }
 
+    static int codeOf(long id) {
+        int c = (int) Math.abs(id % 2147483647L);
+        return c == 0 ? 1 : c;
+    }
+
     static PendingIntent pi(Context c, Item it) {
         Intent i = new Intent(c, CronReceiver.class);
         i.setAction("tyxy.cron.fire");
@@ -299,7 +304,7 @@ public class Cron {
         if (Build.VERSION.SDK_INT >= 23) {
             flag |= PendingIntent.FLAG_IMMUTABLE;
         }
-        return PendingIntent.getBroadcast(c, it.code, i, flag);
+        return PendingIntent.getBroadcast(c, codeOf(it.id), i, flag);
     }
 
     static long nextAt(int h, int m) {
