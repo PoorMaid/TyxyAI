@@ -215,7 +215,7 @@ public class Priv {
         }
         try {
             if (POOL == null) {
-                POOL = java.util.concurrent.Executors.newSingleThreadExecutor();
+                POOL = privPool();
             }
             POOL.execute(new Runnable() {
                 public void run() {
@@ -762,7 +762,18 @@ public class Priv {
         }
     }
 
-    static java.util.concurrent.ExecutorService POOL = java.util.concurrent.Executors.newSingleThreadExecutor();
+    static java.util.concurrent.ExecutorService POOL = privPool();
+
+    static java.util.concurrent.ExecutorService privPool() {
+        final java.util.concurrent.atomic.AtomicInteger seq = new java.util.concurrent.atomic.AtomicInteger();
+        return java.util.concurrent.Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory() {
+            public Thread newThread(Runnable r) {
+                Thread t = new Thread(r, "tyxy-priv-" + seq.incrementAndGet());
+                t.setDaemon(true);
+                return t;
+            }
+        });
+    }
 
     public static void szAttachAsync(final Context c) {
         if (c == null) {
@@ -770,7 +781,7 @@ public class Priv {
         }
         try {
             if (POOL == null) {
-                POOL = java.util.concurrent.Executors.newSingleThreadExecutor();
+                POOL = privPool();
             }
             POOL.execute(new Runnable() {
                 public void run() {

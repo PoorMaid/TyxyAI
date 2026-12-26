@@ -23904,6 +23904,7 @@ public class MainActivity extends Activity {
             try {
                 Agent.UI = null;
                 Agent.WV = null;
+                CUR = null;
             } catch (Throwable t) {
             }
             dead = true;

@@ -24,19 +24,24 @@ public final class Pool {
     static final AtomicInteger SEQ = new AtomicInteger();
     static volatile int peak = 0;
 
+    private static java.util.concurrent.ThreadFactory factory(final String prefix) {
+        return new java.util.concurrent.ThreadFactory() {
+            public Thread newThread(Runnable r) {
+                Thread t = new Thread(r, prefix + SEQ.incrementAndGet());
+                t.setDaemon(true);
+                return t;
+            }
+        };
+    }
+
     private static final ThreadPoolExecutor BG = new ThreadPoolExecutor(
             4, 8, 30L, TimeUnit.SECONDS,
             new LinkedBlockingQueue<Runnable>(128),
-            new java.util.concurrent.ThreadFactory() {
-                public Thread newThread(Runnable r) {
-                    Thread t = new Thread(r, "tyxy-bg-" + SEQ.incrementAndGet());
-                    t.setDaemon(true);
-                    return t;
-                }
-            },
+            factory("tyxy-bg-"),
             new ThreadPoolExecutor.CallerRunsPolicy());
 
-    private static final ExecutorService SERIAL = Executors.newSingleThreadExecutor();
+    private static final ExecutorService SERIAL = Executors.newSingleThreadExecutor(factory("tyxy-serial-"));
+
     private static final Handler UI = new Handler(Looper.getMainLooper());
 
     public static Thread bg(Runnable body) {
@@ -47,12 +52,30 @@ public final class Pool {
         final String nm = (name == null || name.trim().length() == 0)
                 ? ("pool-" + SEQ.incrementAndGet())
                 : name.trim();
-        final String task = brief(body);
         final Thread[] holder = new Thread[1];
-        BG.execute(new Runnable() {
+        BG.execute(track(body, nm, holder));
+        return holder[0];
+    }
+
+    public static void serial(Runnable body) {
+        serial(body, null);
+    }
+
+    public static void serial(final Runnable body, final String name) {
+        final String nm = (name == null || name.trim().length() == 0)
+                ? ("serial-" + SEQ.incrementAndGet())
+                : name.trim();
+        SERIAL.execute(track(body, nm, null));
+    }
+
+    static Runnable track(final Runnable body, final String nm, final Thread[] holder) {
+        final String task = brief(body);
+        return new Runnable() {
             public void run() {
                 Thread cur = Thread.currentThread();
-                holder[0] = cur;
+                if (holder != null) {
+                    holder[0] = cur;
+                }
                 T e = new T();
                 e.name = nm;
                 e.at = System.currentTimeMillis();
@@ -67,29 +90,12 @@ public final class Pool {
                     if (body != null) {
                         body.run();
                     }
+                } catch (Throwable t) {
                 } finally {
                     LIVE.remove(Long.valueOf(id));
                 }
             }
-        });
-        return holder[0];
-    }
-
-    public static void serial(Runnable body) {
-        serial(body, null);
-    }
-
-    public static void serial(final Runnable body, final String name) {
-        SERIAL.execute(new Runnable() {
-            public void run() {
-                try {
-                    if (body != null) {
-                        body.run();
-                    }
-                } catch (Throwable t) {
-                }
-            }
-        });
+        };
     }
 
     public static void ui(Runnable body) {

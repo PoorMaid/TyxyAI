@@ -1972,10 +1972,10 @@ public class Agent {
         final ArrayList<Tools.Call> calls = Tools.parse(text);
         Evt.add("recv", "AI 回复 " + text.length() + "字，解析到 " + calls.size() + " 个工具" + ToolNames(calls));
         if (calls.size() > BATCH) {
-            log("AI 一次发了 " + calls.size() + " 个操作，本批先执行前 " + BATCH + " 个，其余下一轮继续");
+            log("AI 一次发了 " + calls.size() + " 个操作，分批自动接着跑，不丢");
             if (UI != null) {
-                UI.chatAdd("系统", "AI 一次发了 " + calls.size() + " 个操作，本批先跑前 " + BATCH
-                        + " 个，其余会在下一轮继续，不会丢。");
+                UI.chatAdd("系统", "AI 一次发了 " + calls.size() + " 个操作，先跑前 " + BATCH
+                        + " 个，剩下的分批自动接着执行，不会丢。");
             }
         }
         if (Tools.errors.size() > 0) {
@@ -2528,11 +2528,17 @@ public class Agent {
     }
 
     void loop(ArrayList<Tools.Call> calls) {
-        int n = Math.min(calls.size(), BATCH);
+        ArrayList<Tools.Call> rest = new ArrayList<Tools.Call>();
+        for (int q = BATCH; q < calls.size(); q++) {
+            rest.add(calls.get(q));
+        }
+        ArrayList<Tools.Call> batch = calls;
+        while (true) {
+        int n = Math.min(batch.size(), BATCH);
         Tools.batchTotal = n;
         boolean hardStop = false;
         for (int i = 0; i < n && running; i++) {
-            Tools.Call c = calls.get(i);
+            Tools.Call c = batch.get(i);
             Tools.batchNo = i + 1;
             step++;
             synchronized (steps) {
@@ -2612,7 +2618,7 @@ public class Agent {
                 }
                 Evt.add("guard", "mutating 失败，中止后续 " + (n - i - 1) + " 个");
                 try {
-                    String tail = "\n[提醒：这次一次发了 " + calls.size() + " 个标签，第 "
+                    String tail = "\n[提醒：这次一次发了 " + batch.size() + " 个标签，第 "
                             + (i + 1) + " 个（" + c.name + "）失败，剩下的没执行。先 <ui/> 看当前界面，再决定下一步，别连着点。]";
                     sendWithRetry(st.detail.replace("</result>", tail + "</result>"));
                 } catch (Throwable t) {
@@ -2654,14 +2660,14 @@ public class Agent {
                 res = res.replace("</result>", "\n[提醒：你写的 " + ub + " 不是能执行的工具，这部分我没做。"
                         + "用 <help/> 看现有标签，或换成本机支持的那些重发。]</result>");
             }
-            if (i == 0 && calls.size() > BATCH) {
+            if (i == 0 && !rest.isEmpty()) {
                 StringBuilder left = new StringBuilder();
-                for (int q = BATCH; q < calls.size(); q++) {
-                    if (q > BATCH) left.append('、');
-                    left.append(Tools.describe(calls.get(q)));
+                for (int q = 0; q < rest.size(); q++) {
+                    if (q > 0) left.append('、');
+                    left.append(Tools.describe(rest.get(q)));
                 }
-                res = res.replace("</result>", "\n[提醒：你这次一次发了 " + calls.size()
-                        + " 个标签，本批执行前 " + BATCH + " 个；剩余的下一轮继续：" + left
+                res = res.replace("</result>", "\n[提醒：这批后面还有 " + rest.size()
+                        + " 个动作会自动接着执行，不会丢：" + left
                         + "。以后尽量一次一到两个标签，便于逐条核对结果。]</result>");
             }
             String esig = loopSig(c).replaceAll("\\s+", "");
@@ -2734,6 +2740,15 @@ public class Agent {
                 stop("连败 10 次自动停");
                 return;
             }
+        }
+        if (!running || hardStop) {
+            return;
+        }
+        if (rest.isEmpty()) {
+            break;
+        }
+        batch = rest;
+        rest = new ArrayList<Tools.Call>();
         }
     }
 
