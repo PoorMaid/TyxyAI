@@ -237,6 +237,18 @@ public class SelfTest {
         String fc = ReplyClean.display(fence);
         ok(r, "代码块内标题不误剥", fc.indexOf("## BUDGET") >= 0 && fc.indexOf("rule line inside code") >= 0, fc);
         ok(r, "代码块外中文收尾保留", fc.indexOf("好了") >= 0, fc);
+        String dev = "## DEVICE PROFILE (measured on this phone; trust it over guesses)\narm64-v8a · Android 9 (SDK 28) · shell uid 2000\nchannels: root no / shizuku no / dhizuku no\nMISSING: sed -i, grep -P\nRULES: no sed -i -> cat > path\nNOTE: shell is not root\nSETTLE: toybox yes, awk no\n好了。";
+        String dc = ReplyClean.display(dev);
+        ok(r, "设备档案段剥离", dc.indexOf("DEVICE PROFILE") < 0 && dc.indexOf("channels:") < 0 && dc.indexOf("MISSING:") < 0 && dc.indexOf("SETTLE:") < 0 && dc.indexOf("好了") >= 0, dc);
+        String mem = "## LONG-TERM MEMORY (auto-loaded every session, persists across chats)\n用户偏好：用极速模式。\nWrite with <memo mode=\"add\">fact</memo>.";
+        String mc = ReplyClean.display(mem);
+        ok(r, "长期记忆标题剥离中文保留", mc.indexOf("LONG-TERM MEMORY") < 0 && mc.indexOf("用户偏好") >= 0 && mc.indexOf("Write with") < 0, mc);
+        String http = "## HTTP IS <http>\nAnything over HTTP/HTTPS goes through <http>, never curl.\n好了。";
+        String hc = ReplyClean.display(http);
+        ok(r, "HTTP IS 段剥离", hc.indexOf("HTTP IS") < 0 && hc.indexOf("Anything over") < 0 && hc.indexOf("好了") >= 0, hc);
+        String res = "执行完了。<result tool=\"exec\" meta=\"ok\">uid 2000</result><hint>再试一次</hint>";
+        String rc = ReplyClean.display(res);
+        ok(r, "result/hint 内部块剔除", rc.indexOf("<result") < 0 && rc.indexOf("uid 2000") < 0 && rc.indexOf("hint") < 0 && rc.indexOf("执行完了") >= 0, rc);
 
         com.tyxy.agent.core.Term.T tt = com.tyxy.agent.core.Term.newSess("selftest");
         String te1 = com.tyxy.agent.core.Term.run(tt.id, "export AA=hello");

@@ -12,16 +12,18 @@ public final class ReplyClean {
     private static final Pattern HEADING = Pattern.compile("^#{1,4}\\s+(.*)$");
     private static final Pattern TAG = Pattern.compile("<[a-zA-Z][a-zA-Z0-9]*(?:\\s[^>]*)?/>|<[a-zA-Z][a-zA-Z0-9]*(?:\\s[^>]*)?>[\\s\\S]*?</[a-zA-Z][a-zA-Z0-9]*>");
     private static final Pattern PLACE = Pattern.compile("\u0001(\\d+)\u0002");
+    private static final Pattern INTERNAL_BLOCK = Pattern.compile("<(result|hint)\\b[^>]*>[\\s\\S]*?</(result|hint)>|<(result|hint)\\b[^>]*/>");
 
     static {
         String[] raw = {
                 "ROLE", "LANGUAGE", "ONE TAG PER TURN", "ONE TAG", "LOOP", "TOOLS", "TOOL LIST",
                 "PERMISSION REALITY", "PERMISSION", "APP CONTEXT", "CONTEXT", "TWO CALL STYLES",
-                "ON DEMAND", "SELF SERVICE", "START", "HTTP IS", "HTTP IS HTTP", "BUDGET",
-                "CAPABILITIES", "SAFETY", "DONE", "NO MANUAL IN CONTEXT", "MANUAL",
-                "EXTERNAL MCP TOOLS", "EXTERNAL MCP", "MCP TOOLS", "RESTRICTIONS", "RULES",
-                "RULE", "GUIDELINES", "DIRECTIVES", "BEHAVIOR", "INSTRUCTIONS", "OBJECTIVE",
-                "NAMES", "本机通道"
+                "ON DEMAND", "NOT UP FRONT", "SELF SERVICE", "START", "HTTP IS", "BUDGET",
+                "CAPABILITIES", "SAFETY", "DONE", "NO MANUAL IN CONTEXT", "NO MANUAL IN CONTEXT YET",
+                "MANUAL", "EXTERNAL MCP TOOLS", "EXTERNAL MCP", "MCP TOOLS", "RESTRICTIONS",
+                "RULES", "RULE", "GUIDELINES", "DIRECTIVES", "BEHAVIOR", "INSTRUCTIONS",
+                "OBJECTIVE", "NAMES", "DEVICE PROFILE", "LONG-TERM MEMORY", "MISSING", "NOTE",
+                "SETTLE", "RESULT", "DOCTOR", "SETTING", "RATE", "PROFILE", "MEMORY", "本机通道"
         };
         for (int i = 0; i < raw.length; i++) {
             SECTIONS.add(norm(raw[i]));
@@ -38,6 +40,18 @@ public final class ReplyClean {
         return s.toLowerCase(Locale.US).replaceAll("[^a-z0-9\\u4e00-\\u9fa5]", "");
     }
 
+    private static boolean matchSection(String nt) {
+        if (nt == null || nt.length() == 0) {
+            return false;
+        }
+        for (String s : SECTIONS) {
+            if (s.length() >= 4 && (nt.equals(s) || nt.startsWith(s))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static String clean(String raw) {
         if (raw == null) {
             return null;
@@ -46,7 +60,8 @@ public final class ReplyClean {
             return raw;
         }
         ArrayList<String> tags = new ArrayList<String>();
-        String text = protectTags(raw, tags);
+        String text = INTERNAL_BLOCK.matcher(raw).replaceAll("");
+        text = protectTags(text, tags);
         String[] lines = text.split("\n", -1);
         ArrayList<String> kept = new ArrayList<String>();
         boolean dropping = false;
@@ -65,9 +80,9 @@ public final class ReplyClean {
             }
             Matcher m = HEADING.matcher(t);
             boolean heading = m.matches();
-            boolean known = heading && SECTIONS.contains(norm(m.group(1)));
-            if (!known && !hasChinese(t) && t.length() > 0 && t.length() < 40
-                    && !t.contains(".") && SECTIONS.contains(norm(t))) {
+            boolean known = heading && matchSection(norm(m.group(1)));
+            if (!known && !hasChinese(t) && t.length() > 0 && t.length() < 50
+                    && !t.contains(".") && matchSection(norm(t))) {
                 known = true;
             }
             if (known) {
@@ -164,11 +179,23 @@ public final class ReplyClean {
 
     private static boolean isRuleLine(String t) {
         String low = t.toLowerCase(Locale.US);
+        String[] prefixes = {
+                "channels:", "missing:", "rules:", "note:", "settle:", "coordinates:",
+                "app pkg=", "abi ", "shell uid "
+        };
+        for (int i = 0; i < prefixes.length; i++) {
+            if (low.startsWith(prefixes[i])) {
+                return true;
+            }
+        }
         String[] cues = {
                 "you are the brain", "you cannot touch the phone", "exactly one tool tag",
                 "the manual, rule text", "never paste them back", "one tag per message",
                 "one tag per turn", "tool tag per message", "emit one tool tag",
-                "you emit one tool tag"
+                "you emit one tool tag", "stuck for two steps", "when the user must pick",
+                "anything over http", "plain chinese, no tags", "one short chinese line",
+                "device facts, channel", "results are capped", "empty output does not",
+                "the full manual lives", "write with <memo", "store user preferences"
         };
         for (int i = 0; i < cues.length; i++) {
             if (low.startsWith(cues[i])) {
