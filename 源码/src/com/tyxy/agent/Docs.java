@@ -616,7 +616,7 @@ public class Docs {
             return "term：多开终端会话，命令在本机执行，你和 AI 共用同一个终端面板。\n"
                     + "- ‹term do=\"list\"/› 列会话；‹term do=\"new\" name=\"…\"/› 开新会话；‹term do=\"history\" id=\"…\"/› 看历史命令。\n"
                     + "- ‹term do=\"run\" id=\"t1\" sec=\"60\"›命令‹/term› 跑命令，输出追加到该会话；不传 id 用默认会话，sec 改超时（默认 30，上限 300 秒）。\n"
-                    + "- 会话内 cd 会先验证目录存在再记住；export 名字=值 设的环境变量只在本会话保留；‹term do=\"del\" id=\"…\"/› 关闭；‹term do=\"clear\" id=\"…\"/› 清屏（含历史和变量）。\n"
+                    + "- 会话内 cd 会先验证目录存在再记住；export 名字=值 设的环境变量只在本会话保留；unset 名字 移除会话变量；env 列出自定义变量；pwd 看当前目录；‹term do=\"del\" id=\"…\"/› 关闭；‹term do=\"clear\" id=\"…\"/› 清屏（含历史和变量）。\n"
                     + "- 界面终端里上下方向键翻历史命令；设置页 → 终端 可手动开多会话。";
         }
         if (k.equals("webapp")) {

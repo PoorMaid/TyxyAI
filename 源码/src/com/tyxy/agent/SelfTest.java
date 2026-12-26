@@ -227,6 +227,23 @@ public class SelfTest {
         ok(r, "中文收尾保留", lc.indexOf("我已经看完结果了") >= 0, lc);
         ok(r, "正常中文回复不丢", "我已经把文件复制好了，在下载目录。".equals(ReplyClean.display("我已经把文件复制好了，在下载目录。")), ReplyClean.display("我已经把文件复制好了，在下载目录。"));
         ok(r, "纯英文规则句清空", ReplyClean.display("You are the brain of an AI terminal.").length() == 0, ReplyClean.display("You are the brain of an AI terminal."));
+        String fence = "```\n## BUDGET\nrule line inside code\n```\n好了。";
+        String fc = ReplyClean.display(fence);
+        ok(r, "代码块内标题不误剥", fc.indexOf("## BUDGET") >= 0 && fc.indexOf("rule line inside code") >= 0, fc);
+        ok(r, "代码块外中文收尾保留", fc.indexOf("好了") >= 0, fc);
+
+        com.tyxy.agent.core.Term.T tt = com.tyxy.agent.core.Term.newSess("selftest");
+        String te1 = com.tyxy.agent.core.Term.run(tt.id, "export AA=hello");
+        String te2 = com.tyxy.agent.core.Term.run(tt.id, "env");
+        String te3 = com.tyxy.agent.core.Term.run(tt.id, "unset AA");
+        String te4 = com.tyxy.agent.core.Term.run(tt.id, "env");
+        String te5 = com.tyxy.agent.core.Term.run(tt.id, "export 1bad=x");
+        ok(r, "终端设变量", te1.indexOf("已设") >= 0, te1);
+        ok(r, "终端列出变量", te2.indexOf("AA=hello") >= 0, te2);
+        ok(r, "终端移除变量", te3.indexOf("已移除") >= 0, te3);
+        ok(r, "移除后变量不在列表", te4.indexOf("AA") < 0, te4);
+        ok(r, "非法变量名拦截", te5.indexOf("不合法") >= 0, te5);
+        com.tyxy.agent.core.Term.del(tt.id);
 
     }
 

@@ -50,9 +50,20 @@ public final class ReplyClean {
         String[] lines = text.split("\n", -1);
         ArrayList<String> kept = new ArrayList<String>();
         boolean dropping = false;
+        boolean inFence = false;
         for (int i = 0; i < lines.length; i++) {
             String line = lines[i];
-            Matcher m = HEADING.matcher(line.trim());
+            String t = line.trim();
+            if (t.startsWith("```") || t.startsWith("~~~")) {
+                inFence = !inFence;
+                kept.add(line);
+                continue;
+            }
+            if (inFence) {
+                kept.add(line);
+                continue;
+            }
+            Matcher m = HEADING.matcher(t);
             boolean heading = m.matches();
             boolean known = heading && SECTIONS.contains(norm(m.group(1)));
             if (known) {
@@ -123,8 +134,18 @@ public final class ReplyClean {
         }
         String[] lines = s.split("\n", -1);
         ArrayList<String> kept = new ArrayList<String>();
+        boolean inFence = false;
         for (int i = 0; i < lines.length; i++) {
             String t = lines[i].trim();
+            if (t.startsWith("```") || t.startsWith("~~~")) {
+                inFence = !inFence;
+                kept.add(lines[i]);
+                continue;
+            }
+            if (inFence) {
+                kept.add(lines[i]);
+                continue;
+            }
             if (t.length() == 0) {
                 kept.add(lines[i]);
                 continue;

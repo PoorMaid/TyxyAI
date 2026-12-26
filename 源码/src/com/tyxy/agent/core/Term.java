@@ -109,6 +109,15 @@ public final class Term {
         if (line.startsWith("cd ")) {
             return cd(t, line.substring(3).trim());
         }
+        if (line.equals("env") || line.equals("env -0") || line.equals("printenv")) {
+            return envList(t);
+        }
+        if (line.startsWith("unset ")) {
+            return unset(t, line.substring(6).trim());
+        }
+        if (line.equals("pwd")) {
+            return t.cwd.length() == 0 ? "当前目录（继承登录 shell）" : t.cwd;
+        }
         if (line.startsWith("export ")) {
             return export(t, line.substring(6).trim());
         }
@@ -165,12 +174,62 @@ public final class Term {
         }
         String k = spec.substring(0, eq).trim();
         String v = spec.substring(eq + 1).trim();
+        if (!isName(k)) {
+            return "变量名不合法：" + k + "（只能用字母、数字、下划线，且不能以数字开头）";
+        }
         synchronized (t) {
             t.env.put(k, v);
             t.history.add("export " + k + "=" + v);
         }
         append(t, "$ export " + k + "=" + v + "\n");
         return "已设 " + k + "=" + v;
+    }
+
+    static String unset(T t, String name) {
+        String k = name.trim();
+        if (!isName(k)) {
+            return "变量名不合法：" + k;
+        }
+        boolean had;
+        synchronized (t) {
+            had = t.env.remove(k) != null;
+            t.history.add("unset " + k);
+        }
+        append(t, "$ unset " + k + "\n");
+        return had ? "已移除 " + k : "会话里没有这个变量：" + k;
+    }
+
+    static String envList(T t) {
+        StringBuilder b = new StringBuilder();
+        synchronized (t) {
+            if (t.env.isEmpty()) {
+                b.append("会话还没设自定义环境变量（登录 shell 自带的这里不显示）");
+            } else {
+                for (Map.Entry<String, String> e : t.env.entrySet()) {
+                    b.append(e.getKey()).append('=').append(e.getValue()).append('\n');
+                }
+            }
+        }
+        append(t, "$ env\n");
+        append(t, b.toString());
+        return b.toString().trim();
+    }
+
+    static boolean isName(String k) {
+        if (k == null || k.length() == 0) {
+            return false;
+        }
+        char c0 = k.charAt(0);
+        if (Character.isDigit(c0) || (!Character.isLetter(c0) && c0 != '_')) {
+            return false;
+        }
+        for (int i = 1; i < k.length(); i++) {
+            char c = k.charAt(i);
+            if (!Character.isLetterOrDigit(c) && c != '_') {
+                return false;
+            }
+        }
+        return true;
     }
 
     static String buildPrefix(String cwd, Map<String, String> env) {
