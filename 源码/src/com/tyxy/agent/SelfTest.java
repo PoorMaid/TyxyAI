@@ -78,6 +78,9 @@ public class SelfTest {
         ok(r, "纯聊天不解析", Tools.parse("好的，我看到屏幕了。").isEmpty(), "");
         Tools.Call c5 = one("<MEMO mode=\"add\">事实</MEMO>");
         ok(r, "大小写不敏感", c5 != null && "memo".equalsIgnoreCase(c5.name), c5 == null ? "" : c5.name);
+        Tools.Call c6 = one("<msg do=\"copy\" n=\"3\"/>");
+        ok(r, "msg 标签解析", c6 != null && "msg".equals(c6.name) && "3".equals(Tools.attr(c6.attrs, "n")),
+                c6 == null ? "解析为空" : c6.name + " " + c6.attrs);
     }
 
     static void p2(R r) {
