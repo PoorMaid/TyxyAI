@@ -3813,7 +3813,13 @@ public class MainActivity extends Activity {
                     if (msgBox != null && msgBox.getChildCount() > 160) {
                         int cut = msgBox.getChildCount() - 160;
                         for (int q = 0; q < cut; q++) {
-                            dropMsgIndex(msgBox.getChildAt(q));
+                            View old = msgBox.getChildAt(q);
+                            if ((lastAiTv != null && old == lastAiTv.getParent()) || (lastAiBox != null && old == lastAiBox.getParent())) {
+                                lastAiTv = null;
+                                lastAiBox = null;
+                                lastAiText = "";
+                            }
+                            dropMsgIndex(old);
                         }
                         msgBox.removeViews(0, cut);
                         if (!trimmed) {
@@ -16178,9 +16184,9 @@ public class MainActivity extends Activity {
         }
         synchronized (msgOrder) {
             msgOrder.clear();
+            msgTexts.clear();
+            msgTypes.clear();
         }
-        msgTexts.clear();
-        msgTypes.clear();
         lastAiBox = null;
         lastAiTv = null;
         lastAiText = "";
@@ -16297,8 +16303,12 @@ public class MainActivity extends Activity {
         final java.util.ArrayList<String> texts = new java.util.ArrayList<String>();
         for (int i = 0; i < msgBox.getChildCount(); i++) {
             View v = msgBox.getChildAt(i);
-            String t = msgTexts.get(v);
-            Integer tp = msgTypes.get(v);
+            String t;
+            Integer tp;
+            synchronized (msgOrder) {
+                t = msgTexts.get(v);
+                tp = msgTypes.get(v);
+            }
             if (t == null || tp == null || (tp.intValue() != 0 && tp.intValue() != 1)) {
                 continue;
             }
@@ -16323,7 +16333,10 @@ public class MainActivity extends Activity {
                     if (!state[i]) {
                         continue;
                     }
-                    String t = msgTexts.get(rows.get(i));
+                    String t;
+                    synchronized (msgOrder) {
+                        t = msgTexts.get(rows.get(i));
+                    }
                     if (t == null) {
                         continue;
                     }
@@ -16352,7 +16365,10 @@ public class MainActivity extends Activity {
                     if (!state[i]) {
                         continue;
                     }
-                    String t = msgTexts.get(rows.get(i));
+                    String t;
+                    synchronized (msgOrder) {
+                        t = msgTexts.get(rows.get(i));
+                    }
                     if (t == null) {
                         continue;
                     }
@@ -19526,6 +19542,11 @@ public class MainActivity extends Activity {
         msgBox.addView(row, new LinearLayout.LayoutParams(-1, -2));
         while (msgBox.getChildCount() > 60) {
             View old = msgBox.getChildAt(0);
+            if ((lastAiTv != null && old == lastAiTv.getParent()) || (lastAiBox != null && old == lastAiBox.getParent())) {
+                lastAiTv = null;
+                lastAiBox = null;
+                lastAiText = "";
+            }
             if (old instanceof android.view.ViewGroup) {
                 android.view.ViewGroup g0 = (android.view.ViewGroup) old;
                 for (int q = 0; q < g0.getChildCount(); q++) {
@@ -19907,8 +19928,9 @@ public class MainActivity extends Activity {
                         ((TextView) c0).setTextIsSelectable(false);
                     }
                 }
-                if (old == lastAiTv) {
+                if ((lastAiTv != null && old == lastAiTv.getParent()) || (lastAiBox != null && old == lastAiBox.getParent())) {
                     lastAiTv = null;
+                    lastAiBox = null;
                     lastAiText = "";
                     lastAiShown = "";
                 }
