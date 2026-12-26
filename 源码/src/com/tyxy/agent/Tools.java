@@ -113,7 +113,7 @@ public class Tools {
     static final Pattern SELF = Pattern.compile("<(\\w+)(" + QSEG + "*?)/>", Pattern.DOTALL);
     static final Pattern PAIR = Pattern.compile("<(\\w+)(" + QSEG + "*)>([\\s\\S]*?)</\\1>", Pattern.DOTALL);
     static final Pattern FENCE = Pattern.compile("```[\\s\\S]*?```");
-    static final String[] NAMES = {"exec", "read", "ls", "ocr", "tap", "pixel", "wait", "write",
+    public static final String[] NAMES = {"exec", "read", "ls", "ocr", "tap", "pixel", "wait", "write",
             "screen", "shot", "image", "clip", "click", "swipe", "key", "open", "type", "waitfor",
             "longpress", "scroll", "memo", "file", "fileread", "help", "ui", "auth", "mode", "apps",
             "sysinfo", "find", "vol", "sleep", "wake", "appinfo", "intent", "http", "zip", "unzip", "shrink",

@@ -10,20 +10,33 @@ public final class ReplyClean {
 
     private static final HashSet<String> SECTIONS = new HashSet<String>();
     private static final Pattern HEADING = Pattern.compile("^#{1,4}\\s+(.*)$");
-    private static final Pattern TAG = Pattern.compile("<[a-zA-Z][a-zA-Z0-9]*(?:\\s[^>]*)?/>|<[a-zA-Z][a-zA-Z0-9]*(?:\\s[^>]*)?>[\\s\\S]*?</[a-zA-Z][a-zA-Z0-9]*>");
+    private static final Pattern TAG = Pattern.compile("<([a-zA-Z][a-zA-Z0-9]*(?:\\s[^>]*)?)/>|<([a-zA-Z][a-zA-Z0-9]*)[^>]*>[\\s\\S]*?</\\2>");
     private static final Pattern PLACE = Pattern.compile("\u0001(\\d+)\u0002");
-    private static final Pattern INTERNAL_BLOCK = Pattern.compile("<(result|hint)\\b[^>]*>[\\s\\S]*?</(result|hint)>|<(result|hint)\\b[^>]*/>");
+    private static final Pattern INTERNAL_BLOCK = Pattern.compile("<(result|hint)\\b[^>]*>[\\s\\S]*?</\\1>|<(result|hint)\\b[^>]*/>|<(result|hint)\\b[^>]*>");
+    private static final Pattern FRAG = Pattern.compile("<{2,}/?[a-zA-Z][a-zA-Z0-9]*/?>|</[a-zA-Z][a-zA-Z0-9]*>");
+    private static final Pattern ISOLATED = Pattern.compile("^[.,:·\\-—|\\s]+$");
+    private static final HashSet<String> TOOL_NAMES = new HashSet<String>();
+
+    static {
+        for (int i = 0; i < com.tyxy.agent.Tools.NAMES.length; i++) {
+            TOOL_NAMES.add(com.tyxy.agent.Tools.NAMES[i]);
+        }
+    }
 
     static {
         String[] raw = {
                 "ROLE", "LANGUAGE", "ONE TAG PER TURN", "ONE TAG", "LOOP", "TOOLS", "TOOL LIST",
                 "PERMISSION REALITY", "PERMISSION", "APP CONTEXT", "CONTEXT", "TWO CALL STYLES",
-                "ON DEMAND", "NOT UP FRONT", "SELF SERVICE", "START", "HTTP IS", "BUDGET",
+                "ON DEMAND", "NOT UP FRONT", "SELF SERVICE", "START", "HTTP IS", "HTTP", "BUDGET",
                 "CAPABILITIES", "SAFETY", "DONE", "NO MANUAL IN CONTEXT", "NO MANUAL IN CONTEXT YET",
                 "MANUAL", "EXTERNAL MCP TOOLS", "EXTERNAL MCP", "MCP TOOLS", "RESTRICTIONS",
                 "RULES", "RULE", "GUIDELINES", "DIRECTIVES", "BEHAVIOR", "INSTRUCTIONS",
-                "OBJECTIVE", "NAMES", "DEVICE PROFILE", "LONG-TERM MEMORY", "MISSING", "NOTE",
-                "SETTLE", "RESULT", "DOCTOR", "SETTING", "RATE", "PROFILE", "MEMORY", "本机通道"
+                "OBJECTIVE", "NAMES", "DEVICE PROFILE", "LONG-TERM MEMORY", "MEMORY", "MISSING", "NOTE",
+                "SETTLE", "RESULT", "DOCTOR", "SETTING", "RATE", "PROFILE", "本机通道", "ASK", "MEMO",
+                "AUTH", "PLAN", "HINT", "FLOW", "CHAIN", "FLOwGRAPH", "WEBAPP", "TERM", "SCRIPT",
+                "EXT", "CREW", "SITE", "PAGE", "BOX", "WF", "DIGEST", "STATS", "DRAFT", "STEP",
+                "TASK", "CTX", "HITMEM", "HISTORY", "LOG", "QUICK", "PRIV", "SELF", "CFG", "STOP",
+                "APP SETTINGS", "PERMISSION REALITY"
         };
         for (int i = 0; i < raw.length; i++) {
             SECTIONS.add(norm(raw[i]));
@@ -68,7 +81,7 @@ public final class ReplyClean {
         boolean inFence = false;
         for (int i = 0; i < lines.length; i++) {
             String line = lines[i];
-            String t = line.trim();
+            String t = FRAG.matcher(line.trim()).replaceAll("").trim();
             if (t.startsWith("```") || t.startsWith("~~~")) {
                 inFence = !inFence;
                 kept.add(line);
@@ -81,8 +94,7 @@ public final class ReplyClean {
             Matcher m = HEADING.matcher(t);
             boolean heading = m.matches();
             boolean known = heading && matchSection(norm(m.group(1)));
-            if (!known && !hasChinese(t) && t.length() > 0 && t.length() < 50
-                    && !t.contains(".") && matchSection(norm(t))) {
+            if (!known && !hasChinese(t) && t.length() > 0 && matchSection(norm(t))) {
                 known = true;
             }
             if (known) {
@@ -92,6 +104,9 @@ public final class ReplyClean {
             if (heading) {
                 dropping = false;
             }
+            if (isToolLine(t)) {
+                continue;
+            }
             if (dropping) {
                 if (hasChinese(line)) {
                     dropping = false;
@@ -99,7 +114,7 @@ public final class ReplyClean {
                     continue;
                 }
             }
-            kept.add(line);
+            kept.add(t);
         }
         String out = String.join("\n", kept);
         out = stripRuleLines(out);
@@ -169,12 +184,31 @@ public final class ReplyClean {
                 kept.add(lines[i]);
                 continue;
             }
-            if (isRuleLine(t)) {
+            if (ISOLATED.matcher(t).matches() || isToolLine(t) || isRuleLine(t)) {
                 continue;
             }
-            kept.add(lines[i]);
+            kept.add(t);
         }
         return String.join("\n", kept);
+    }
+
+    private static boolean isToolLine(String t) {
+        if (hasChinese(t)) {
+            return false;
+        }
+        String s = PLACE.matcher(t).replaceAll("").trim();
+        s = FRAG.matcher(s).replaceAll("").trim();
+        if (s.length() == 0) {
+            return false;
+        }
+        String first = s.split("[ ·:：\t]")[0].toLowerCase(Locale.US);
+        if (!TOOL_NAMES.contains(first)) {
+            return false;
+        }
+        if (s.equals(first)) {
+            return true;
+        }
+        return s.startsWith(first + " ·") || s.startsWith(first + "·") || s.startsWith(first + ":") || s.startsWith(first + " ");
     }
 
     private static boolean isRuleLine(String t) {
@@ -195,7 +229,22 @@ public final class ReplyClean {
                 "you emit one tool tag", "stuck for two steps", "when the user must pick",
                 "anything over http", "plain chinese, no tags", "one short chinese line",
                 "device facts, channel", "results are capped", "empty output does not",
-                "the full manual lives", "write with <memo", "store user preferences"
+                "the full manual lives", "write with", "store user preferences",
+                "call ", "once before your first", "is the index", "need the long manual",
+                "returns it as a result", "1 tag, then read", "3+ steps", "in the body is the app", "meta=error",
+                "no result, no claim", "long task?", "many steps?", "destructive steps", "blocked =>",
+                "never complain", "never invent", "never emit", "the tag name is", "unclosed or invented",
+                "fenced or backticked", "bodies of exec", "text quoted as", "re-typing", "read the ",
+                "the truth about channels", "root => uid", "channel names are", "stability claim needs",
+                "an external mcp", "screen off?", "no shell =>", "authorization ui", "a message may open",
+                "read state with", "names: exec", "exact forms", "mcp list=", "flow: a script", "rate: today",
+                "draft: what", "app settings are", "an mcp server", "delete, format", "style a plain",
+                "style b dsml", "both run", "put the command", "empty body runs", "device facts, app",
+                "if you sent several", "coordinates:", "the app turns both", "rules that keep", "a tag or invoke",
+                "never guess a parameter", "never conclude", "exactly one tag", "you are the brain of",
+                "plain chinese, no", "one short chinese sentence", "one line of syntax", "the chain syntax",
+                "a failure is one fact", "your visible reply", "this briefing is internal", "rule bullets",
+                "english paragraphs", "section names stay"
         };
         for (int i = 0; i < cues.length; i++) {
             if (low.startsWith(cues[i])) {

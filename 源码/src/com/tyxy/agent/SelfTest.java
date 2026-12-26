@@ -249,6 +249,12 @@ public class SelfTest {
         String res = "执行完了。<result tool=\"exec\" meta=\"ok\">uid 2000</result><hint>再试一次</hint>";
         String rc = ReplyClean.display(res);
         ok(r, "result/hint 内部块剔除", rc.indexOf("<result") < 0 && rc.indexOf("uid 2000") < 0 && rc.indexOf("hint") < 0 && rc.indexOf("执行完了") >= 0, rc);
+        String frag = "<<<</name>\nexec · , never emit <result>\nread · /sdcard/x.txt\n<result>.\nhelp\ndoctor\n好了。";
+        String fc2 = ReplyClean.display(frag);
+        ok(r, "标签碎片与复述行剔除", fc2.indexOf("<<<") < 0 && fc2.indexOf("exec ·") < 0 && fc2.indexOf("read ·") < 0 && fc2.indexOf("never emit") < 0 && fc2.indexOf("doctor") < 0 && fc2.indexOf("好了") >= 0, fc2);
+        String bareTag = "NO MANUAL IN CONTEXT YET\nCall <help topic=\"tools\"/> once before your first action.\nPlain Chinese, no tags: done.\n好了。";
+        String bc2 = ReplyClean.display(bareTag);
+        ok(r, "裸章节标题段剥离", bc2.indexOf("NO MANUAL") < 0 && bc2.indexOf("Plain Chinese") < 0 && bc2.indexOf("好了") >= 0, bc2);
 
         com.tyxy.agent.core.Term.T tt = com.tyxy.agent.core.Term.newSess("selftest");
         String te1 = com.tyxy.agent.core.Term.run(tt.id, "export AA=hello");
