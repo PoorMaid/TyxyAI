@@ -1180,6 +1180,9 @@ public final class ScriptPool {
             }
         } catch (Throwable t) {
         }
+        for (int i = 0; i < out.size(); i++) {
+            fillLines(c, out.get(i));
+        }
         return out;
     }
 

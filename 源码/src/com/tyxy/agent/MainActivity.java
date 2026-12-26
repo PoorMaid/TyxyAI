@@ -2502,6 +2502,13 @@ public class MainActivity extends Activity {
         });
     }
 
+    void repool() {
+        if (Agent.I != null) {
+            inject(true);
+        }
+        injectWebJs();
+    }
+
     void injectWebJs() {
         injectWebJs(bw);
     }
@@ -4763,7 +4770,13 @@ public class MainActivity extends Activity {
         if (idx < 0 || idx >= all.length) {
             return;
         }
-        final Site st = all[idx];
+        siteMenu(all[idx]);
+    }
+
+    void siteMenu(final Site st) {
+        if (st == null) {
+            return;
+        }
         final String host = Site.host(st.home);
         String note = "";
         String chat = "";
@@ -4986,12 +4999,26 @@ public class MainActivity extends Activity {
     }
 
     void favMenu(final String name, final String home) {
-        String[] items = {"切到这一站", "从常用站移除"};
+        String[] items = {"切到这一站", "详细操作（校准 / 脚本集 / 收藏管理）", "从常用站移除"};
         Sheet.list(this, "★ " + name + "　" + Site.host(home), home, items, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
                 if (w == 0) {
                     switchSite(home);
                 } else if (w == 1) {
+                    int idx = -1;
+                    Site[] all = Site.all();
+                    for (int i = 0; i < all.length; i++) {
+                        if (all[i].home != null && all[i].home.equals(home)) {
+                            idx = i;
+                            break;
+                        }
+                    }
+                    if (idx >= 0) {
+                        siteMenu(idx);
+                    } else {
+                        siteMenu(new Site(Site.host(home), home, "custom"));
+                    }
+                } else if (w == 2) {
                     Cfg.favDel(MainActivity.this, home);
                     toastMsg("已从常用站移除");
                     siteDlg();
@@ -5007,10 +5034,14 @@ public class MainActivity extends Activity {
         }
         d = d.trim().toLowerCase();
         if (d.equals("official") || d.equals("fetchofficial") || d.equals("fetch")) {
-            return com.tyxy.agent.core.ScriptPool.refreshOfficial(this);
+            String r = com.tyxy.agent.core.ScriptPool.refreshOfficial(this);
+            repool();
+            return r;
         }
         if (d.equals("updateall") || d.equals("update-all") || d.equals("refreshall")) {
-            return com.tyxy.agent.core.ScriptPool.updateAll(this);
+            String r = com.tyxy.agent.core.ScriptPool.updateAll(this);
+            repool();
+            return r;
         }
         if (d.equals("list")) {
             java.util.List<com.tyxy.agent.core.ScriptPool.Meta> l = com.tyxy.agent.core.ScriptPool.list(this);
@@ -5062,6 +5093,7 @@ public class MainActivity extends Activity {
                 return base ? "基础集不能删" : "站点专用集不能删";
             }
             com.tyxy.agent.core.ScriptPool.remove(this, pid);
+            repool();
             return "已删 " + pid + "；绑它的站点已回基础脚本";
         }
         if (d.equals("listparts") || d.equals("parts")) {
@@ -5124,6 +5156,7 @@ public class MainActivity extends Activity {
                 return "删片段要带 file=\"片段名.js\"；先 <script do=\"listparts\"/>";
             }
             boolean ok = com.tyxy.agent.core.ScriptPool.delPartFile(this, pid, partOf(part), file.trim());
+            repool();
             return ok ? "已删片段 " + file.trim() : "删失败（片段不存在或为旧平铺文件）";
         }
         if (d.equals("write") || d.equals("append")) {
@@ -5134,15 +5167,14 @@ public class MainActivity extends Activity {
             boolean ok = d.equals("write")
                     ? com.tyxy.agent.core.ScriptPool.writePartFile(this, pid, partOf(part), fn, text)
                     : com.tyxy.agent.core.ScriptPool.appendPart(this, pid, partOf(part), text);
-            return ok ? "已存 " + pid + "（" + partOf(part) + " / " + fn + "），下次注入生效；写坏了会自动回退基础脚本" : "存失败（part 只能是 agent/webcore，片段名 ≤60 字符，文本 ≤30 万字符）";
+            repool();
+            return ok ? "已存 " + pid + "（" + partOf(part) + " / " + fn + "），脚本已重挂；写坏了会自动回退基础脚本" : "存失败（part 只能是 agent/webcore，片段名 ≤60 字符，文本 ≤30 万字符）";
         }
         if (d.equals("bind")) {
             String h = host == null || host.trim().length() == 0
-                    ? Site.host(wv == null ? "" : wv.getUrl()) : host;
+                    ? Site.host(lastUrl == null || lastUrl.length() == 0 ? Site.home(this) : lastUrl) : host;
             com.tyxy.agent.core.ScriptPool.bind(this, h, pid);
-            if (Agent.I != null) {
-                inject(true);
-            }
+            repool();
             return "已把 " + h + " 绑到 " + pid + "；网页已重挂脚本";
         }
         if (d.equals("bound")) {
@@ -5154,14 +5186,18 @@ public class MainActivity extends Activity {
         }
         if (d.equals("unbind") || d.equals("off") || d.equals("detach")) {
             String h = host == null || host.trim().length() == 0
-                    ? Site.host(wv == null ? "" : wv.getUrl()) : host;
-            return com.tyxy.agent.core.ScriptPool.unbind(this, h);
+                    ? Site.host(lastUrl == null || lastUrl.length() == 0 ? Site.home(this) : lastUrl) : host;
+            String r = com.tyxy.agent.core.ScriptPool.unbind(this, h);
+            repool();
+            return r;
         }
         if (d.equals("update") || d.equals("refresh")) {
             if (base) {
                 return "基础集不能联网更新。";
             }
-            return com.tyxy.agent.core.ScriptPool.updateFromUrl(this, pid);
+            String r = com.tyxy.agent.core.ScriptPool.updateFromUrl(this, pid);
+            repool();
+            return r;
         }
         if (d.equals("meta") || d.equals("setmeta")) {
             if (base) {
@@ -5353,24 +5389,34 @@ public class MainActivity extends Activity {
         String[] items = new String[l.size()];
         for (int i = 0; i < l.size(); i++) {
             com.tyxy.agent.core.ScriptPool.Meta m = l.get(i);
-            items[i] = m.name + (m.id.equals(cur) ? " · 现在这站用的" : "");
+            StringBuilder sb = new StringBuilder(m.name);
+            if (m.id.equals(cur)) {
+                sb.append(" · 现在这站用的");
+            }
+            if (m.version.length() > 0) {
+                sb.append(" · v").append(m.version);
+            }
+            if (m.bound > 0) {
+                sb.append(" · 绑 ").append(m.bound).append(" 站");
+            }
+            if (m.sites != null && !m.sites.isEmpty()) {
+                sb.append(" · 适用：").append(String.join("、", m.sites));
+            }
+            items[i] = sb.toString();
         }
         Sheet.list(this, "选脚本集给这一站", "一个站点只能绑一个集；选基础脚本就是回退内置版。", items, -1, new Sheet.Cb() {
             public void on(int i) {
                 String id = l.get(i).id;
                 com.tyxy.agent.core.ScriptPool.bind(MainActivity.this, host, id);
                 toastMsg("这一站已绑「" + l.get(i).name + "」");
-                if (Agent.I != null) {
-                    inject(true);
-                }
-                injectWebJs();
+                repool();
             }
         });
     }
 
     void scriptPoolDlg() {
         final java.util.List<com.tyxy.agent.core.ScriptPool.Meta> l = com.tyxy.agent.core.ScriptPool.list(this);
-        final String curHost = Site.host(wv == null ? "" : wv.getUrl());
+        final String curHost = Site.host(lastUrl == null || lastUrl.length() == 0 ? Site.home(this) : lastUrl);
         final java.util.List<Sheet.Card> cards = new java.util.ArrayList<Sheet.Card>();
         cards.add(new Sheet.Card("脚本集 · " + l.size() + " 个",
                 "站点和脚本集分开存：一个站点绑一个集，集可被多个站共用；集被删掉，绑定它的站点自动回基础脚本。",
@@ -5442,10 +5488,7 @@ public class MainActivity extends Activity {
                 public void run() {
                     com.tyxy.agent.core.ScriptPool.bind(MainActivity.this, curHost, m.id);
                     toastMsg("已把当前站绑到「" + m.name + "」");
-                    if (Agent.I != null) {
-                        inject(true);
-                    }
-                    injectWebJs();
+                    repool();
                 }
             });
             if (!m.base) {
@@ -5461,10 +5504,7 @@ public class MainActivity extends Activity {
                                 runOnUiThread(new Runnable() {
                                     public void run() {
                                         Sheet.info(MainActivity.this, "挂载「" + pname + "」", r);
-                                        if (Agent.I != null) {
-                                            inject(true);
-                                        }
-                                        injectWebJs();
+                                        repool();
                                         scriptPoolDlg();
                                     }
                                 });
@@ -5499,10 +5539,7 @@ public class MainActivity extends Activity {
                                     public void run() {
                                         com.tyxy.agent.core.ScriptPool.remove(MainActivity.this, m.id);
                                         toastMsg("已删，绑定站点回基础脚本");
-                                        if (Agent.I != null) {
-                                            inject(true);
-                                        }
-                                        injectWebJs();
+                                        repool();
                                         scriptPoolDlg();
                                     }
                                 });
@@ -5530,6 +5567,7 @@ public class MainActivity extends Activity {
             toastMsg("这个集不在了");
             return;
         }
+        com.tyxy.agent.core.ScriptPool.fillLines(this, m);
         String curHost = Site.host(wv == null ? "" : wv.getUrl());
         String curPool = com.tyxy.agent.core.ScriptPool.bindOf(this, curHost);
         boolean base = com.tyxy.agent.core.ScriptPool.BASE.equals(id);
@@ -5586,10 +5624,7 @@ public class MainActivity extends Activity {
                 if (v.startsWith("绑到当前站")) {
                     com.tyxy.agent.core.ScriptPool.bind(MainActivity.this, curHost, id);
                     toastMsg("已把当前站绑到「" + m.name + "」");
-                    if (Agent.I != null) {
-                        inject(true);
-                    }
-                    injectWebJs();
+                    repool();
                 } else if (v.equals("改名")) {
                     scriptPoolRename(id);
                 } else if (v.equals("改说明")) {
@@ -5617,10 +5652,7 @@ public class MainActivity extends Activity {
                 } else if (v.equals("挂载到适用站点")) {
                     String r = com.tyxy.agent.core.ScriptPool.bindAll(MainActivity.this, id);
                     toastMsg(r);
-                    if (Agent.I != null) {
-                        inject(true);
-                    }
-                    injectWebJs();
+                    repool();
                 } else if (v.equals("按更新链接更新")) {
                     final String pid = id;
                     com.tyxy.agent.core.Pool.bg(new Runnable() {
@@ -5642,9 +5674,8 @@ public class MainActivity extends Activity {
                                 public void run() {
                                     com.tyxy.agent.core.ScriptPool.remove(MainActivity.this, id);
                                     toastMsg("已删，绑定站点回基础脚本");
-                                    if (Agent.I != null) {
-                                        inject(true);
-                                    }
+                                    repool();
+                                    scriptPoolDlg();
                                 }
                             });
                 }
@@ -5807,9 +5838,7 @@ public class MainActivity extends Activity {
                                 public void run() {
                                     boolean ok = com.tyxy.agent.core.ScriptPool.delPartFile(MainActivity.this, id, part, ffn);
                                     toastMsg(ok ? "已删片段" : "删失败（旧平铺文件不能在这删）");
-                                    if (Agent.I != null) {
-                                        inject(true);
-                                    }
+                                    repool();
                                     scriptPartDlg(id, part);
                                 }
                             });
@@ -5845,10 +5874,8 @@ public class MainActivity extends Activity {
                         } else {
                             ok = com.tyxy.agent.core.ScriptPool.writePartFile(MainActivity.this, id, fpart, ffn, tx);
                         }
-                        toastMsg(ok ? "已存，下次注入生效" : "存失败");
-                        if (Agent.I != null) {
-                            inject(true);
-                        }
+                        toastMsg(ok ? "已存，脚本已重挂" : "存失败");
+                        repool();
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -5897,10 +5924,8 @@ public class MainActivity extends Activity {
                         } else {
                             ok = com.tyxy.agent.core.ScriptPool.writePart(MainActivity.this, id, fpart, tx);
                         }
-                        toastMsg(ok ? "已存，下次注入生效" : "存失败（基础集只读）");
-                        if (Agent.I != null) {
-                            inject(true);
-                        }
+                        toastMsg(ok ? "已存，脚本已重挂" : "存失败（基础集只读）");
+                        repool();
                     }
                 })
                 .setNegativeButton("取消", null)
