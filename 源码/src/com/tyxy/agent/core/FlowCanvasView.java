@@ -15,6 +15,7 @@ public final class FlowCanvasView extends View {
         void onTap(FlowGraph.Node n);
         void onBlank(float lx, float ly);
         void onMoved();
+        void onEdgeTap(FlowGraph.Edge e);
     }
 
     private FlowGraph g;
@@ -34,6 +35,7 @@ public final class FlowCanvasView extends View {
     private final float nodeH;
     private final float pad;
     private FlowGraph.Node dragNode;
+    private FlowGraph.Edge selEdge;
     private float downX;
     private float downY;
     private boolean moved;
@@ -94,6 +96,7 @@ public final class FlowCanvasView extends View {
 
     public void reload(FlowGraph graph) {
         this.g = graph;
+        selEdge = null;
         if (g.allZeroPos()) {
             g.layoutColumns();
         }
@@ -207,6 +210,9 @@ public final class FlowCanvasView extends View {
             Path p = new Path();
             p.moveTo(ax, ay);
             p.lineTo(bx, by);
+            boolean sel = g.edges.get(i) == selEdge;
+            edgePaint.setColor(sel ? 0xFFE2C04A : 0xFF3DDC97);
+            edgePaint.setStrokeWidth((sel ? 2.8f : 1.6f) * density);
             edgePaint.setPathEffect(null);
             canvas.drawPath(p, edgePaint);
             if ("bi".equals(g.edges.get(i).dir)) {
@@ -345,8 +351,15 @@ public final class FlowCanvasView extends View {
                     } else if (li != null) {
                         li.onTap(dragNode);
                     }
-                } else if (!moved && li != null) {
-                    li.onBlank(toLogicX(downX), toLogicY(downY));
+                } else {
+                    FlowGraph.Edge edge = hitEdge(e.getX(), e.getY());
+                    if (edge != null) {
+                        selEdge = edge;
+                        if (li != null) li.onEdgeTap(edge);
+                        invalidate();
+                    } else if (!moved && li != null) {
+                        li.onBlank(toLogicX(downX), toLogicY(downY));
+                    }
                 }
                 dragNode = null;
                 pointers = 0;
@@ -374,5 +387,34 @@ public final class FlowCanvasView extends View {
             if (r.contains(x, y)) return n;
         }
         return null;
+    }
+
+    private FlowGraph.Edge hitEdge(float x, float y) {
+        for (int i = g.edges.size() - 1; i >= 0; i--) {
+            FlowGraph.Node a = g.node(g.edges.get(i).from);
+            FlowGraph.Node b = g.node(g.edges.get(i).to);
+            if (a == null || b == null) continue;
+            RectF ra = rectOf(a);
+            RectF rb = rectOf(b);
+            float d = distToSeg(x, y, ra.centerX(), ra.centerY(), rb.centerX(), rb.centerY());
+            if (d <= 12 * density * scale) {
+                return g.edges.get(i);
+            }
+        }
+        return null;
+    }
+
+    private static float distToSeg(float px, float py, float ax, float ay, float bx, float by) {
+        float dx = bx - ax;
+        float dy = by - ay;
+        float len2 = dx * dx + dy * dy;
+        if (len2 <= 0f) {
+            return (float) Math.sqrt((px - ax) * (px - ax) + (py - ay) * (py - ay));
+        }
+        float t = ((px - ax) * dx + (py - ay) * dy) / len2;
+        t = Math.max(0f, Math.min(1f, t));
+        float cx = ax + t * dx;
+        float cy = ay + t * dy;
+        return (float) Math.sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
     }
 }

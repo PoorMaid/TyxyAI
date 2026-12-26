@@ -8337,6 +8337,25 @@ public class MainActivity extends Activity {
                         if (gg != null) gg.save(MainActivity.this);
                     }
                 }
+                public void onEdgeTap(final com.tyxy.agent.core.FlowGraph.Edge e) {
+                    if (e == null) return;
+                    String arrow = "bi".equals(e.dir) ? " ⇄ " : " → ";
+                    String desc = e.from + arrow + e.to + (e.label != null && e.label.length() > 0 ? "（" + e.label + "）" : "");
+                    Sheet.confirm(MainActivity.this, "删除连线",
+                            "删掉这条连线：" + desc + "，不能恢复。", "删",
+                            new Sheet.Go() {
+                                public void run() {
+                                    com.tyxy.agent.core.FlowGraph gg = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, name);
+                                    toastMsg(gg.delEdge(e.from, e.to));
+                                    gg.save(MainActivity.this);
+                                    if (canvasDlg != null) {
+                                        refreshCanvas(name);
+                                    } else {
+                                        flowGraphItemDlg(name);
+                                    }
+                                }
+                            });
+                }
             });
             canvasView = cv;
             root.addView(cv, new LinearLayout.LayoutParams(-1, 0, 1f));

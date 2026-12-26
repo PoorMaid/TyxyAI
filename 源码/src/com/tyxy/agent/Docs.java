@@ -74,7 +74,7 @@ public class Docs {
                     + "失败时结果里可能带 ‹hint›，那是 App 给的原因判断，照着改，别原样重试。\n"
                     + "- ‹dismiss/› 关掉网页上的弹层（「选择对话 / 创建分享链接」那种遮罩会挡住输入框，发送前也会自动关）。\n"
                     + "- ‹ask›问题‹/ask› 直接弹框问用户并等他回答，答案会作为回执返回；只在猜错代价大时才用，别连着问。\n"
-                    + "  弹窗同时给选项按钮和自由输入框：‹ask opts=\"选项A|选项B|选项C\"›问题‹/ask›，用户可点选项（回你选中那项原文）、可自己打字（回输入内容）、也可不选直接确认；都不选或取消返回空，别重复追问。最多 4 项，别写长句。\n"
+                    + "  弹窗同时给选项按钮和自由输入框：‹ask opts=\"选项A|选项B|选项C\"›问题‹/ask›，用户可点选项（回你选中那项原文）、可自己打字（回输入内容）、也可不选直接确认；都不选或取消返回空，别重复追问。最多 10 项，别写长句。\n"
                     + "- ‹cron time=\"08:30\" every=\"day|once\" notify=\"1\" text=\"要发的话\"› 加定时任务（notify=1 只弹通知，不交给 AI）；间隔用 every=\"30m\" / \"2h\"（5 分钟~24 小时，不看钟点）；‹cron list› 看列表；‹cron del=\"id\"› 删。\n"
                     + "- ‹regen/› 让网页重新生成上一条回复；‹copy what=\"last|all\"/› 把最后一条回复或整个聊天记录复制到剪贴板。\n"
                     + "- ‹torch on=\"1\"/› 开手电筒，‹torch on=\"0\"/› 关；‹notify title=\"搞定\" text=\"文件已发\"/› 发条系统通知提醒用户（后台干活收尾时用）。\n"
@@ -157,7 +157,7 @@ public class Docs {
         if (k.equals("tools") || k.equals("all") || k.equals("crew") || k.equals("art") || k.equals("box")) {
             return "ALL TAGS, one line each (attribute names are literal; bodies are data):\n"
                     + "exec: ‹exec timeout=\"25\" via=\"root|shizuku|dhizuku|app\"›cmd‹/exec› one command per line, must exit by itself; ‹exec bg=\"1\"›long-running cmd‹/exec› starts it in the background, returns at once with the pid (for servers, services, logcat, sleep loops)\n"
-                    + "files: ‹ls path=\"/sdcard\"/› ‹read path start len/› ‹read path part=\"2\"/› ‹write path append=\"1\"›text‹/write› ‹mkdir path/› ‹cp from to/› ‹mv from to/› ‹rm path dir=\"1\" force=\"1\"/› ‹find path name max depth/› ‹grep path pattern max/› ‹replace path find repl/› ‹hash path=\"/sdcard/a.apk\" alg=\"md5|sha1|sha256\"/› ‹hash text=\"abc\"/› ‹zip path out/› ‹unzip path out/› ‹shrink path width/›\n"
+                    + "files: ‹ls path=\"/sdcard\"/› ‹read path start len/› ‹read path from to/› ‹write path append=\"1\"›text‹/write› ‹mkdir path/› ‹cp from to/› ‹mv from to/› ‹rm path dir=\"1\" force=\"1\"/› ‹find path name max depth/› ‹grep path pattern max/› ‹replace path find repl/› ‹hash path=\"/sdcard/a.apk\" alg=\"md5|sha1|sha256\"/› ‹hash text=\"abc\"/› ‹zip path out/› ‹unzip path out/› ‹shrink path width/›\n"
                     + "attach: ‹file path=\"…\"/› sends a file (auto images), ‹image path=\"…\"/› sends one image, ‹shot/› screenshot as attachment, ‹shot marks=\"1\"/› numbered (matches ‹ui/›), ‹shot grid=\"200\"/› coordinate grid, ‹cap path=\"/sdcard/x.jpg\" q=\"90\"/› save only\n"
                     + "ui: ‹ui q=\"kw\"/› numbered elements, ‹tap x=\"1\" y=\"2\"/› real pixels, ‹tap index=\"3\"/›, ‹tap text=\"发送\"/›, ‹click text=…/›, ‹longpress text=… idx=\"3\"/› ‹longpress id=\"btn\" nth=\"1\"/›, ‹type text=…/›, ‹swipe x1 y1 x2 y2 ms/›, ‹key name=\"back|home|recents|enter|lock\"/›, ‹scroll …/›, ‹scrollto text dir=\"down\" max=\"6\" tap=\"0\"/›, ‹scrollto id=\"btn_x\" dir=\"down\"/›, ‹waitfor text=… timeout=8000/›, ‹waitfor text=… gone=\"1\"/›, ‹waitfor app=\"pkg\" text=…/›, ‹waitfor file=…|port=…|proc=…|http=…/›, ‹dismiss/›\n"
                     + "apps: ‹apps q=\"kw\"/› list, ‹appinfo pkg=\"…\"/› details, ‹pm do=\"list|install|uninstall|forcestop|grant|revoke|enable|disable|clear|path\" pkg=\"…\" path=\"…\" perm=\"…\" q=\"…\" timeout=\"60\"/›\n"

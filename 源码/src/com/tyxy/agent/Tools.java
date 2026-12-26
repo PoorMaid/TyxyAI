@@ -1792,7 +1792,7 @@ public class Tools {
                 }
                 return wrap(c.name, "path=" + p, Files.ls(p));
             }
-            if (c.name.equals("read")) {
+            if (c.name.equals("read") || c.name.equals("fileread")) {
                 String p = attr(c.attrs, "path");
                 if (p.length() == 0) {
                     p = c.body.trim();
@@ -2022,9 +2022,6 @@ public class Tools {
                 }
                 return wrap(c.name, "text=" + t, Screen.waitForText(t, to));
             }
-            if (c.name.equals("fileread")) {
-            return "读文件片段：" + attr(c.attrs, "path") + " " + attr(c.attrs, "part");
-        }
         if (c.name.equals("help")) {
                 String sk = attr(c.attrs, "search");
                 if (sk.length() > 0) {
@@ -2561,7 +2558,7 @@ public class Tools {
                     String url = attr(c.attrs, "url");
                     if (url.length() == 0) url = mailSite(site);
                     if (url.length() == 0) {
-                        return wrap("mail", "web", "网页模式要给 site=\"outlook|gmail|qq|163\" 或 url=\"邮箱网页地址\"");
+                        return wrap("mail", "web", "网页模式要给 site=\"outlook|gmail|qq|163|icloud|proton\" 或 url=\"邮箱网页地址\"");
                     }
                     if (Agent.UI == null) {
                         return wrap("mail", "web", "还没有界面上下文，开不了浏览层");
@@ -5411,7 +5408,7 @@ public class Tools {
             String ts = attr(c.attrs, "timeout");
             return "执行命令" + (ts.length() > 0 ? "（限时 " + ts + " 秒）" : "") + "：" + (s.length() > 60 ? s.substring(0, 60) + "…" : s);
         }
-        if (c.name.equals("read")) {
+        if (c.name.equals("read") || c.name.equals("fileread")) {
             return "读文件：" + attr(c.attrs, "path") + " @" + attr(c.attrs, "start") + " 长 " + attr(c.attrs, "len");
         }
         if (c.name.equals("ls")) {
@@ -5535,9 +5532,6 @@ public class Tools {
         }
         if (c.name.equals("toolchain")) {
             return "开发工具链：" + attr(c.attrs, "do");
-        }
-        if (c.name.equals("fileread")) {
-            return "读文件片段：" + attr(c.attrs, "path") + " " + attr(c.attrs, "part");
         }
         if (c.name.equals("help")) {
             return "查手册：" + attr(c.attrs, "topic");

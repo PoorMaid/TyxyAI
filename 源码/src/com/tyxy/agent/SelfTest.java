@@ -35,6 +35,7 @@ public class SelfTest {
             p4(r);
             p5(r);
             p6(r);
+            p7(r);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
