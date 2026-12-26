@@ -245,6 +245,18 @@ public class SelfTest {
         ok(r, "非法变量名拦截", te5.indexOf("不合法") >= 0, te5);
         com.tyxy.agent.core.Term.del(tt.id);
 
+        String d1 = com.tyxy.agent.core.Term.run("", "export BB=world");
+        String d2 = com.tyxy.agent.core.Term.run("", "env");
+        boolean reused = false;
+        for (com.tyxy.agent.core.Term.T t : com.tyxy.agent.core.Term.list()) {
+            if (com.tyxy.agent.core.Term.DEFAULT_ID.equals(t.id)) {
+                reused = true;
+            }
+        }
+        ok(r, "默认会话跨命令复用", d2.indexOf("BB=world") >= 0, d2);
+        ok(r, "默认会话已登记", reused, "");
+        com.tyxy.agent.core.Term.del(com.tyxy.agent.core.Term.DEFAULT_ID);
+
     }
 
     static void p6(R r) {

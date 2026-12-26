@@ -23,6 +23,7 @@ public final class Term {
     static int seq = 0;
     static final int MAX = 24000;
     static final int MAX_SESS = 32;
+    public static final String DEFAULT_ID = "default";
 
     public static synchronized List<T> list() {
         ArrayList<T> out = new ArrayList<T>();
@@ -76,7 +77,11 @@ public final class Term {
     public static synchronized T ensure(String id) {
         T t = get(id);
         if (t == null) {
-            t = newSess(null);
+            boolean def = DEFAULT_ID.equals(id);
+            t = newSess(def ? "默认终端" : null);
+            if (def) {
+                t.id = DEFAULT_ID;
+            }
         }
         return t;
     }
@@ -98,10 +103,13 @@ public final class Term {
     }
 
     public static String run(String id, String cmd, int timeoutSec) {
-        final T t = ensure(id);
         if (cmd == null || cmd.trim().length() == 0) {
             return "";
         }
+        if (id == null || id.trim().length() == 0) {
+            id = DEFAULT_ID;
+        }
+        final T t = ensure(id);
         String line = cmd.trim();
         if (line.equals("exit") || line.equals("quit")) {
             return del(t.id);

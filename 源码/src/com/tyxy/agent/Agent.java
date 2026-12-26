@@ -34,6 +34,8 @@ public class Agent {
     String lastResBody = "";
     String lastHandled = "";
     static final Random RND = new Random();
+    private static final java.util.regex.Pattern NUM_HEAD = java.util.regex.Pattern.compile("^(\\d+)");
+    private static final java.util.regex.Pattern TAG_NAME = java.util.regex.Pattern.compile("<(\\w+)>");
 
     static {
         com.tyxy.agent.core.Tasks.setSink(new com.tyxy.agent.core.Tasks.Sink() {
@@ -649,7 +651,7 @@ public class Agent {
             if (q == null || q.length() == 0) {
                 return -1;
             }
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d+)").matcher(q.trim());
+            java.util.regex.Matcher m = NUM_HEAD.matcher(q.trim());
             if (!m.find()) {
                 return -1;
             }
@@ -676,7 +678,7 @@ public class Agent {
             if (q == null || q.length() == 0) {
                 return;
             }
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d+)").matcher(q.trim());
+            java.util.regex.Matcher m = NUM_HEAD.matcher(q.trim());
             if (!m.find()) {
                 return;
             }
@@ -1835,7 +1837,7 @@ public class Agent {
 
     static String sampleOf(String errs) {
         try {
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("<(\\w+)>").matcher(errs);
+            java.util.regex.Matcher m = TAG_NAME.matcher(errs);
             while (m.find()) {
                 String nm = m.group(1);
                 boolean ok = false;
