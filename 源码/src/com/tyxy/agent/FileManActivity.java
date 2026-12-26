@@ -42,6 +42,7 @@ public class FileManActivity extends Activity {
     String cur;
     String key = "";
     final ArrayList<String> favs = new ArrayList<String>();
+    final ArrayList<String> safUris = new ArrayList<String>();
     boolean multi = false;
     final HashSet<String> checked = new HashSet<String>();
     final ArrayList<String> clip = new ArrayList<String>();
@@ -52,12 +53,16 @@ public class FileManActivity extends Activity {
     LinearLayout list;
     TextView crumb;
     TextView title;
+    TextView upBtn;
+    TextView exitBtn;
     EditText search;
     LinearLayout topBar;
     LinearLayout multiBar;
     LinearLayout searchBar;
     ScrollView scroll;
     boolean storedDenied = false;
+
+    static final int REQ_SAF = 107;
 
     static final String[] TEXT_EXT = {
         "txt", "md", "json", "js", "webmini", "yml", "yaml", "xml", "csv", "log",
@@ -127,21 +132,54 @@ public class FileManActivity extends Activity {
         });
         Style.press(crumb);
         crumbRow.addView(crumb, Style.lpw(-1, -2, 0, 0, 0, 0, 1f));
-        TextView nb = Style.button(this, "新建", false);
-        nb.setTextSize(12f);
-        Style.press(nb);
-        nb.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View x) { newHere(); }
+        upBtn = Style.button(this, "⬆ 上级", false);
+        upBtn.setTextSize(12f);
+        Style.press(upBtn);
+        upBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View x) { goParent(); }
         });
+        crumbRow.addView(upBtn, Style.lp(-2, -2, 0, 0, Style.dp(this, 10), 0));
+        exitBtn = Style.button(this, "✕ 退出", false);
+        exitBtn.setTextSize(12f);
+        Style.press(exitBtn);
+        exitBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View x) { finish(); }
+        });
+        crumbRow.addView(exitBtn, Style.lp(-2, -2, 0, 0, Style.dp(this, 10), 0));
+        page.addView(crumbRow, Style.lp(-1, -2, 0, 0, 0, 0));
+
+        android.widget.LinearLayout opRow = new android.widget.LinearLayout(this);
+        opRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        opRow.setPadding(Style.dp(this, 16), 0, Style.dp(this, 16), Style.dp(this, 6));
         TextView nav = Style.button(this, "目录", false);
         nav.setTextSize(12f);
         Style.press(nav);
         nav.setOnClickListener(new View.OnClickListener() {
             public void onClick(View x) { navDlg(); }
         });
-        crumbRow.addView(nav, Style.lp(-2, -2, 0, 0, Style.dp(this, 12), 0));
-        crumbRow.addView(nb, Style.lp(-2, -2, 0, 0, Style.dp(this, 12), 0));
-        page.addView(crumbRow, Style.lp(-1, -2, 0, 0, 0, 0));
+        TextView nb = Style.button(this, "新建", false);
+        nb.setTextSize(12f);
+        Style.press(nb);
+        nb.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View x) { newHere(); }
+        });
+        TextView safBtn = Style.button(this, "授权目录", false);
+        safBtn.setTextSize(12f);
+        Style.press(safBtn);
+        safBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View x) { pickSafTree(); }
+        });
+        TextView safMgr = Style.button(this, "授权管理", false);
+        safMgr.setTextSize(12f);
+        Style.press(safMgr);
+        safMgr.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View x) { safMgrDlg(); }
+        });
+        opRow.addView(nav, Style.lp(-2, -2, 0, 0, 0, 0));
+        opRow.addView(nb, Style.lp(-2, -2, 0, 0, Style.dp(this, 10), 0));
+        opRow.addView(safBtn, Style.lp(-2, -2, 0, 0, Style.dp(this, 10), 0));
+        opRow.addView(safMgr, Style.lp(-2, -2, 0, 0, Style.dp(this, 10), 0));
+        page.addView(opRow, Style.lp(-1, -2, 0, 0, 0, 0));
 
         searchBar = new LinearLayout(this);
         searchBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -223,6 +261,23 @@ public class FileManActivity extends Activity {
                 if (p.trim().length() > 0 && !favs.contains(p.trim())) favs.add(p.trim());
             }
         }
+        safUris.clear();
+        String s = sp().getString("fmSafUris", "");
+        if (s != null && s.length() > 0) {
+            String[] ps = s.split(",");
+            for (String p : ps) {
+                if (p.trim().length() > 0 && !safUris.contains(p.trim())) safUris.add(p.trim());
+            }
+        }
+    }
+
+    void saveSaf() {
+        StringBuilder sb = new StringBuilder();
+        for (String p : safUris) {
+            if (sb.length() > 0) sb.append(",");
+            sb.append(p);
+        }
+        sp().edit().putString("fmSafUris", sb.toString()).apply();
     }
 
     void saveFavs() {
@@ -254,6 +309,134 @@ public class FileManActivity extends Activity {
         load();
     }
 
+    boolean isAtRoot() {
+        File curF = new File(cur);
+        for (File r : roots()) {
+            if (cur.equals(r.getAbsolutePath())) return true;
+        }
+        File parent = curF.getParentFile();
+        return parent == null || parent.getAbsolutePath().equals(cur);
+    }
+
+    void goParent() {
+        if (isAtRoot()) { toast("已经在最上层"); return; }
+        File parent = new File(cur).getParentFile();
+        if (parent == null) { finish(); return; }
+        cur = parent.getAbsolutePath();
+        key = "";
+        if (search != null) search.setText("");
+        load();
+    }
+
+    void refreshNavState() {
+        if (upBtn == null) return;
+        boolean root = isAtRoot();
+        upBtn.setEnabled(!root);
+        upBtn.setAlpha(root ? 0.4f : 1f);
+    }
+
+    void pickSafTree() {
+        try {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            try {
+                i.putExtra("android.provider.extra.SHOW_ADVANCED", true);
+            } catch (Throwable t) { }
+            startActivityForResult(i, REQ_SAF);
+        } catch (Throwable t) {
+            toast("系统不支持目录授权：" + t);
+        }
+    }
+
+    String uriToPath(String uriStr) {
+        try {
+            Uri u = Uri.parse(uriStr);
+            String last = u.getLastPathSegment();
+            if (last == null) last = "";
+            String[] seg = last.split(":", 2);
+            String dev = seg[0];
+            String rel = seg.length > 1 ? seg[1] : "";
+            String base;
+            if ("primary".equals(dev) || "emulated".equals(dev)) {
+                base = "/storage/emulated/0";
+            } else {
+                base = "/storage/" + dev;
+            }
+            return rel.length() == 0 ? base : base + "/" + rel;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    String safLabel(String uriStr) {
+        String p = uriToPath(uriStr);
+        if (p.length() > 0) return p;
+        return uriStr;
+    }
+
+    void safMgrDlg() {
+        if (safUris.isEmpty()) {
+            toast("还没有授权目录，点「授权目录」选一个");
+            return;
+        }
+        final ArrayList<String> list = new ArrayList<String>(safUris);
+        final String[] labels = new String[list.size()];
+        for (int i = 0; i < list.size(); i++) labels[i] = "📁 " + safLabel(list.get(i));
+        new AlertDialog.Builder(this)
+            .setTitle("已授权目录（" + list.size() + "）")
+            .setItems(labels, new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) { safItemDlg(list.get(w)); }
+            })
+            .setNegativeButton("关闭", null)
+            .show();
+    }
+
+    void safItemDlg(final String uriStr) {
+        final String p = uriToPath(uriStr);
+        boolean reachable = p.length() > 0 && new File(p).isDirectory();
+        final String[] ops = reachable ? new String[]{"进入目录", "复制授权地址", "撤销授权"}
+                : new String[]{"复制授权地址", "撤销授权"};
+        new AlertDialog.Builder(this)
+            .setTitle(safLabel(uriStr))
+            .setItems(ops, new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    if (reachable && w == 0) { goDir(p); return; }
+                    if ((reachable && w == 1) || (!reachable && w == 0)) { copyText(uriStr); return; }
+                    releaseSaf(uriStr);
+                }
+            })
+            .setNegativeButton("取消", null)
+            .show();
+    }
+
+    void releaseSaf(String uriStr) {
+        try {
+            Uri u = Uri.parse(uriStr);
+            getContentResolver().releasePersistableUriPermission(u,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (Throwable t) { }
+        safUris.remove(uriStr);
+        saveSaf();
+        toast("已撤销授权");
+    }
+
+    void onSafResult(Intent data) {
+        if (data == null || data.getData() == null) return;
+        Uri u = data.getData();
+        try {
+            int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+            getContentResolver().takePersistableUriPermission(u, flags);
+        } catch (Throwable t) {
+            toast("授权未被持久化：" + t);
+            return;
+        }
+        String s = u.toString();
+        if (!safUris.contains(s)) safUris.add(s);
+        saveSaf();
+        String p = uriToPath(s);
+        toast("已授权：" + (p.length() > 0 ? p : s));
+    }
+
     void navDlg() {
         final ArrayList<String> paths = new ArrayList<String>();
         final ArrayList<String> labels = new ArrayList<String>();
@@ -268,6 +451,13 @@ public class FileManActivity extends Activity {
                 labels.add("⭐ " + f);
             }
         }
+        for (String u : safUris) {
+            String p = uriToPath(u);
+            if (p.length() > 0 && !paths.contains(p)) {
+                paths.add("__saf__" + u);
+                labels.add("🔒 " + p);
+            }
+        }
         paths.add("__manual__");
         labels.add("✏️ 手动输入路径");
         paths.add("__favcur__");
@@ -279,6 +469,13 @@ public class FileManActivity extends Activity {
                     String sel = paths.get(w);
                     if ("__manual__".equals(sel)) { manualPath(); return; }
                     if ("__favcur__".equals(sel)) { toggleFav(cur); load(); return; }
+                    if (sel.startsWith("__saf__")) {
+                        String uu = sel.substring(7);
+                        String pp = uriToPath(uu);
+                        if (pp.length() > 0 && new File(pp).isDirectory()) { goDir(pp); }
+                        else { toast("该授权目录无法按路径进入，去「授权管理」复制地址"); }
+                        return;
+                    }
                     goDir(sel);
                 }
             })
@@ -325,6 +522,7 @@ public class FileManActivity extends Activity {
     });
     render(items);
     crumb.setText(crumbText());
+    refreshNavState();
     }
 
     boolean extOk(String name, String filters) {
@@ -929,5 +1127,12 @@ public class FileManActivity extends Activity {
     @Override
     public void onBackPressed() {
         onBack();
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (res != RESULT_OK) return;
+        if (req == REQ_SAF) { onSafResult(data); }
     }
 }
