@@ -17313,6 +17313,10 @@ public class MainActivity extends Activity {
         if (text == null) {
             return;
         }
+        final String bodyText = "AI".equals(who) ? com.tyxy.agent.core.ReplyClean.display(text) : text;
+        if (bodyText == null || bodyText.trim().length() == 0) {
+            return;
+        }
         if (who != null && who.equals("系统")) {
             String t0 = text.trim();
             long now0 = System.currentTimeMillis();
@@ -17327,7 +17331,7 @@ public class MainActivity extends Activity {
                 if (msgBox == null) {
                     return;
                 }
-                String full = Tools.foldVert(text.trim());
+                String full = Tools.foldVert(bodyText.trim());
                 String body = full;
                 if (body.length() > 4000) {
                     body = body.substring(0, 4000) + "…（共 " + full.length() + " 字，存档里有全文，要全份说一声我导出）";
@@ -17551,7 +17555,11 @@ public class MainActivity extends Activity {
             if (txt == null || txt.trim().length() == 0) {
                 continue;
             }
-            String body = txt;
+            int ty = flowType(who);
+            String body = ty == 0 ? com.tyxy.agent.core.ReplyClean.display(txt) : txt;
+            if (body == null || body.trim().length() == 0) {
+                continue;
+            }
             if (body.length() > 4000) {
                 body = body.substring(0, 4000) + "…（共 " + txt.length() + " 字，存档里有全文，要全份就说一声我导出）";
             }
@@ -17561,7 +17569,6 @@ public class MainActivity extends Activity {
             } catch (Throwable t0) {
                 pendingTs = 0;
             }
-            int ty = flowType(who);
             if (ty == 2) {
                 addBubble(who + " " + body, 2);
             } else {
@@ -17962,7 +17969,7 @@ public class MainActivity extends Activity {
     }
 
     void showAi0(final String body) {
-        final String n = body.trim();
+        final String n = com.tyxy.agent.core.ReplyClean.display(body).trim();
         if (n.length() > 0 && seenRecently(n)) {
             return;
         }
