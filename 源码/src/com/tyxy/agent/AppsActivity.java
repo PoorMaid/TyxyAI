@@ -943,4 +943,12 @@ public class AppsActivity extends Activity {
     public void onBackPressed() {
         finish();
     }
+
+    protected void onDestroy() {
+        try {
+            ALL = null;
+        } catch (Throwable t) {
+        }
+        super.onDestroy();
+    }
 }

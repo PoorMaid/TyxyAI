@@ -261,7 +261,7 @@ public class Agent {
     public static void init(MainActivity a, WebView w) {
         UI = a;
         WV = w;
-        ctx = a;
+        ctx = a != null ? a.getApplicationContext() : null;
         if (I == null) {
             I = new Agent();
         }
