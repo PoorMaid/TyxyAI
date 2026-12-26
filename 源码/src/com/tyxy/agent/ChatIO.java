@@ -177,8 +177,8 @@ public class ChatIO {
         return out;
     }
 
-    static String MIX_CACHE = "";
-    static long MIX_AT = 0;
+    static volatile String MIX_CACHE = "";
+    static volatile long MIX_AT = 0;
 
     public static ArrayList<String[]> mix(Context c, int limit) {
         if (limit > 0 && System.currentTimeMillis() - MIX_AT < 1500L) {

@@ -42,16 +42,16 @@ public class Cron {
 
     public static synchronized ArrayList<Item> load(Context c) {
         ArrayList<Item> out = new ArrayList<Item>();
+        FileInputStream fi = null;
         try {
             File x = f(c);
             if (!x.exists()) {
                 return out;
             }
-            FileInputStream fi = new FileInputStream(x);
+            fi = new FileInputStream(x);
             byte[] b = new byte[(int) Math.min(x.length(), 60000)];
             int n = fi.read(b);
-            fi.close();
-            String s = new String(b, 0, n, "UTF-8");
+            String s = n <= 0 ? "" : new String(b, 0, n, "UTF-8");
             String[] lines = s.split("\n");
             for (int i = 0; i < lines.length; i++) {
                 String ln = lines[i];
@@ -87,6 +87,8 @@ public class Cron {
                 out.add(it);
             }
         } catch (Throwable t) {
+        } finally {
+            if (fi != null) try { fi.close(); } catch (Throwable x) { }
         }
         return out;
     }

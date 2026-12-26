@@ -145,26 +145,29 @@ public class Clips {
     }
 
     static String read(Context c) {
+        FileInputStream fi = null;
         try {
             File f = file(c);
             if (!f.exists()) {
                 return "";
             }
-            FileInputStream fi = new FileInputStream(f);
+            fi = new FileInputStream(f);
             ByteArrayOutputStream b = new ByteArrayOutputStream();
             byte[] buf = new byte[4096];
             int n;
             while ((n = fi.read(buf)) > 0) {
                 b.write(buf, 0, n);
             }
-            fi.close();
             return new String(b.toByteArray(), "UTF-8");
         } catch (Throwable t) {
             return "";
+        } finally {
+            if (fi != null) try { fi.close(); } catch (Throwable x) { }
         }
     }
 
     static void save(Context c, ArrayList<String> ls) {
+        FileOutputStream fo = null;
         try {
             StringBuilder b = new StringBuilder();
             for (int i = 0; i < ls.size(); i++) {
@@ -173,10 +176,11 @@ public class Clips {
                 }
                 b.append(ls.get(i));
             }
-            FileOutputStream fo = new FileOutputStream(file(c));
+            fo = new FileOutputStream(file(c));
             fo.write(b.toString().getBytes("UTF-8"));
-            fo.close();
         } catch (Throwable t) {
+        } finally {
+            if (fo != null) try { fo.close(); } catch (Throwable x) { }
         }
     }
 }

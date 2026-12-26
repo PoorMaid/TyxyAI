@@ -137,11 +137,15 @@ public class Export {
                 dir.mkdirs();
             }
             File f = new File(dir, name);
-            FileOutputStream o = new FileOutputStream(f);
-            o.write(text.getBytes("UTF-8"));
-            o.flush();
-            o.close();
-            return f.getAbsolutePath();
+            FileOutputStream o = null;
+            try {
+                o = new FileOutputStream(f);
+                o.write(text.getBytes("UTF-8"));
+                o.flush();
+                return f.getAbsolutePath();
+            } finally {
+                if (o != null) try { o.close(); } catch (Throwable x) { }
+            }
         } catch (Throwable t) {
             return "";
         }

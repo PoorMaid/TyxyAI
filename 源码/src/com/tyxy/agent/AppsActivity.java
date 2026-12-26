@@ -253,10 +253,14 @@ public class AppsActivity extends Activity {
                 d.mkdirs();
             }
             File f = new File(d, name);
-            java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
-            fo.write(body.getBytes("UTF-8"));
-            fo.close();
-            return f.getAbsolutePath();
+            java.io.FileOutputStream fo = null;
+            try {
+                fo = new java.io.FileOutputStream(f);
+                fo.write(body.getBytes("UTF-8"));
+                return f.getAbsolutePath();
+            } finally {
+                if (fo != null) try { fo.close(); } catch (Throwable x) { }
+            }
         } catch (Throwable t) {
             return "";
         }

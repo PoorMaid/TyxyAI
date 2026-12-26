@@ -53,9 +53,13 @@ public class Bak {
                     return "";
                 }
             }
-            FileOutputStream fo = new FileOutputStream(idx(c), true);
-            fo.write((name + "\t" + src.length() + "\t" + path + "\n").getBytes("UTF-8"));
-            fo.close();
+            FileOutputStream fo = null;
+            try {
+                fo = new FileOutputStream(idx(c), true);
+                fo.write((name + "\t" + src.length() + "\t" + path + "\n").getBytes("UTF-8"));
+            } finally {
+                if (fo != null) try { fo.close(); } catch (Throwable x) { }
+            }
             trim(c);
             Evt.add("bak", "备份 " + path + " -> " + name);
             return dst.getAbsolutePath();
@@ -65,19 +69,22 @@ public class Bak {
     }
 
     static boolean copy(File a, File b) {
+        FileInputStream fi = null;
+        FileOutputStream fo = null;
         try {
-            FileInputStream fi = new FileInputStream(a);
-            FileOutputStream fo = new FileOutputStream(b);
+            fi = new FileInputStream(a);
+            fo = new FileOutputStream(b);
             byte[] buf = new byte[8192];
             int n;
             while ((n = fi.read(buf)) > 0) {
                 fo.write(buf, 0, n);
             }
-            fo.close();
-            fi.close();
             return b.length() == a.length();
         } catch (Throwable t) {
             return false;
+        } finally {
+            if (fo != null) try { fo.close(); } catch (Throwable x) { }
+            if (fi != null) try { fi.close(); } catch (Throwable x) { }
         }
     }
 
@@ -108,9 +115,13 @@ public class Bak {
             for (int i = 0; i < keep.size(); i++) {
                 nb.append(keep.get(i)).append('\n');
             }
-            FileOutputStream fo = new FileOutputStream(idx(c), false);
-            fo.write(nb.toString().getBytes("UTF-8"));
-            fo.close();
+            FileOutputStream fo = null;
+            try {
+                fo = new FileOutputStream(idx(c), false);
+                fo.write(nb.toString().getBytes("UTF-8"));
+            } finally {
+                if (fo != null) try { fo.close(); } catch (Throwable x) { }
+            }
         } catch (Throwable t) {
         }
     }
@@ -208,17 +219,19 @@ public class Bak {
     }
 
     static String read(File f) {
+        FileInputStream fi = null;
         try {
             if (!f.exists()) {
                 return "";
             }
-            FileInputStream fi = new FileInputStream(f);
+            fi = new FileInputStream(f);
             byte[] b = new byte[(int) Math.min(fi.available(), 40000)];
             int n = fi.read(b);
-            fi.close();
             return n <= 0 ? "" : new String(b, 0, n, "UTF-8");
         } catch (Throwable t) {
             return "";
+        } finally {
+            if (fi != null) try { fi.close(); } catch (Throwable x) { }
         }
     }
 

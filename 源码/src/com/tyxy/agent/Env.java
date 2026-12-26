@@ -28,19 +28,21 @@ public class Env {
         if (c == null) {
             return "";
         }
+        FileInputStream fi = null;
         try {
             File x = f(c);
             if (!x.exists()) {
                 return "";
             }
-            FileInputStream fi = new FileInputStream(x);
+            fi = new FileInputStream(x);
             byte[] b = new byte[(int) Math.min(fi.available(), 4000)];
             int n = fi.read(b);
-            fi.close();
             cached = n <= 0 ? "" : new String(b, 0, n, "UTF-8").trim();
             return cached;
         } catch (Throwable t) {
             return "";
+        } finally {
+            if (fi != null) try { fi.close(); } catch (Throwable x) { }
         }
     }
 
@@ -56,9 +58,13 @@ public class Env {
                     synchronized (Env.class) {
                         cached = s;
                     }
-                    FileOutputStream fo = new FileOutputStream(f(cx), false);
-                    fo.write(s.getBytes("UTF-8"));
-                    fo.close();
+                    FileOutputStream fo = null;
+                    try {
+                        fo = new FileOutputStream(f(cx), false);
+                        fo.write(s.getBytes("UTF-8"));
+                    } finally {
+                        if (fo != null) try { fo.close(); } catch (Throwable x) { }
+                    }
                     Evt.add("env", "探测完成 " + s.replace('\n', ' '));
                 } catch (Throwable t) {
                     Evt.add("env", "探测失败 " + t);

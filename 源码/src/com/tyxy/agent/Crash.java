@@ -165,18 +165,20 @@ public class Crash {
     }
 
     public static String last(Context c) {
+        java.io.FileInputStream in = null;
         try {
             File file = f(c);
             if (!file.exists()) {
                 return "";
             }
-            java.io.FileInputStream in = new java.io.FileInputStream(file);
+            in = new java.io.FileInputStream(file);
             byte[] b = new byte[(int) Math.min(file.length(), 4096)];
             int r = in.read(b);
-            in.close();
             return r > 0 ? new String(b, 0, r, "UTF-8") : "";
         } catch (Throwable t) {
             return "";
+        } finally {
+            if (in != null) try { in.close(); } catch (Throwable x) { }
         }
     }
 }

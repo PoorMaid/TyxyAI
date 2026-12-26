@@ -65,10 +65,14 @@ public class FilePrep {
             if (text == null || text.trim().length() == 0) {
                 return "";
             }
-            FileOutputStream fo = new FileOutputStream(out);
-            fo.write(text.getBytes("UTF-8"));
-            fo.close();
-            return out;
+            FileOutputStream fo = null;
+            try {
+                fo = new FileOutputStream(out);
+                fo.write(text.getBytes("UTF-8"));
+                return out;
+            } finally {
+                if (fo != null) try { fo.close(); } catch (Throwable x) { }
+            }
         } catch (Throwable t) {
             Agent.log("转文本失败：" + t);
             return "";
@@ -76,15 +80,19 @@ public class FilePrep {
     }
 
     static String readText(String path, int max) throws Exception {
-        FileInputStream in = new FileInputStream(path);
+        FileInputStream in = null;
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        byte[] b = new byte[8192];
-        int n;
-        while ((n = in.read(b)) > 0 && bo.size() < max) {
-            bo.write(b, 0, n);
+        try {
+            in = new FileInputStream(path);
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = in.read(b)) > 0 && bo.size() < max) {
+                bo.write(b, 0, n);
+            }
+            return new String(bo.toByteArray(), "UTF-8");
+        } finally {
+            if (in != null) try { in.close(); } catch (Throwable x) { }
         }
-        in.close();
-        return new String(bo.toByteArray(), "UTF-8");
     }
 
     static String officeText(String path) {
@@ -177,15 +185,15 @@ public class FilePrep {
     }
 
     static String binaryText(String path) {
+        FileInputStream in = null;
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
         try {
-            FileInputStream in = new FileInputStream(path);
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            in = new FileInputStream(path);
             byte[] b = new byte[8192];
             int n;
             while ((n = in.read(b)) > 0 && bo.size() < 1000000) {
                 bo.write(b, 0, n);
             }
-            in.close();
             String raw = new String(bo.toByteArray(), "UTF-8");
             StringBuilder sb = new StringBuilder();
             StringBuilder run = new StringBuilder();
@@ -207,6 +215,8 @@ public class FilePrep {
             return sb.toString();
         } catch (Throwable t) {
             return "";
+        } finally {
+            if (in != null) try { in.close(); } catch (Throwable x) { }
         }
     }
 
@@ -253,19 +263,26 @@ public class FilePrep {
             r = new android.graphics.pdf.PdfRenderer(pfd);
             int n = Math.min(max, r.getPageCount());
             for (int i = 0; i < n; i++) {
-                android.graphics.pdf.PdfRenderer.Page pg = r.openPage(i);
-                int w = 1000;
-                int h = (int) (w * (pg.getHeight() / (float) pg.getWidth()));
-                android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
-                b.eraseColor(0xFFFFFFFF);
-                pg.render(b, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-                pg.close();
-                String f = cacheDir() + "/pdf_" + System.currentTimeMillis() + "_" + i + ".jpg";
-                FileOutputStream fo = new FileOutputStream(f);
-                b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, fo);
-                fo.close();
-                b.recycle();
-                out.add(f);
+                android.graphics.pdf.PdfRenderer.Page pg = null;
+                android.graphics.Bitmap b = null;
+                FileOutputStream fo = null;
+                try {
+                    pg = r.openPage(i);
+                    int w = 1000;
+                    int h = (int) (w * (pg.getHeight() / (float) pg.getWidth()));
+                    b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+                    b.eraseColor(0xFFFFFFFF);
+                    pg.render(b, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                    String f = cacheDir() + "/pdf_" + System.currentTimeMillis() + "_" + i + ".jpg";
+                    fo = new FileOutputStream(f);
+                    b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, fo);
+                    out.add(f);
+                } catch (Throwable pgErr) {
+                } finally {
+                    if (fo != null) try { fo.close(); } catch (Throwable x) { }
+                    if (b != null) b.recycle();
+                    if (pg != null) pg.close();
+                }
             }
         } catch (Throwable t) {
             Agent.log("PDF 转图失败：" + t);
@@ -303,16 +320,24 @@ public class FilePrep {
                 return "";
             }
             String f = cacheDir() + "/img_" + System.currentTimeMillis() + ".jpg";
-            FileOutputStream fo = new FileOutputStream(f);
+            FileOutputStream fo = null;
             int q = 88;
-            b.compress(android.graphics.Bitmap.CompressFormat.JPEG, q, fo);
-            fo.close();
+            try {
+                fo = new FileOutputStream(f);
+                b.compress(android.graphics.Bitmap.CompressFormat.JPEG, q, fo);
+            } finally {
+                if (fo != null) try { fo.close(); } catch (Throwable x) { }
+            }
             long len = new File(f).length();
             while (len > 3L * 1024 * 1024 && q > 40) {
                 q -= 12;
-                FileOutputStream fo2 = new FileOutputStream(f);
-                b.compress(android.graphics.Bitmap.CompressFormat.JPEG, q, fo2);
-                fo2.close();
+                FileOutputStream fo2 = null;
+                try {
+                    fo2 = new FileOutputStream(f);
+                    b.compress(android.graphics.Bitmap.CompressFormat.JPEG, q, fo2);
+                } finally {
+                    if (fo2 != null) try { fo2.close(); } catch (Throwable x) { }
+                }
                 len = new File(f).length();
             }
             b.recycle();

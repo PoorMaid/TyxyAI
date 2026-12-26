@@ -2888,27 +2888,30 @@ public class Agent {
             return;
         }
         ledgerTrimAt = now;
+        java.io.RandomAccessFile r = null;
+        FileOutputStream fo = null;
         try {
             File f = ledgerFile();
             if (!f.exists() || f.length() < 1500000L) {
                 return;
             }
-            java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r");
+            r = new java.io.RandomAccessFile(f, "r");
             ArrayList<String> all = new ArrayList<String>();
             String line;
             while ((line = r.readLine()) != null) {
                 all.add(line);
             }
-            r.close();
             int keep = all.size() > 1500 ? 1500 : all.size();
-            FileOutputStream fo = new FileOutputStream(f, false);
+            fo = new FileOutputStream(f, false);
             for (int i = all.size() - keep; i < all.size(); i++) {
                 fo.write((all.get(i) + "\n").getBytes("UTF-8"));
             }
             fo.flush();
-            fo.close();
             log("执行记录太长，留最近 " + keep + " 条");
         } catch (Throwable t) {
+        } finally {
+            if (fo != null) try { fo.close(); } catch (Throwable x) { }
+            if (r != null) try { r.close(); } catch (Throwable x) { }
         }
     }
 
@@ -2927,10 +2930,14 @@ public class Agent {
                 d = d.substring(0, 400) + "…";
             }
             o.put("detail", d);
-            FileOutputStream fo = new FileOutputStream(ledgerFile(), true);
-            fo.write((o.toString() + "\n").getBytes("UTF-8"));
-            fo.flush();
-            fo.close();
+            FileOutputStream fo = null;
+            try {
+                fo = new FileOutputStream(ledgerFile(), true);
+                fo.write((o.toString() + "\n").getBytes("UTF-8"));
+                fo.flush();
+            } finally {
+                if (fo != null) try { fo.close(); } catch (Throwable x) { }
+            }
         } catch (Throwable t) {
         }
     }
