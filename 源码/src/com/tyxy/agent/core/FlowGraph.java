@@ -111,6 +111,7 @@ public final class FlowGraph {
     public final String name;
     public final ArrayList<Node> nodes = new ArrayList<Node>();
     public final ArrayList<Edge> edges = new ArrayList<Edge>();
+    public String lastError = "";
 
     public FlowGraph(String name) {
         this.name = name;
@@ -160,6 +161,7 @@ public final class FlowGraph {
                 in.close();
             }
         } catch (Throwable t) {
+            g.lastError = t == null ? "unknown" : t.toString();
         }
         return g;
     }

@@ -8287,6 +8287,9 @@ public class MainActivity extends Activity {
                 try { canvasDlg.dismiss(); } catch (Throwable t) { }
             }
             final com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(this, name);
+            if (g.nodes.isEmpty() && g.lastError.length() > 0) {
+                toastMsg("读取图「" + name + "」失败：" + g.lastError);
+            }
             final android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar);
             LinearLayout root = Style.page(this);
             root.addView(Style.topBar(this, name, new Runnable() {
@@ -8296,10 +8299,10 @@ public class MainActivity extends Activity {
             bar.setOrientation(LinearLayout.HORIZONTAL);
             bar.setPadding(dp(10), dp(8), dp(10), dp(8));
             bar.addView(barBtn("＋节点", true, new Runnable() {
-                public void run() { flowNodeDlg(name); }
+                public void run() { flowNodeForm(name, null, -1, -1); }
             }));
             bar.addView(barBtn("＋连线", false, new Runnable() {
-                public void run() { flowEdgeDlg(name); }
+                public void run() { flowEdgeForm(name); }
             }));
             bar.addView(barBtn("跑图", false, new Runnable() {
                 public void run() { flowRunGraph(name); }
@@ -8319,7 +8322,10 @@ public class MainActivity extends Activity {
                     flowNodeForm(name, null, lx, ly);
                 }
                 public void onMoved() {
-                    g.save(MainActivity.this);
+                    if (canvasView != null) {
+                        com.tyxy.agent.core.FlowGraph gg = canvasView.graph();
+                        if (gg != null) gg.save(MainActivity.this);
+                    }
                 }
             });
             canvasView = cv;
@@ -8346,6 +8352,14 @@ public class MainActivity extends Activity {
             try { canvasDlg.dismiss(); } catch (Throwable t) { }
             canvasDlg = null;
         }
+    }
+
+    void refreshCanvas(String name) {
+        if (canvasView == null) {
+            return;
+        }
+        final com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(this, name);
+        canvasView.reload(g);
     }
 
     TextView barBtn(String text, boolean primary, final Runnable r) {
@@ -8403,7 +8417,11 @@ public class MainActivity extends Activity {
                                             com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, name);
                                             toastMsg(g.delNode(n.id));
                                             g.save(MainActivity.this);
-                                            flowCanvasDlg(name);
+                                            if (canvasDlg != null) {
+                                                refreshCanvas(name);
+                                            } else {
+                                                flowGraphItemDlg(name);
+                                            }
                                         }
                                     });
                         }
@@ -8421,7 +8439,11 @@ public class MainActivity extends Activity {
                 if (nn != null) {
                     nn.state = states[i];
                     g.save(MainActivity.this);
-                    flowCanvasDlg(name);
+                    if (canvasDlg != null) {
+                        refreshCanvas(name);
+                    } else {
+                        flowGraphItemDlg(name);
+                    }
                 }
             }
         });
@@ -8477,7 +8499,48 @@ public class MainActivity extends Activity {
                         }
                         g.save(MainActivity.this);
                         toastMsg(r);
-                        flowCanvasDlg(name);
+                        if (canvasDlg != null) {
+                            refreshCanvas(name);
+                        } else {
+                            flowGraphItemDlg(name);
+                        }
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void flowEdgeForm(final String name) {
+        android.widget.LinearLayout v = new android.widget.LinearLayout(this);
+        v.setOrientation(android.widget.LinearLayout.VERTICAL);
+        v.setPadding(40, 20, 40, 20);
+        final EditText ef = new EditText(this);
+        ef.setHint("起点节点编号");
+        final EditText et2 = new EditText(this);
+        et2.setHint("终点节点编号");
+        final EditText ed2 = new EditText(this);
+        ed2.setHint("方向：one（单向）/ bi（双向）");
+        final EditText el = new EditText(this);
+        el.setHint("连线注释（可空）");
+        v.addView(ef);
+        v.addView(et2);
+        v.addView(ed2);
+        v.addView(el);
+        new AlertDialog.Builder(this)
+                .setTitle("加连线")
+                .setView(v)
+                .setPositiveButton("连", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, name);
+                        String r = g.addEdge(ef.getText().toString(), et2.getText().toString(),
+                                ed2.getText().toString(), el.getText().toString());
+                        g.save(MainActivity.this);
+                        toastMsg(r);
+                        if (canvasDlg != null) {
+                            refreshCanvas(name);
+                        } else {
+                            flowGraphItemDlg(name);
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)

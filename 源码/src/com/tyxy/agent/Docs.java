@@ -83,7 +83,7 @@ public class Docs {
 
     public static final String[] KEYS = new String[]{"exec", "read", "ls", "ui", "tap", "shot", "ocr", "swipe", "type", "key",
             "find", "grep", "fileread", "http", "mcp", "task", "ctx", "steps", "history", "plan", "memo",
-            "ask", "notify", "battery", "net", "priv", "cfg", "safety", "rules", "appinfo", "apps", "gadget", "webtext", "share", "rec", "site", "script", "ext", "crew", "art", "box", "digest", "gh", "term", "toolchain", "flowgraph"};
+            "ask", "notify", "battery", "net", "priv", "cfg", "safety", "rules", "appinfo", "apps", "gadget", "webtext", "share", "rec", "site", "script", "ext", "crew", "art", "box", "digest", "gh", "term", "toolchain", "flowgraph", "webapp"};
 
     public static String search(String kw) {
         String k = kw == null ? "" : kw.trim();
@@ -169,10 +169,11 @@ public class Docs {
                     + "draft: ‹draft/› what is sitting in the web input box (len, login page, generating); ‹draft clear=\"1\"/› wipes leftovers\n"
                     + "script: ‹script do=\"list\"/› sets; ‹script do=\"new\" name=\"…\" desc=\"…\"/›; ‹script do=\"clone\" id name=\"副本名\"/› copy a set; ‹script do=\"meta\" id name=\"…\" version author upurl sites/›; ‹script do=\"read\" id part=\"agent|webcore\" file start len/›; ‹script do=\"write\" id part=\"agent|webcore\" file›js‹/script›; append=\"1\"; ‹script do=\"bind\" id host/›; ‹script do=\"bindall\" id/›; ‹script do=\"unbind\" host/›; ‹script do=\"bound\" id/›; ‹script do=\"update\" id/›; ‹script do=\"updateall\"/›; ‹script do=\"del\" id/›; ‹script do=\"delmany\" ids=\"集1,集2\"/›; ‹script do=\"bindmany\" ids=\"集1,集2\"/›; ‹script do=\"copypart\" id=\"源集\" ids=\"目标集\" part=\"agent|webcore\" file=\"…js\"/› one site binds one set; a set holds several js files under agent/ webcore/ plus config.json; deleting a set falls its sites back to the built-in base set; the base set cannot be deleted\n"
                     + "gh: ‹gh do=\"status|login|repos|new|upload|releases|asset|importzip|workflows|dispatch|runs\" repo=\"…\" token=\"…\" path=\"…\" workflow=\"…\" ref=\"…\"/› login by PAT or import a credential zip; new private repo; upload file / release asset; list workflows; dispatch a cloud build; list run history\n"
-                    + "flowgraph: ‹flowgraph do=\"new|del|list|show|node|nodeup|nodedel|edge|edgedel|run\" name=\"…\" id=\"…\" to=\"…\" dir=\"one|bi\" label=\"…\" title=\"…\" kind=\"note|exec|link|app|path|settings\" arg=\"…\" state=\"idle|working|done|paused|fail\"/› node graph saved as json; run converts nodes to a flow chain\n"
+                    + "flowgraph: ‹flowgraph do=\"new|del|list|show|node|nodeup|nodedel|edge|edgedel|run\" name=\"…\" id=\"…\" to=\"…\" dir=\"one|bi\" label=\"…\" title=\"…\" kind=\"note|exec|link|app|path|settings\" arg=\"…\" state=\"idle|working|done|paused|fail\"/› node graph saved as json; tag body = node content (optional); run converts nodes to a flow chain\n"
                     + "ext: ‹ext do=\"list\"/› extensions; ‹ext do=\"add\" kind=\"tool|js\" target=\"shell|http|js|global|host\" name=\"…\" desc=\"…\"›body‹/ext›; ‹ext name=\"…\"/> call; ‹ext do=\"enable|disable|del\" id=\"…\"/>; generic registry for commands/http/web-js/injected snippets, no per-feature branch\n"
                     + "crew: ‹crew do=\"list\"/› members; ‹crew do=\"add\" name=\"…\" home=\"…\"/›（home 留空就用当前这一站）; ‹crew do=\"del\" name=\"…\"/›; ‹crew do=\"role\" name=\"…\" value=\"…\"/›; ‹crew do=\"read\" name=\"…\"/› last reply; ‹crew do=\"say\" name=\"…\" text=\"…\" all=\"1\"/› dispatch a task; sub workers must not open their own children; ‹crew do=\"inject\" name=\"…\"/› view that member's current injected JS snapshot; ‹crew do=\"digest\"/› whole team summary; ‹crew do=\"step\" name=\"…\"/›; ‹crew do=\"open\" name=\"…\"/›\n"
                     + "art: ‹art do=\"list\"/› available image sites; ‹art do=\"gen\" prompt=\"画面描述\" site=\"站id\"/› generates in the background and posts the picture address back to chat; keep working on other steps while it draws\n"
+                    + "webapp: ‹webapp dir=\"/sdcard/web\"|url=\"https://…\" name=\"…\" pkg=\"…\" entry=\"…\" out=\"/sdcard/a.apk\"/› pack a local web folder or a remote site into a standalone APK; optional icon/splash/bg/bgm/ks/kspass/ksalias/vc\n"
 
                     + "manual: ‹manual/› returns the full manual as a result; ‹manual part=\"short\"/› the short one; ‹manual part=\"len\"/› sizes only\n"
                     + "web: ‹web/› page state (url, input, login, generating); ‹web do=\"reload\"/› reload the chat page; ‹web do=\"clearcache\"/› drop cache but keep login; ‹web do=\"nav\" url=\"...\"/› open a url; ‹web do=\"cleardata\" confirm=\"1\"/› wipe cookies/storage (logs you out, needs confirm)\n"
@@ -515,7 +516,7 @@ public class Docs {
                     + "  cron 写进正文的文本有约定前缀：以 sh: 开头的那条到点直接跑命令（不需要我在线，结果进通知）；以 wf: 开头的到点让我去跑那个工作流（App 不在前台时只提醒）。\n"
                     + "  典型三段：翻译网页＝‹page do=\"trans\"/› 取正文 → 自己翻译 → ‹page do=\"overlay\" title=\"译文\" body=\"…\"/›；查资料＝‹page do=\"open\" url=\"…\"/› → ‹page do=\"read\"/›；填表＝‹page do=\"links\"/› 找入口 → ‹page do=\"click\" text=\"…\"/› → ‹page do=\"type\" sel=\"…\" text=\"…\"/› → ‹page do=\"send\"/›\n"
                     + "  · 脚本长就直接写在标签体里，不怕引号打架：‹page do=\"js\"›动手...\nreturn 结果;\n‹/page›（体里就是脚本体，最后自己 return）\n"
-                    + "- ‹flowgraph› 节点图：把一套流程画成节点和连线存成 json。do=new name=\"巡检\" 建空图；do=list 列图；do=show name=… 看节点和连线；do=node name=… id=… title=… kind=\"note|exec|link|app|path|settings\" arg=… state=\"idle|working|done|paused|fail\" 加/改节点；do=nodedel 删节点（相关连线一并清掉）；do=edge id=… to=… dir=\"one|bi\" label=… 连线；do=edgedel 删连线；do=run 把节点转成 flow 链跑一遍；do=del 删整图。节点类型：note 记笔记、exec 跑命令、link 开链接、app 开应用、path 开路径、settings 改设置。\n"
+                    + "- ‹flowgraph› 节点图：把一套流程画成节点和连线存成 json。do=new name=\"巡检\" 建空图；do=list 列图；do=show name=… 看节点和连线；do=node name=… id=… title=… kind=\"note|exec|link|app|path|settings\" arg=… state=\"idle|working|done|paused|fail\" 加/改节点（标签正文=节点内容，可空）；do=nodedel 删节点（相关连线一并清掉）；do=edge id=… to=… dir=\"one|bi\" label=… 连线；do=edgedel 删连线；do=run 把节点转成 flow 链跑一遍；do=del 删整图。节点类型：note 记笔记、exec 跑命令、link 开链接、app 开应用、path 开路径、settings 改设置。\n"
                     + "- ‹site do=\"open\" name=\"豆包\"/› 切站点：整页重建（不重启软件），本机存档不动；换完 12 秒会自动体检一次，把「通了 / 没就绪 + 原因」写进对话；站点还没加载完会自己再等 6 秒复检，不会把慢站误报成坏的。连着点同一站不会重复重建、也不会刷一串系统消息。\n"
                     + "- 已实测的落点（免登录三站）：gpt.me——首页 /zh/ 的输入框是 #hero-q，回车只会跳到 /zh/chat 并把字带进输入框、并不发送，真正发出去必须点 aria-label=「发送」；发送后地址变成 /zh/chat#<10 位随机>（就是它自己分配的那个地址，记下来下次直接用）；用户气泡 .cg-msg-user、回复正文 .cg-msg-body、右上 #cg-credits-n 显示「今日还剩 N 条免费消息」（发一条减一，是最好的成功与额度信号）；没有文件框（接不了附件）。nokeep.ai——/zh/free-ai-chat 只是介绍页，要点「开始聊天」进 /chat；首次进入有「跳过/下一步/试试」的引导层，点「跳过」关掉；输入框 textarea.prompt-box__field、发送键 button.send-pill[aria-label=「发送」]、用户气泡 .chat-bubble-user、回复正文 .app-answer .md；它有个常驻的「停止生成」按钮（平时透明度 0、生成时变 1），所以判断「是否在生成」必须看透明度，只看在不在页面上会一直误判成生成中；地址变成 /chat/<8 位随机>；点输入框左边「添加到消息」会出现文件框（图片/PDF/Office/代码/文本都收），所以这一站能挂附件。\n"
                     + "- 已实测的落点：chagpt.ai 的 /zh 是介绍页（只有「免费开始对话」），对话在 /zh/chat：输入框是普通 textarea、发送键 aria-label=「发送」、用户气泡 .bg-gpt-bubble、回复块 .prose-chat、生成中有「停止生成」按钮、没有任何文件框（接不了附件）、地址始终 /zh/chat（会话存在本机，刷新还在，所以锚点就是这一个地址）。文心对话是 chat.baidu.com（会被带到 wenxin.baidu.com，只有 enter_type=chat_site 才是对话页）；tongyi.com 已迁到 qianwen.com；MiniMax 在 agent.minimax.cn。n.cn 现在只有官网落地页，没有对话入口。\n"
@@ -615,6 +616,12 @@ public class Docs {
                     + "- ‹term do=\"run\" id=\"t1\" sec=\"60\"›命令‹/term› 跑命令，输出追加到该会话；不传 id 用默认会话，sec 改超时（默认 30，上限 300 秒）。\n"
                     + "- 会话内 cd 会先验证目录存在再记住；export 名字=值 设的环境变量只在本会话保留；‹term do=\"del\" id=\"…\"/› 关闭；‹term do=\"clear\" id=\"…\"/› 清屏（含历史和变量）。\n"
                     + "- 界面终端里上下方向键翻历史命令；设置页 → 终端 可手动开多会话。";
+        }
+        if (k.equals("webapp")) {
+            return "webapp：把本地网页目录或远程网址套壳打包成一个独立 APK。\n"
+                    + "- 本地目录：‹webapp dir=\"/sdcard/web\" name=\"我的应用\" pkg=\"com.x.y\" entry=\"index.html\" out=\"/sdcard/a.apk\"›；远程站：‹webapp url=\"https://…\" …›。\n"
+                    + "- 可选：icon 图标、splash 启动图、bg 背景、bgm 背景音乐、ks/kspass/ksalias 自有签名、vc 版本号；title/data/dl/urlbar/lockHost 各开关。\n"
+                    + "- 成功返回成品 APK 路径；缺 dir 与 url 会直接报错，不会伪造产物。";
         }
         if (k.equals("toolchain")) {
             return "toolchain：检测和安装本机开发工具链（node/python/git/java 等）。注意别和系统环境画像工具 ‹env› 混淆。\n"

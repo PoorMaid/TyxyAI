@@ -17,7 +17,7 @@ public final class FlowCanvasView extends View {
         void onMoved();
     }
 
-    private final FlowGraph g;
+    private FlowGraph g;
     private final Listener li;
     private final float density;
     private final Paint nodeFill;
@@ -86,6 +86,19 @@ public final class FlowCanvasView extends View {
             graph.layoutColumns();
         }
         setClickable(true);
+    }
+
+    public FlowGraph graph() {
+        return g;
+    }
+
+    public void reload(FlowGraph graph) {
+        this.g = graph;
+        if (g.allZeroPos()) {
+            g.layoutColumns();
+        }
+        fit();
+        invalidate();
     }
 
     public void refit() {
