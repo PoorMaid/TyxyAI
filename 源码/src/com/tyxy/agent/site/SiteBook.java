@@ -18,6 +18,14 @@ public final class SiteBook {
         public String[] fresh = new String[]{"新对话", "新建对话", "新聊天", "新建聊天", "新会话", "开启新对话", "New chat", "New conversation"};
         public String[] quota = new String[0];
         public String[] junk = new String[0];
+        public String[] input = new String[0];
+        public String[] send = new String[0];
+        public String mode = "";
+        public String model = "";
+        public String attach = "";
+        public String newChat = "";
+        public String item = "";
+        public String[] feat = new String[0];
 
         public P(String key, String name, String[] hosts, String conv, String[] ai, String[] user, String[] plus, int max, int files) {
             this.key = key;
@@ -240,6 +248,7 @@ public final class SiteBook {
                 "px:26000", "cp:24000", "po:22000", "mi:22000"};
         for (int i = 0; i < ALL.length; i++) {
             P p = ALL[i];
+            SiteUi.apply(p);
             for (int j = 0; j < waits.length; j++) {
                 int c = waits[j].indexOf(':');
                 if (c > 0 && waits[j].substring(0, c).equals(p.key)) {
@@ -248,10 +257,16 @@ public final class SiteBook {
             }
             if ("a1".equals(p.key) || "cw".equals(p.key) || "hw".equals(p.key) || "gm".equals(p.key)
                     || "cg".equals(p.key) || "db".equals(p.key) || "km".equals(p.key) || "ty".equals(p.key)
-                    || "yb".equals(p.key) || "tg".equals(p.key) || "qw".equals(p.key)) {
+                    || "yb".equals(p.key) || "tg".equals(p.key) || "qw".equals(p.key)
+                    || "nk".equals(p.key)) {
                 p.probed = true;
             }
-            if ("cg".equals(p.key)) {
+            if ("nk".equals(p.key)) {
+                p.enter = new String[]{"跳过", "开始聊天", "免费开始对话", "开始对话", "进入对话"};
+                p.fresh = new String[]{"新对话", "新建对话"};
+                p.junk = new String[]{"跳过", "关闭", "知道了"};
+                p.quota = new String[0];
+            } else if ("cg".equals(p.key)) {
                 p.enter = new String[]{"免费开始对话", "开始对话", "打开对话", "进入对话", "开始使用"};
                 p.junk = new String[]{"知道了", "关闭"};
             } else if ("gm".equals(p.key)) {
@@ -263,8 +278,6 @@ public final class SiteBook {
                 p.junk = new String[]{"关闭", "×", "Close"};
             } else if ("a1".equals(p.key)) {
                 p.junk = new String[]{"关闭", "×", "知道了"};
-            } else if ("nk".equals(p.key)) {
-                p.enter = new String[]{"开始聊天", "免费开始对话", "开始对话", "进入对话"};
             } else if ("db".equals(p.key) || "km".equals(p.key) || "ty".equals(p.key) || "yb".equals(p.key)
                     || "tg".equals(p.key) || "qw".equals(p.key)) {
                 p.enter = new String[]{"开始对话", "立即对话", "新对话", "随便问", "有什么可以帮你的", "发消息"};
@@ -386,6 +399,14 @@ public final class SiteBook {
         b.append("\"k\":").append(org.json.JSONObject.quote(p.key));
         b.append(",\"name\":").append(org.json.JSONObject.quote(p.name));
         b.append(",\"conv\":").append(org.json.JSONObject.quote(p.conv));
+        b.append(",\"input\":").append(arr(p.input));
+        b.append(",\"send\":").append(arr(p.send));
+        b.append(",\"mode\":").append(org.json.JSONObject.quote(p.mode));
+        b.append(",\"model\":").append(org.json.JSONObject.quote(p.model));
+        b.append(",\"attach\":").append(org.json.JSONObject.quote(p.attach));
+        b.append(",\"newChat\":").append(org.json.JSONObject.quote(p.newChat));
+        b.append(",\"item\":").append(org.json.JSONObject.quote(p.item));
+        b.append(",\"feat\":").append(arr(p.feat));
         b.append(",\"ai\":").append(arr(p.ai));
         b.append(",\"user\":").append(arr(p.user));
         b.append(",\"plus\":").append(arr(p.plus));
@@ -400,12 +421,64 @@ public final class SiteBook {
         return b.append('}').toString();
     }
 
+    public static String jsByKey(String key) {
+        P p = byKey(key);
+        if (p == null || p.hosts.length == 0) {
+            return "";
+        }
+        StringBuilder b = new StringBuilder();
+        b.append("(function(){var P=window.__tyxySite||{};var S=");
+        b.append(json("https://" + p.hosts[0]));
+        b.append(";for(var k in S){P[k]=S[k];}P.book=").append(org.json.JSONObject.quote(p.key));
+        b.append(";window.__tyxySite=P;})();");
+        return b.toString();
+    }
+
+    public static String detail(String url) {
+        P p = of(url);
+        StringBuilder b = new StringBuilder();
+        b.append(p.name).append("（").append(p.key).append("）");
+        b.append(p.probed ? " · 本机实测" : " · 按结构编写，首次用点校准");
+        b.append("\n单条建议 ≤").append(p.max).append(" 字 · 附件 ").append(p.files <= 0 ? "不支持" : "≤" + p.files + " 个");
+        b.append("\n发送确认窗口 ").append(p.wait).append("ms");
+        b.append("\n新会话规则 ").append(p.conv.length() == 0 ? "单地址，会话存在本机" : p.conv);
+        b.append("\n输入框：").append(join(p.input));
+        b.append("\n发送键：").append(join(p.send));
+        b.append("\n回复区：").append(join(p.ai));
+        b.append("\n用户气泡：").append(join(p.user));
+        b.append("\n附件入口：").append(p.attach.length() == 0 ? "无" : p.attach);
+        b.append("\n模式选择：").append(p.mode.length() == 0 ? "无" : p.mode);
+        b.append("\n模型选择：").append(p.model.length() == 0 ? "无" : p.model);
+        b.append("\n新对话按钮：").append(p.newChat.length() == 0 ? "无" : p.newChat);
+        b.append("\n历史条目：").append(p.item.length() == 0 ? "无" : p.item);
+        b.append("\n进入/引导：").append(join(p.enter));
+        b.append("\n遮挡清理：").append(join(p.junk));
+        b.append("\n额度显示：").append(p.quota.length == 0 ? "这一站不显示" : join(p.quota));
+        b.append("\n页面能力：").append(join(p.feat));
+        return b.toString();
+    }
+
+    static String join(String[] a) {
+        if (a == null || a.length == 0) {
+            return "无";
+        }
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < a.length; i++) {
+            if (i > 0) {
+                b.append(" / ");
+            }
+            b.append(a[i]);
+        }
+        return b.toString();
+    }
+
     public static String brief(String url) {
         P p = of(url);
         return p.name + "（" + p.key + "）"
                 + (p.probed ? " · 输入框本机实测过" : " · 按该站结构写的，首次用点校准")
                 + " · 单条建议 ≤" + p.max + " 字 · "
                 + (p.files <= 0 ? "不支持附件（长文自动分片，不浪费时间去点上传）" : "附件 ≤" + p.files + " 个")
+                + " · 输入框 " + p.input.length + " 组候选 · 发送键 " + p.send.length + " 组候选"
                 + " · 发送确认窗口 " + p.wait + "ms"
                 + " · 新会话规则 " + (p.conv.length() == 0 ? "单地址，会话存在本机" : p.conv)
                 + (p.quota.length > 0 ? " · 有额度显示" : "");

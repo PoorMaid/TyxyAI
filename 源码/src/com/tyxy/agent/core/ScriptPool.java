@@ -277,6 +277,11 @@ public final class ScriptPool {
                 }
             }
         }
+        if (isBuiltinId(id)) {
+            out.add(0, "00-engine.js");
+            out.add("10-site.js");
+            return out;
+        }
         File legacy = partFile(c, id, part);
         if (legacy.exists() && legacy.length() > 0) {
             out.add(0, part + ".js");
@@ -291,6 +296,15 @@ public final class ScriptPool {
         }
         if (fn.equals(part + ".js")) {
             return readLegacy(c, id, part);
+        }
+        if (isBuiltinId(id)) {
+            if ("00-engine.js".equals(fn)) {
+                return readAsset(c, "agent".equals(part) ? "agent.js" : "webcore.js");
+            }
+            if ("10-site.js".equals(fn)) {
+                return com.tyxy.agent.site.SiteBook.jsByKey(id.substring(SITE_PREFIX.length()));
+            }
+            return "";
         }
         File f = new File(partDir(c, id, part), fn);
         if (!f.exists()) {
@@ -351,6 +365,11 @@ public final class ScriptPool {
         }
         if (isBase) {
             return readAsset(c, asset);
+        }
+        if (isBuiltinId(id)) {
+            String base = readAsset(c, asset);
+            String overlay = com.tyxy.agent.site.SiteBook.jsByKey(id.substring(SITE_PREFIX.length()));
+            return overlay.length() == 0 ? base : base + "\n;\n" + overlay;
         }
         String legacy = readLegacy(c, id, part);
         return legacy.length() == 0 ? readAsset(c, asset) : legacy;
@@ -711,7 +730,7 @@ public final class ScriptPool {
                 }
             }
             for (int i = 0; i < del.length(); i++) {
-                o.remove(del.getString(i));
+                o.put(del.getString(i), BASE);
             }
             com.tyxy.agent.Cfg.scriptBindSet(c, o.toString());
         } catch (Throwable t) {
@@ -808,7 +827,20 @@ public final class ScriptPool {
         } catch (Throwable t) {
             id = "";
         }
-        if (id.length() == 0 || !exists(c, id)) {
+        if (BASE.equals(id)) {
+            return BASE;
+        }
+        if (id.length() == 0) {
+            String code = com.tyxy.agent.Site.code(host);
+            if (code != null && code.length() > 0 && !"cus".equals(code)) {
+                String auto = SITE_PREFIX + code;
+                if (exists(c, auto)) {
+                    return auto;
+                }
+            }
+            return BASE;
+        }
+        if (!exists(c, id)) {
             return BASE;
         }
         return id;
@@ -824,14 +856,11 @@ public final class ScriptPool {
         }
         try {
             JSONObject o = bindObj(c);
-            if (id == null || id.length() == 0 || BASE.equals(id)) {
-                o.remove(h);
-            } else {
-                if (!exists(c, id)) {
-                    return;
-                }
-                o.put(h, id);
+            String want = id == null || id.length() == 0 ? BASE : id;
+            if (!exists(c, want)) {
+                return;
             }
+            o.put(h, want);
             com.tyxy.agent.Cfg.scriptBindSet(c, o.toString());
         } catch (Throwable t) {
         }
@@ -1352,7 +1381,9 @@ public final class ScriptPool {
                 m.probed = p.probed;
                 m.aiCount = p.ai == null ? 0 : p.ai.length;
                 m.userCount = p.user == null ? 0 : p.user.length;
-                m.desc = "";
+                m.desc = "默认已挂：引擎 + 本站覆盖 · 输入框 " + (p.input == null ? 0 : p.input.length) + " 组 · 发送键 "
+                        + (p.send == null ? 0 : p.send.length) + " 组 · 回复区 " + m.aiCount
+                        + " 组 · 用户气泡 " + m.userCount + " 组";
             } else {
                 m.desc = "内置站点档案集：按本站输入框、发送键、回复结构适配，只读";
             }
@@ -1433,8 +1464,8 @@ public final class ScriptPool {
             return;
         }
         if (m.builtin) {
-            m.agentLines = lines(readAgent(c, BASE));
-            m.webcoreLines = lines(readWebcore(c, BASE));
+            m.agentLines = lines(readAgent(c, m.id));
+            m.webcoreLines = lines(readWebcore(c, m.id));
             return;
         }
         m.agentLines = lines(readPart(c, m.id, "agent", "agent.js"));

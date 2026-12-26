@@ -981,31 +981,44 @@
     };
 
     T.enterChat = function () {
-        var words = ['免费开始对话', '开始对话', '打开对话', '进入对话', '开始使用', '立即体验', '开始聊天', 'start chatting', 'open chat', 'start chatting free'];
+        var words = ['跳过', 'skip', '关闭', 'close', '知道了', 'got it'];
+        var site = window.__tyxySite || {};
+        var extra = site.enter || [];
+        for (var x = 0; x < extra.length; x++) {
+            words.push(String(extra[x]).toLowerCase());
+        }
+        var base = ['免费开始对话', '开始对话', '打开对话', '进入对话', '开始使用', '立即体验', '开始聊天', 'start chatting', 'open chat'];
+        for (var b = 0; b < base.length; b++) {
+            words.push(base[b]);
+        }
         var cands = document.querySelectorAll('a[href],button,[role="button"]');
         var hit = null;
-        for (var i = 0; i < cands.length; i++) {
-            var e = cands[i];
-            if (e.offsetParent === null) {
-                continue;
-            }
-            var r = e.getBoundingClientRect();
-            if (r.width < 24 || r.height < 12) {
-                continue;
-            }
-            var t = (e.innerText || e.getAttribute('aria-label') || '').toLowerCase();
-            if (!t || t.length > 30) {
-                continue;
-            }
-            for (var w = 0; w < words.length; w++) {
-                if (t.indexOf(words[w]) >= 0) {
-                    hit = e;
-                    break;
+        function find(list, strict) {
+            var only = strict ? ['跳过', 'skip'] : words;
+            for (var i = 0; i < list.length; i++) {
+                var e = list[i];
+                if (e.offsetParent === null) {
+                    continue;
+                }
+                var r = e.getBoundingClientRect();
+                if (r.width < 24 || r.height < 12) {
+                    continue;
+                }
+                var t = (e.innerText || e.getAttribute('aria-label') || '').toLowerCase().replace(/\s+/g, '');
+                if (!t || t.length > 30) {
+                    continue;
+                }
+                for (var w = 0; w < only.length; w++) {
+                    if (strict ? t === only[w] : t.indexOf(only[w]) >= 0) {
+                        return e;
+                    }
                 }
             }
-            if (hit) {
-                break;
-            }
+            return null;
+        }
+        hit = find(cands, true);
+        if (!hit) {
+            hit = find(cands, false);
         }
         if (!hit) {
             var ta = document.querySelector('textarea,[contenteditable="true"]');
@@ -1024,7 +1037,21 @@
 
     T.chatReady = function () {
         var ta = document.querySelector('textarea,[contenteditable="true"]');
-        return ta ? '1' : '0';
+        if (!ta) {
+            return '0';
+        }
+        var bs = document.querySelectorAll('button,[role="button"]');
+        for (var i = 0; i < bs.length; i++) {
+            var e = bs[i];
+            if (e.offsetParent === null) {
+                continue;
+            }
+            var t = (e.innerText || e.getAttribute('aria-label') || '').replace(/\s+/g, '');
+            if (t === '跳过' || t === 'Skip' || t === 'skip') {
+                return 'onboard';
+            }
+        }
+        return '1';
     }
 
     T.tech = function () {
