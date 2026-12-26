@@ -533,6 +533,9 @@ public class MainActivity extends Activity {
     boolean webAskBusy;
     String webAnsSeen = "";
     int webAskTick;
+    FrameLayout errPanel;
+    TextView errMsgView;
+    TextView errAddrView;
 
     boolean imeOn;
     public static boolean imeUserOn;
@@ -1026,6 +1029,7 @@ public class MainActivity extends Activity {
                 if (ti >= 0) {
                     tabMetaSet(ti, url, false);
                 }
+                hideErrPanel();
                 try {
                     view.evaluateJavascript(com.tyxy.agent.core.Box.jsOf(MainActivity.this), null);
                 } catch (Throwable t9) {
@@ -1064,6 +1068,7 @@ public class MainActivity extends Activity {
                     webInfo.setText("加载失败：" + desc);
                 }
                 appendLog("浏览页加载失败：" + code + " " + desc + " " + failing);
+                showErrPanel(desc, failing);
             }
 
             public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
@@ -1470,6 +1475,8 @@ public class MainActivity extends Activity {
         wsl.rightMargin = dp(6);
         webLayer.addView(webAns, wsl);
 
+        buildErrPanel();
+
         tabViews.clear();
         tabUrls.clear();
         tabTitles.clear();
@@ -1481,6 +1488,82 @@ public class MainActivity extends Activity {
         webLayer.setFocusableInTouchMode(true);
         webLayer.setVisibility(View.GONE);
         root.addView(webLayer, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    void buildErrPanel() {
+        errPanel = new FrameLayout(this);
+        errPanel.setVisibility(View.GONE);
+        FrameLayout.LayoutParams ep = new FrameLayout.LayoutParams(-1, -1);
+        ep.topMargin = dp(58);
+        ep.bottomMargin = dp(46);
+
+        LinearLayout card = Style.card(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(16), dp(16), dp(16));
+
+        TextView title = Style.label(this, "页面打不开", 15f, Style.TXT);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        card.addView(title, Style.lp(-1, -2, 0, 0, 0, dp(6)));
+
+        errMsgView = Style.label(this, "", 12.5f, Style.SUB);
+        errMsgView.setLineSpacing(dp(2), 1f);
+        card.addView(errMsgView, Style.lp(-1, -2, 0, 0, 0, dp(6)));
+
+        errAddrView = Style.label(this, "", 11f, Style.SUB);
+        errAddrView.setSingleLine(true);
+        errAddrView.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        card.addView(errAddrView, Style.lp(-1, -2, 0, 0, 0, dp(12)));
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        TextView retry = Style.button(this, "重试", true);
+        retry.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                hideErrPanel();
+                try {
+                    if (bw != null) {
+                        bw.reload();
+                    }
+                } catch (Throwable t) {
+                }
+            }
+        });
+        TextView back = Style.button(this, "返回对话", false);
+        back.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                setWebLayer(false);
+            }
+        });
+        bar.addView(retry, Style.lpw(0, -2, 0, 0, dp(8), 0, 1f));
+        bar.addView(back, Style.lpw(0, -2, 0, 0, 0, 0, 1f));
+        card.addView(bar, Style.lp(-1, -2, 0, 0, 0, 0));
+
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-1, -2, android.view.Gravity.CENTER);
+        cp.leftMargin = dp(24);
+        cp.rightMargin = dp(24);
+        errPanel.addView(card, cp);
+        webLayer.addView(errPanel, ep);
+        webLayer.bringChildToFront(errPanel);
+    }
+
+    void showErrPanel(String desc, String url) {
+        if (errPanel == null) {
+            return;
+        }
+        if (errMsgView != null) {
+            errMsgView.setText(desc == null || desc.trim().length() == 0 ? "加载失败，可能是网络不通、站点被拦或内核兼容问题。" : desc);
+        }
+        if (errAddrView != null) {
+            errAddrView.setText(url == null ? "" : url);
+        }
+        errPanel.setVisibility(View.VISIBLE);
+        errPanel.bringToFront();
+    }
+
+    void hideErrPanel() {
+        if (errPanel != null) {
+            errPanel.setVisibility(View.GONE);
+        }
     }
 
     void showIme(final View v) {
@@ -2417,90 +2500,59 @@ public class MainActivity extends Activity {
     }
 
     void webMenu() {
-        final String[] items = new String[]{
-                "复制当前地址",
-                "重新加载并重挂脚本",
-                "把这一页正文交给对话里的 AI（读一遍）",
-                "体检这一页（验脚本/正文/链接）",
-                "浏览器诊断（全项 + 一键复制）",
-                "页内查找（找词并跳过去）",
-                "把正文存成 txt（存 Download）",
-                "脚本台（自己跑 JS 看结果）",
-                "阅读模式（只留正文）",
-                "历史记录（最近开过的）",
-                "切换手机版 / 电脑版",
-                "关掉页面释放内存",
-                "在浏览器里打开（系统浏览器）",
-                "常用站（一键开 DeepSeek / 豆包 / Kimi…）",
-                "点不动？触摸诊断（哪一层挡住了 / 浮层残留）",
-                "清页面残留（浮层、锁滚动、盗焦点）",
-                webAiHide ? "展开底部 AI 条" : "收起底部 AI 条（页面底部按钮被压住时用）"
-        };
-        Sheet.list(this, "浏览页", "现在：" + shortUrl(webUrlNow), items, new DialogInterface.OnClickListener() {
-            public void onClick(DialogInterface d, int w) {
-                if (w == 0) {
-                    copy(webUrlNow);
-                    toastMsg("地址已复制");
-                } else if (w == 1) {
-                    try {
-                        bw.reload();
-                    } catch (Throwable t) {
-                    }
-                } else if (w == 2) {
-                    final String u0 = webUrlNow;
-                    com.tyxy.agent.core.Pool.bg(new Runnable() {
+        ArrayList<Sheet.Card> cs = new ArrayList<Sheet.Card>();
+        cs.add(new Sheet.Card("页面操作", ""));
+        cs.add(mkCard("复制当前地址", "把网址复制到剪贴板", new Runnable() { public void run() { copy(webUrlNow); toastMsg("地址已复制"); } }));
+        cs.add(mkCard("重新加载并重挂脚本", "刷新页面，重新注入脚本", new Runnable() { public void run() {
+            try { bw.reload(); } catch (Throwable t) {}
+        } }));
+        cs.add(mkCard("页内查找", "找词并跳到对应位置", new Runnable() { public void run() { webFindDlg(); } }));
+        cs.add(mkCard("阅读模式", "只留正文，去掉干扰元素", new Runnable() { public void run() { webClean(); } }));
+        cs.add(mkCard("正文存成 txt", "存到 Download 目录", new Runnable() { public void run() { webSaveText(); } }));
+        cs.add(mkCard("切换手机版 / 电脑版", "按桌面或移动 UA 重新加载", new Runnable() { public void run() { webUaSwitch(); } }));
+        cs.add(mkCard("在系统浏览器打开", "用外部浏览器看当前页", new Runnable() { public void run() {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(webUrlNow))); }
+            catch (Throwable t) { toastMsg("没有可用的浏览器"); }
+        } }));
+        cs.add(mkCard("关掉页面释放内存", "清空当前页，下次重新加载", new Runnable() { public void run() {
+            try {
+                bw.loadUrl("about:blank");
+                webUrlNow = "";
+                webInfo.setText("已释放，下次打开重新加载");
+            } catch (Throwable t) {}
+        } }));
+
+        cs.add(new Sheet.Card("AI 与工具", ""));
+        cs.add(mkCard("正文交给对话 AI", "把这一页正文读进对话", new Runnable() { public void run() {
+            final String u0 = webUrlNow;
+            com.tyxy.agent.core.Pool.bg(new Runnable() {
+                public void run() {
+                    final String t = Agent.unquote(readJsFrom(bw,
+                            "(function(){try{return Tyxy.pageTitle()+String.fromCharCode(10)+Tyxy.pageText(5000)}catch(e){return 'err:'+e}})()", 9000));
+                    runOnUiThread(new Runnable() {
                         public void run() {
-                            final String t = Agent.unquote(readJsFrom(bw,
-                                    "(function(){try{return Tyxy.pageTitle()+String.fromCharCode(10)+Tyxy.pageText(5000)}catch(e){return 'err:'+e}})()", 9000));
-                            runOnUiThread(new Runnable() {
-                                public void run() {
-                                    chatAdd("系统", "浏览页正文（" + shortUrl(u0) + "）：\n" + (t == null ? "读不到" : t));
-                                }
-                            });
+                            chatAdd("系统", "浏览页正文（" + shortUrl(u0) + "）：\n" + (t == null ? "读不到" : t));
                         }
-                    }, "tyxy-webread");
-                } else if (w == 3) {
-                    webSelfTest();
-                } else if (w == 4) {
-                    webDiagFull();
-                } else if (w == 5) {
-                    webFindDlg();
-                } else if (w == 6) {
-                    webSaveText();
-                } else if (w == 7) {
-                    webJsDlg();
-                } else if (w == 8) {
-                    webClean();
-                } else if (w == 9) {
-                    webHisDlg();
-                } else if (w == 10) {
-                    webUaSwitch();
-                } else if (w == 11) {
-                    try {
-                        bw.loadUrl("about:blank");
-                        webUrlNow = "";
-                        webInfo.setText("已释放，下次打开重新加载");
-                    } catch (Throwable t) {
-                    }
-                } else if (w == 16) {
-                    webAiHide = !webAiHide;
-                    applyAiBar();
-                    toastMsg(webAiHide ? "AI 条已收起，页面底部能点到了" : "AI 条已展开");
-                } else if (w == 15) {
-                    webJunk();
-                } else if (w == 14) {
-                    webTouchDlg();
-                } else if (w == 13) {
-                    webSiteDlg();
-                } else if (w == 12) {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(webUrlNow)));
-                    } catch (Throwable t) {
-                        toastMsg("没有可用的浏览器");
-                    }
+                    });
                 }
-            }
-        });
+            }, "tyxy-webread");
+        } }));
+        cs.add(mkCard("体检这一页", "验脚本 / 正文 / 链接", new Runnable() { public void run() { webSelfTest(); } }));
+        cs.add(mkCard("浏览器诊断", "全项检查 + 一键复制", new Runnable() { public void run() { webDiagFull(); } }));
+        cs.add(mkCard("脚本台", "自己跑 JS 看结果", new Runnable() { public void run() { webJsDlg(); } }));
+        cs.add(mkCard("历史记录", "最近开过的页面", new Runnable() { public void run() { webHisDlg(); } }));
+        cs.add(mkCard("常用站", "一键开 DeepSeek / 豆包 / Kimi…", new Runnable() { public void run() { webSiteDlg(); } }));
+
+        cs.add(new Sheet.Card("故障与残留", ""));
+        cs.add(mkCard("点不动？触摸诊断", "查哪一层挡住了 / 浮层残留", new Runnable() { public void run() { webTouchDlg(); } }));
+        cs.add(mkCard("清页面残留", "浮层、锁滚动、盗焦点", new Runnable() { public void run() { webJunk(); } }));
+        cs.add(mkCard(webAiHide ? "展开底部 AI 条" : "收起底部 AI 条", "页面底部按钮被压住时用", new Runnable() { public void run() {
+            webAiHide = !webAiHide;
+            applyAiBar();
+            toastMsg(webAiHide ? "AI 条已收起，页面底部能点到了" : "AI 条已展开");
+        } }));
+
+        Sheet.cards(this, "浏览页", "现在：" + shortUrl(webUrlNow), cs);
     }
 
     void repool() {
@@ -2786,6 +2838,7 @@ public class MainActivity extends Activity {
                             }
                             if (len >= 0 && len < 40) {
                                 appendLog("页面几乎是空的（正文 " + len + " 字符，加载已 " + pr + "%），可能 WebView 内核太旧或页面被拦");
+                                chatAdd("系统", "页面几乎是空白的（正文 " + len + " 字符）。若一直这样：点「重载」再试，或检查网络/站点是否被拦；已自动切到兼容 UA 并重载一次。");
                                 if (!Cfg.UA_AUTO.equals(cfg.ua)) {
                                     cfg.ua = Cfg.UA_AUTO;
                                     cfg.save(MainActivity.this);
@@ -2804,6 +2857,7 @@ public class MainActivity extends Activity {
 
             public void onReceivedError(WebView view, int code, String desc, String url) {
                 appendLog("网页加载出错 " + code + "：" + desc);
+                chatAdd("系统", "这一站没打开（" + (desc == null ? "网络或站点问题" : desc) + "）。可点左侧「重载」重试，或「新对话」回首页；多半是断网、站点被拦或内核太旧。");
                 if (code == -2 || code == -6 || code == -8 || code == -9) {
                     if (System.currentTimeMillis() - lastNetRetry > 25000) {
                         lastNetRetry = System.currentTimeMillis();
@@ -3362,60 +3416,43 @@ public class MainActivity extends Activity {
         });
     }
 
+    Sheet.Card mkCard(String t, String s, Runnable r) {
+        Sheet.Card c = new Sheet.Card(t, s, null, null, null);
+        c.open = r;
+        return c;
+    }
+
     void headMenu() {
-        String[] items = new String[]{
-                "工具箱（算/单位/密码/空间/录音/自检）",
-                "新对话（换一个干净的）",
-                "历史对话",
-                "AI 浏览器（可在旁协助）",
-                "切到网页界面",
-                "网页体检",
-                "本地 API 接口（把这一站变成 OpenAI 兼容服务）",
-                "编队（让几个站点的 AI 一起干）",
-                "授权中心",
-                "诊断与日志",
-                "分享守卫（拦了多少次）",
-                getSharedPreferences("cfg", MODE_PRIVATE).getBoolean("ballhide", false) ? "显示悬浮球" : "收起悬浮球",
-                "清空对话",
-                "设置"
-        };
-        Sheet.list(this, "快捷入口", "长按右上「≡」直接进设置", items, new DialogInterface.OnClickListener() {
-            public void onClick(DialogInterface d, int w) {
-                if (w == 0) {
-                    toolboxDlg();
-                } else if (w == 1) {
-                    freshChat();
-                } else if (w == 2) {
-                    chatsDlg();
-                } else if (w == 3) {
-                    if (bw == null || webUrlNow.length() == 0) {
-                        openBrowser("https://www.bing.com/", true);
-                    } else {
-                        setWebLayer(true);
-                    }
-                } else if (w == 4) {
-                    showWeb(true);
-                } else if (w == 5) {
-                    webHealthDlg();
-                } else if (w == 6) {
-                    apiPage();
-                } else if (w == 7) {
-                    crewPage();
-                } else if (w == 8) {
-                    permDlg();
-                } else if (w == 9) {
-                    diagnoseDlg();
-                } else if (w == 10) {
-                    shareGuardDlg();
-                } else if (w == 11) {
-                    setBallHidden(!getSharedPreferences("cfg", MODE_PRIVATE).getBoolean("ballhide", false));
-                } else if (w == 12) {
-                    clearChatDlg();
-                } else if (w == 13) {
-                    settingsPage();
-                }
+        final boolean ballHidden = getSharedPreferences("cfg", MODE_PRIVATE).getBoolean("ballhide", false);
+        ArrayList<Sheet.Card> cs = new ArrayList<Sheet.Card>();
+
+        cs.add(new Sheet.Card("对话与站点", ""));
+        cs.add(mkCard("新对话", "清掉当前，开一个干净的对话", new Runnable() { public void run() { freshChat(); } }));
+        cs.add(mkCard("历史对话", "翻看本机存档过的对话", new Runnable() { public void run() { chatsDlg(); } }));
+        cs.add(mkCard("AI 浏览器", "另开一个网页窗口，AI 在旁协助", new Runnable() { public void run() {
+            if (bw == null || webUrlNow.length() == 0) {
+                openBrowser("https://www.bing.com/", true);
+            } else {
+                setWebLayer(true);
             }
-        });
+        } }));
+        cs.add(mkCard("切到网页界面", "只看当前站点页面", new Runnable() { public void run() { showWeb(true); } }));
+        cs.add(mkCard("网页体检", "验当前页脚本 / 正文 / 链接", new Runnable() { public void run() { webHealthDlg(); } }));
+
+        cs.add(new Sheet.Card("协作与工具", ""));
+        cs.add(mkCard("编队", "几个站点的 AI 并行一起干", new Runnable() { public void run() { crewPage(); } }));
+        cs.add(mkCard("本地 API 接口", "把这一站变成 OpenAI 兼容服务", new Runnable() { public void run() { apiPage(); } }));
+        cs.add(mkCard("工具箱", "换算 / 单位 / 密码 / 空间 / 录音 / 自检", new Runnable() { public void run() { toolboxDlg(); } }));
+
+        cs.add(new Sheet.Card("系统与维护", ""));
+        cs.add(mkCard("授权中心", "权限 / Shizuku / Dhizuku 状态", new Runnable() { public void run() { permDlg(); } }));
+        cs.add(mkCard("诊断与日志", "自检 / 事件 / 统计 / 运行日志", new Runnable() { public void run() { diagnoseDlg(); } }));
+        cs.add(mkCard("分享守卫", "拦下过多少次分享跳转", new Runnable() { public void run() { shareGuardDlg(); } }));
+        cs.add(mkCard(ballHidden ? "显示悬浮球" : "收起悬浮球", "主界面 AI 球的显示开关", new Runnable() { public void run() { setBallHidden(!ballHidden); } }));
+        cs.add(mkCard("清空对话", "清屏幕上的对话，不动本机存档", new Runnable() { public void run() { clearChatDlg(); } }));
+        cs.add(mkCard("设置", "字号 / 节奏 / 开关 / 备份等，分组管理", new Runnable() { public void run() { settingsPage(); } }));
+
+        Sheet.cards(this, "快捷入口", "按分组找功能；长按右上「≡」可直接进设置", cs);
     }
 
     String plain(String v) {
