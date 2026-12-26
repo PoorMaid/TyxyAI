@@ -227,7 +227,7 @@
             feat: ['深度思考', '联网搜索', '研究', '向千问提问']
         },
         {
-            m: 'chatglm.cn',
+            m: ['chatglm.cn', 'chatglm.zhipuai.cn'],
             n: '智谱清言',
             input: ['textarea.el-textarea__inner', 'textarea[placeholder]', 'textarea'],
             send: ['button.send-button', '[aria-label="发送"]', '[class*="send-button"]', 'div[class*="send"]'],
@@ -413,7 +413,7 @@
             feat: ['深度思考', '联网']
         },
         {
-            m: 'stepfun.com',
+            m: ['stepfun.com', 'stepfun.cn', 'yuewen.cn'],
             n: '跃问',
             input: ['textarea[placeholder]', 'div[contenteditable="true"]'],
             send: ['[class*="send"]', 'button[aria-label*="发送"]'],
@@ -491,7 +491,7 @@
             feat: ['Pro搜索', '深度研究', '推理']
         },
         {
-            m: 'copilot.microsoft',
+            m: ['copilot.microsoft', 'copilot.microsoft.com', 'copilot.microsoft365.com'],
             n: 'Copilot',
             input: ['textarea', 'div[contenteditable="true"]'],
             send: ['button[aria-label*="Submit"]', 'button[aria-label*="Send"]'],
@@ -551,9 +551,12 @@
     function presetOf() {
         var h = storeHost().toLowerCase();
         for (var i = 0; i < PRESET.length; i++) {
-            var m = PRESET[i].m;
-            if (h === m || h.slice(-(m.length + 1)) === '.' + m) {
-                return PRESET[i];
+            var ms = PRESET[i].m;
+            if (typeof ms === 'string') { ms = [ms]; }
+            for (var j = 0; j < ms.length; j++) {
+                if (h === ms[j] || h.slice(-(ms[j].length + 1)) === '.' + ms[j]) {
+                    return PRESET[i];
+                }
             }
         }
         return null;

@@ -1014,6 +1014,7 @@ public final class ScriptPool {
                 conn = (HttpURLConnection) u.openConnection();
                 conn.setConnectTimeout(9000);
                 conn.setReadTimeout(20000);
+                conn.setInstanceFollowRedirects(true);
                 conn.setRequestProperty("User-Agent", "tyxy-agent");
                 int code = conn.getResponseCode();
                 if (code == 200) {
@@ -1026,6 +1027,9 @@ public final class ScriptPool {
                     }
                     in.close();
                     return bo.toByteArray();
+                }
+                if (code == 404 || code == 410) {
+                    return null;
                 }
             } catch (Throwable t) {
             } finally {
