@@ -1301,6 +1301,15 @@ public class Tools {
                 if (gn.length() == 0) {
                     return wrap("flowgraph", "error", "要带 name=\"图名\"");
                 }
+                if (gd.equals("new") || gd.equals("create") || gd.equals("新建")) {
+                    com.tyxy.agent.core.FlowGraph ng = new com.tyxy.agent.core.FlowGraph(gn);
+                    ng.save(Agent.UI);
+                    return wrap("flowgraph", "do=new name=" + gn, "已建空图「" + gn + "」，再用 node 加节点、edge 连线");
+                }
+                if (gd.equals("del") || gd.equals("delete") || gd.equals("删图")) {
+                    String dr = com.tyxy.agent.core.FlowGraph.del(Agent.UI, gn);
+                    return wrap("flowgraph", "do=del name=" + gn, dr);
+                }
                 com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(Agent.UI, gn);
                 String id = attr(c.attrs, "id").trim();
                 String title = attr(c.attrs, "title");
@@ -1329,7 +1338,7 @@ public class Tools {
                     cc.body = g.toText();
                     return wrap("flowgraph", "do=run name=" + gn, Flow.run(Agent.UI, cc));
                 } else {
-                    return wrap("flowgraph", "error", "do 支持 list/show/node/nodeup/nodedel/edge/edgedel/run");
+                    return wrap("flowgraph", "error", "do 支持 list/new/del/show/node/nodeup/nodedel/edge/edgedel/run");
                 }
                 g.save(Agent.UI);
                 return wrap("flowgraph", "do=" + gd + " name=" + gn, r);
@@ -5405,7 +5414,7 @@ public class Tools {
         }
         if (c.name.equals("flowgraph")) {
             String gd = attr(c.attrs, "do");
-            return "工作流节点图：do=list/show/node/nodeup/nodedel/edge/edgedel/run；节点带标题/内容/状态/类型（note/exec/link/app/path/settings），连线单向或双向、可带注释";
+            return "工作流节点图：do=new/del/list/show/node/nodeup/nodedel/edge/edgedel/run；节点带标题/内容/状态/类型（note/exec/link/app/path/settings），连线单向或双向、可带注释";
         }
         if (c.name.equals("term")) {
             return "终端多开：" + attr(c.attrs, "do") + " " + attr(c.attrs, "id");

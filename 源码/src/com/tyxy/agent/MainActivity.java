@@ -285,6 +285,7 @@ public class MainActivity extends Activity {
 
         wv = createWebView();
         root.addView(wv, new FrameLayout.LayoutParams(-1, -1));
+        wv.setVisibility(View.GONE);
         root.post(new Runnable() {
             public void run() {
                 try {
@@ -5074,6 +5075,10 @@ public class MainActivity extends Activity {
         String pid = com.tyxy.agent.core.ScriptPool.safeId(id);
         boolean base = com.tyxy.agent.core.ScriptPool.BASE.equals(pid);
         boolean builtin = com.tyxy.agent.core.ScriptPool.isBuiltinId(pid);
+        if (d.equals("clone") || d.equals("copy")) {
+            com.tyxy.agent.core.ScriptPool.Meta mm = com.tyxy.agent.core.ScriptPool.clone(this, pid, name, desc);
+            return mm == null ? "复制集失败（源集不存在）" : "已复制 " + pid + " → " + mm.id + "（" + mm.name + "）；副本是自建集，可再改";
+        }
         if (d.equals("rename")) {
             if (base || builtin) {
                 return base ? "基础集改不了名" : "站点专用集改不了名";
@@ -5206,7 +5211,7 @@ public class MainActivity extends Activity {
             com.tyxy.agent.core.ScriptPool.setMeta(this, pid, name, desc, version, author, upUrl, sites);
             return "已存集元信息：" + pid;
         }
-        return "script 动作不认识：" + d + "（list/new/rename/desc/del/listparts/read/write/append/delpart/bind/bound/bindall/unbind/update/meta/official/updateall）";
+        return "script 动作不认识：" + d + "（list/new/clone/rename/desc/del/listparts/read/write/append/delpart/bind/bound/bindall/unbind/update/meta/official/updateall）";
     }
 
     String partOf(String p) {
@@ -5568,13 +5573,14 @@ public class MainActivity extends Activity {
             return;
         }
         com.tyxy.agent.core.ScriptPool.fillLines(this, m);
-        String curHost = Site.host(wv == null ? "" : wv.getUrl());
+        String curHost = Site.host(lastUrl == null || lastUrl.length() == 0 ? Site.home(this) : lastUrl);
         String curPool = com.tyxy.agent.core.ScriptPool.bindOf(this, curHost);
         boolean base = com.tyxy.agent.core.ScriptPool.BASE.equals(id);
         boolean builtin = com.tyxy.agent.core.ScriptPool.isBuiltinId(id);
         java.util.ArrayList<String> it = new java.util.ArrayList<String>();
         it.add("绑到当前站（" + Site.label(this) + "）"
                 + (id.equals(curPool) ? " · 已绑" : ""));
+        it.add("复制成新集（改一份自己的副本）");
         if (!base && !builtin) {
             it.add("改名");
             it.add("改说明");
@@ -5625,6 +5631,29 @@ public class MainActivity extends Activity {
                     com.tyxy.agent.core.ScriptPool.bind(MainActivity.this, curHost, id);
                     toastMsg("已把当前站绑到「" + m.name + "」");
                     repool();
+                } else if (v.equals("复制成新集（改一份自己的副本）")) {
+                    final EditText ed = new EditText(MainActivity.this);
+                    ed.setText(m.name + " 副本");
+                    ed.setHint("副本名称");
+                    ed.setTextSize(13);
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("复制成新集")
+                            .setView(ed)
+                            .setPositiveButton("复制", new DialogInterface.OnClickListener() {
+                                public void onClick(DialogInterface d, int w) {
+                                    com.tyxy.agent.core.ScriptPool.Meta mm = com.tyxy.agent.core.ScriptPool.clone(
+                                            MainActivity.this, id, ed.getText().toString(), "");
+                                    if (mm == null) {
+                                        toastMsg("复制失败");
+                                        return;
+                                    }
+                                    toastMsg("已复制成「" + mm.name + "」");
+                                    repool();
+                                    scriptPoolItemDlg(mm.id);
+                                }
+                            })
+                            .setNegativeButton("取消", null)
+                            .show();
                 } else if (v.equals("改名")) {
                     scriptPoolRename(id);
                 } else if (v.equals("改说明")) {
@@ -10360,7 +10389,7 @@ public class MainActivity extends Activity {
         }
         if (k.equals("best")) {
             com.tyxy.agent.Site[] as = com.tyxy.agent.Site.all();
-            String nowH = Site.host(wv == null ? "" : wv.getUrl());
+            String nowH = Site.host(lastUrl == null || lastUrl.length() == 0 ? Site.home(this) : lastUrl);
             int bi = -1;
             int bsc = -1;
             String why = "";
@@ -10411,7 +10440,7 @@ public class MainActivity extends Activity {
             return "按台账挑了「" + nm + "」（" + (why.length() > 0 ? why : "档案里能直接聊") + "）\n" + r;
         }
         if (k.equals("note") || k.equals("health")) {
-            String hs = Site.host(wv == null ? "" : wv.getUrl());
+            String hs = Site.host(lastUrl == null || lastUrl.length() == 0 ? Site.home(this) : lastUrl);
             if (hs.length() == 0) {
                 return "现在没有打开的网页，先 <site do=\"open\" name=\"…\"/> 换一站";
             }
@@ -10435,7 +10464,7 @@ public class MainActivity extends Activity {
         }
         if (k.equals("list")) {
             Site[] as = Site.all();
-            String nowHost = Site.host(wv == null ? "" : wv.getUrl());
+            String nowHost = Site.host(lastUrl == null || lastUrl.length() == 0 ? Site.home(this) : lastUrl);
             String flt = key == null ? "" : key.trim().toLowerCase();
             StringBuilder b = new StringBuilder();
             b.append("对话站点 · ").append(as.length).append(" 个\n");
@@ -10568,7 +10597,7 @@ public class MainActivity extends Activity {
                     + "var a=window.Tyxy&&Tyxy.forgetPick?String(Tyxy.forgetPick()):'no';"
                     + "var b=window.Tyxy&&Tyxy.forgetReply?String(Tyxy.forgetReply()):'no';"
                     + "return a+'|'+b}catch(e){return 'err:'+e}})()", 6000));
-            String hs = Site.host(lastUrl);
+            String hs = Site.host(lastUrl == null ? "" : lastUrl);
             try {
                 String all = Cfg.learnStore(this);
                 if (all.length() > 1 && hs.length() > 0) {
@@ -17737,7 +17766,7 @@ public class MainActivity extends Activity {
                     got++;
                 }
             }
-            String curHost = Site.host(wv == null ? "" : wv.getUrl());
+            String curHost = Site.host(lastUrl == null || lastUrl.length() == 0 ? Site.home(this) : lastUrl);
             if (Agent.I != null && curHost.length() > 0) {
                 String dump = Agent.I.readJs("(function(){try{return JSON.stringify(window.Tyxy&&window.Tyxy.lsDump?window.Tyxy.lsDump():{})}catch(e){return '{}'}})()", 4000);
                 if (dump != null && dump.trim().startsWith("{")) {
@@ -19021,7 +19050,7 @@ public class MainActivity extends Activity {
         }
         try {
             if (wv != null) {
-                wv.setVisibility(View.VISIBLE);
+                wv.setVisibility(web ? View.VISIBLE : View.GONE);
                 if (web) {
                     bolTop();
                     wv.onResume();
@@ -21521,6 +21550,9 @@ public class MainActivity extends Activity {
             }
             if (chatView != null) {
                 chatView.setVisibility(chatMode ? View.VISIBLE : View.GONE);
+            }
+            if (wv != null) {
+                wv.setVisibility(chatMode ? View.GONE : View.VISIBLE);
             }
             long now = System.currentTimeMillis();
             if (now - szPokeAt > 20000L && Priv.szWho(this).length() > 0 && !Priv.szGranted()) {

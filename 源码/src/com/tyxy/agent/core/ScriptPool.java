@@ -398,6 +398,54 @@ public final class ScriptPool {
         return m;
     }
 
+    public static synchronized Meta clone(Context c, String srcId, String newName, String newDesc) {
+        if (c == null) {
+            return null;
+        }
+        Meta src = meta(c, srcId);
+        if (src == null) {
+            return null;
+        }
+        String id = newId();
+        File d = new File(rootDir(c), id);
+        if (!d.mkdirs()) {
+            return null;
+        }
+        String nm = newName == null || newName.trim().length() == 0 ? src.name + " 副本" : newName.trim();
+        Meta m = new Meta();
+        m.id = id;
+        m.name = nm.length() > 30 ? nm.substring(0, 30) : nm;
+        m.desc = newDesc == null ? "" : newDesc.trim();
+        m.version = src.version;
+        m.author = src.author;
+        m.upUrl = "";
+        m.sites = new ArrayList<String>();
+        if (src.sites != null) {
+            for (int i = 0; i < src.sites.size(); i++) {
+                String s = src.sites.get(i);
+                if (s != null && s.trim().length() > 0 && !m.sites.contains(s.trim())) {
+                    m.sites.add(s.trim());
+                }
+            }
+        }
+        m.at = System.currentTimeMillis();
+        String[] parts = {"agent", "webcore"};
+        for (int p = 0; p < parts.length; p++) {
+            java.util.List<String> pa = listParts(c, srcId, parts[p]);
+            for (int i = 0; i < pa.size(); i++) {
+                String fn = pa.get(i);
+                String body = readPartFile(c, srcId, parts[p], fn);
+                writePartFile(c, id, parts[p], fn, body);
+            }
+            if (pa.size() == 0) {
+                String merged = "webcore".equals(parts[p]) ? readWebcore(c, srcId) : readAgent(c, srcId);
+                writePartFile(c, id, parts[p], "01-base.js", merged);
+            }
+        }
+        saveMeta(c, m);
+        return m;
+    }
+
     private static void saveMeta(Context c, Meta m) {
         try {
             JSONObject o = new JSONObject();
@@ -1229,12 +1277,7 @@ public final class ScriptPool {
                 m.probed = p.probed;
                 m.aiCount = p.ai == null ? 0 : p.ai.length;
                 m.userCount = p.user == null ? 0 : p.user.length;
-                StringBuilder d = new StringBuilder();
-                d.append(p.probed ? "本机实测档案" : "按该站结构编写，首次用点校准");
-                d.append(" · 单条 ≤").append(p.max).append(" 字");
-                d.append(" · 附件 ").append(p.files <= 0 ? "不支持" : "≤" + p.files + " 个");
-                d.append(" · 回复区 ").append(m.aiCount).append(" 组候选 · 用户气泡 ").append(m.userCount).append(" 组候选");
-                m.desc = d.toString();
+                m.desc = "";
             } else {
                 m.desc = "内置站点档案集：按本站输入框、发送键、回复结构适配，只读";
             }
