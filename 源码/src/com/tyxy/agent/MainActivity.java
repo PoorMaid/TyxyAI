@@ -5004,31 +5004,35 @@ public class MainActivity extends Activity {
     }
 
     void siteBatchDlg() {
-        final java.util.ArrayList<Site> all = new java.util.ArrayList<Site>();
+        siteBatchDlg(null);
+    }
+
+    void siteBatchDlg(Boolean all) {
+        final java.util.ArrayList<Site> allSites = new java.util.ArrayList<Site>();
         for (Site s : Site.all()) {
-            all.add(s);
+            allSites.add(s);
         }
         java.util.ArrayList<String[]> fav = Cfg.favList(this);
         for (int fi = 0; fi < fav.size(); fi++) {
             String[] f = fav.get(fi);
             boolean found = false;
-            for (Site s : all) {
+            for (Site s : allSites) {
                 if (s.home != null && s.home.equalsIgnoreCase(f[1])) {
                     found = true;
                     break;
                 }
             }
             if (!found) {
-                all.add(new Site(f[0], f[1], "custom"));
+                allSites.add(new Site(f[0], f[1], "custom"));
             }
         }
-        final int n = all.size();
+        final int n = allSites.size();
         final String[] items = new String[n];
         final boolean[] state = new boolean[n];
         for (int i = 0; i < n; i++) {
-            Site s = all.get(i);
+            Site s = allSites.get(i);
             boolean on = Cfg.favHas(this, s.home);
-            state[i] = on;
+            state[i] = Boolean.TRUE.equals(all) || (all == null && on);
             items[i] = s.name + "\n" + Site.host(s.home) + (on ? "　· 已收藏" : "");
         }
         final java.util.ArrayList<String[]> picked = new java.util.ArrayList<String[]>();
@@ -5037,7 +5041,7 @@ public class MainActivity extends Activity {
                 picked.clear();
                 for (int i = 0; i < n; i++) {
                     if (state[i]) {
-                        picked.add(new String[]{all.get(i).name, all.get(i).home});
+                        picked.add(new String[]{allSites.get(i).name, allSites.get(i).home});
                     }
                 }
             }
@@ -5048,10 +5052,7 @@ public class MainActivity extends Activity {
                 if (dh[0] != null && dh[0].isShowing()) {
                     dh[0].dismiss();
                 }
-                for (int i = 0; i < n; i++) {
-                    state[i] = true;
-                }
-                siteBatchDlg();
+                siteBatchDlg(Boolean.TRUE);
             }
         };
         Runnable clear = new Runnable() {
@@ -5059,7 +5060,7 @@ public class MainActivity extends Activity {
                 if (dh[0] != null && dh[0].isShowing()) {
                     dh[0].dismiss();
                 }
-                siteBatchDlg();
+                siteBatchDlg(Boolean.FALSE);
             }
         };
         Runnable addSel = new Runnable() {
@@ -5070,7 +5071,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 int k = Cfg.favAddMany(MainActivity.this, picked);
-                toastMsg("已收藏 " + k + " 个到常用站");
+                toastMsg(k > 0 ? "已收藏 " + k + " 个到常用站" : "所选都已在常用站");
                 if (dh[0] != null && dh[0].isShowing()) {
                     dh[0].dismiss();
                 }
@@ -5089,7 +5090,7 @@ public class MainActivity extends Activity {
                     homes.add(picked.get(i)[1]);
                 }
                 int k = Cfg.favDelMany(MainActivity.this, homes);
-                toastMsg("已移出 " + k + " 个常用站");
+                toastMsg(k > 0 ? "已移出 " + k + " 个常用站" : "所选都不在常用站，没移出");
                 if (dh[0] != null && dh[0].isShowing()) {
                     dh[0].dismiss();
                 }
@@ -5709,6 +5710,10 @@ public class MainActivity extends Activity {
     }
 
     void scriptPoolBatchDlg() {
+        scriptPoolBatchDlg(null);
+    }
+
+    void scriptPoolBatchDlg(Boolean all) {
         final java.util.List<com.tyxy.agent.core.ScriptPool.Meta> l = com.tyxy.agent.core.ScriptPool.list(this);
         final int n = l.size();
         final String[] items = new String[n];
@@ -5721,7 +5726,7 @@ public class MainActivity extends Activity {
                     + (m.bound > 0 ? " · 绑 " + m.bound + " 站" : "");
             items[i] = m.name + "（" + tag + "）\n" + sub;
             disabled[i] = m.base || m.builtin;
-            state[i] = false;
+            state[i] = Boolean.TRUE.equals(all) && !disabled[i];
         }
         final java.util.ArrayList<String> selected = new java.util.ArrayList<String>();
         final android.app.Dialog[] dh = new android.app.Dialog[1];
@@ -5740,10 +5745,7 @@ public class MainActivity extends Activity {
                 if (dh[0] != null && dh[0].isShowing()) {
                     dh[0].dismiss();
                 }
-                for (int i = 0; i < n; i++) {
-                    state[i] = !disabled[i];
-                }
-                scriptPoolBatchDlg();
+                scriptPoolBatchDlg(Boolean.TRUE);
             }
         };
         Runnable clear = new Runnable() {
@@ -5751,7 +5753,7 @@ public class MainActivity extends Activity {
                 if (dh[0] != null && dh[0].isShowing()) {
                     dh[0].dismiss();
                 }
-                scriptPoolBatchDlg();
+                scriptPoolBatchDlg(Boolean.FALSE);
             }
         };
         Runnable bindSel = new Runnable() {

@@ -233,8 +233,9 @@ public final class FlowGraph {
         n.kind = kind == null || kind.trim().length() == 0 ? "note" : kind.trim().toLowerCase(Locale.ROOT);
         n.arg = arg == null ? "" : arg.trim();
         n.state = state == null || state.trim().length() == 0 ? "idle" : state.trim().toLowerCase(Locale.ROOT);
-        n.x = nx >= 0 ? nx : nodes.size() * 120.0;
-        n.y = ny >= 0 ? ny : 0;
+        int idx = nodes.size();
+        n.x = nx >= 0 ? nx : (idx % 3) * 190.0;
+        n.y = ny >= 0 ? ny : (idx / 3) * 130.0;
         nodes.add(n);
         return "已加节点 " + nid;
     }
@@ -284,10 +285,20 @@ public final class FlowGraph {
         if (node(from) == null || node(to) == null) {
             return "起点或终点节点不存在";
         }
+        String d = "bi".equals(dir) ? "bi" : "one";
+        for (int i = 0; i < edges.size(); i++) {
+            Edge e = edges.get(i);
+            if (e.from.equals(from) && e.to.equals(to) && e.dir.equals(d)) {
+                if (label != null && label.trim().length() > 0) {
+                    e.label = label.trim();
+                }
+                return "这条连线已存在";
+            }
+        }
         Edge e = new Edge();
         e.from = from;
         e.to = to;
-        e.dir = "bi".equals(dir) ? "bi" : "one";
+        e.dir = d;
         e.label = label == null ? "" : label.trim();
         edges.add(e);
         return "已连 " + from + (e.dir.equals("bi") ? " ⇄ " : " → ") + to;
