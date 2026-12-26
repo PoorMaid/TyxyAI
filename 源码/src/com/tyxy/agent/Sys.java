@@ -165,6 +165,16 @@ public class Sys {
         return "现在没在朗读";
     }
 
+    public static void release() {
+        if (tts != null) {
+            try { tts.stop(); } catch (Throwable t) { }
+            try { tts.shutdown(); } catch (Throwable t) { }
+            tts = null;
+            ttsReady = false;
+            ttsPending = "";
+        }
+    }
+
     public static String appinfo(String pkg) {
         Context c = ctx();
         if (c == null) {

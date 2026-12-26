@@ -191,6 +191,8 @@ public class Mcp {
     static Resp post(String url, String body, Map<String, String> extra, String sid, String ver, int readMs) {
         Resp r = new Resp();
         HttpURLConnection c = null;
+        OutputStream o = null;
+        InputStream in = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
             c.setRequestMethod("POST");
@@ -222,7 +224,7 @@ public class Mcp {
             byte[] bd = body.getBytes("UTF-8");
             c.setFixedLengthStreamingMode(bd.length);
             r.stage = 1;
-            OutputStream o = c.getOutputStream();
+            o = c.getOutputStream();
             o.write(bd);
             o.flush();
             o.close();
@@ -238,7 +240,7 @@ public class Mcp {
             }
             String ct = c.getHeaderField("Content-Type");
             r.ctype = ct == null ? "" : ct;
-            InputStream in = r.code >= 400 ? c.getErrorStream() : c.getInputStream();
+            in = r.code >= 400 ? c.getErrorStream() : c.getInputStream();
             if (in == null) {
                 r.err = "HTTP " + r.code + " 没有回应内容";
                 return r;
@@ -273,6 +275,12 @@ public class Mcp {
             }
             return r;
         } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable t) { }
+            }
+            if (o != null) {
+                try { o.close(); } catch (Throwable t) { }
+            }
             if (c != null) {
                 try {
                     c.disconnect();

@@ -23895,6 +23895,10 @@ public class MainActivity extends Activity {
                 bw = null;
             } catch (Throwable t) {
             }
+            try {
+                Sys.release();
+            } catch (Throwable t) {
+            }
         } else {
             Agent.log("界面销毁但保活开着，任务继续；网页对象没有销毁，接下来别在通知栏点太频繁");
         }
