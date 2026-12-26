@@ -961,6 +961,12 @@ public class Tools {
         if (k.contains("163") || k.contains("netease")) {
             return "https://mail.163.com";
         }
+        if (k.contains("icloud") || k.contains("apple")) {
+            return "https://mail.icloud.com";
+        }
+        if (k.contains("proton")) {
+            return "https://mail.proton.me";
+        }
         return "";
     }
 
@@ -2552,6 +2558,9 @@ public class Tools {
                     if (url.length() == 0) url = mailSite(site);
                     if (url.length() == 0) {
                         return wrap("mail", "web", "网页模式要给 site=\"outlook|gmail|qq|163\" 或 url=\"邮箱网页地址\"");
+                    }
+                    if (Agent.UI == null) {
+                        return wrap("mail", "web", "还没有界面上下文，开不了浏览层");
                     }
                     String pr = Agent.UI.webTool("open", url, "", "");
                     String hint = "已在内置浏览层打开邮箱网页：" + url

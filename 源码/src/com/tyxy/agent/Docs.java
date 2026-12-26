@@ -64,7 +64,7 @@ public class Docs {
                     + "- 文件管理（都不需要 shell）：‹mkdir path=\"/sdcard/a\"/›、‹cp from=\"\" to=\"\"/›、‹mv from=\"\" to=\"\"/›、‹rm path=\"\"/›、‹rm path=\"\" dir=\"1\"/› 删整个目录。\n"
                     + "- 搜内容：‹grep path=\"/sdcard/a.log\" pattern=\"error\" max=\"40\"/›，返回行号；‹replace path=\"\" find=\"\" repl=\"\"/› 改内容，自动留 .bak，find 以 re: 开头当正则；repl 留空就是把 find 那段删掉；找不到不会动文件，改前先 grep 定位。\n"
                     + "- ‹alarm hour=\"7\" min=\"30\" label=\"起床\"/› 调系统闹钟，会弹确认；要算时间先 ‹sysinfo/› 看现在几点。\n"
-                    + "- ‹mail to=\"a@b.com\" subject=\"主题\" body=\"正文\"/› 调系统邮件应用发信（to 必填，cc 可选）。双通道：‹mail do=\"web\" site=\"outlook\"/›（可选 gmail/qq/163，也可 url=\"邮箱网页地址\"）在内置浏览层打开邮箱网页，先让用户登录，登录态保留后用 ‹page do=\"read\"/>、‹page do=\"click\"/>、‹page do=\"type\"/> 直接在页面收发；系统发信模式本机没装邮件客户端会报错。读取/删除邮件没有直连账号通道，在页面或邮件应用里用 ui/click 操作。\n"
+                    + "- ‹mail to=\"a@b.com\" subject=\"主题\" body=\"正文\"/› 调系统邮件应用发信（to 必填，cc 可选）。双通道：‹mail do=\"web\" site=\"outlook\"/›（可选 gmail/qq/163/icloud/proton，也可 url=\"邮箱网页地址\"）在内置浏览层打开邮箱网页，先让用户登录，登录态保留后用 ‹page do=\"read\"/>、‹page do=\"click\"/>、‹page do=\"type\"/> 直接在页面收发；系统发信模式本机没装邮件客户端会报错。读取/删除邮件没有直连账号通道，在页面或邮件应用里用 ui/click 操作。\n"
                     + "- ‹sms to=\"13800000000\" body=\"短信正文\"/› 调系统短信应用发信；读取/删除短信同理在短信应用里操作。\n"
                     + "- ‹settings name=\"accessibility|storage|battery|app|notification|wifi|overlay|usage|write|dev|home\"/› 直接把用户带到对应系统设置页，缺权限时比嘴说管用。\n"
                     + "- ‹shot grid=\"200\"/› 截图并在图上画网格，格子标的是真实坐标数字。要精确点某处就先来一张。\n"
