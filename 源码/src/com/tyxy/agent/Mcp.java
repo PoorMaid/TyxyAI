@@ -33,12 +33,12 @@ public class Mcp {
     }
 
     static class Conn {
-        String sid = "";
-        String ver = "2025-06-18";
-        long at = 0;
-        JSONObject caps = null;
-        String srvName = "";
-        String srvVer = "";
+        volatile String sid = "";
+        volatile String ver = "2025-06-18";
+        volatile long at = 0;
+        volatile JSONObject caps = null;
+        volatile String srvName = "";
+        volatile String srvVer = "";
     }
 
     static class Resp {

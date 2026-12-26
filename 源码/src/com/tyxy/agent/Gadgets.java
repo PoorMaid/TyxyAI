@@ -525,17 +525,19 @@ public class Gadgets {
     }
 
     static String readSmall(String path, int max) {
+        FileInputStream in = null;
         try {
-            FileInputStream in = new FileInputStream(path);
+            in = new FileInputStream(path);
             byte[] b = new byte[max];
             int n = in.read(b);
-            in.close();
             if (n <= 0) {
                 return "";
             }
             return new String(b, 0, n, "UTF-8");
         } catch (Throwable t) {
             return "";
+        } finally {
+            if (in != null) try { in.close(); } catch (Throwable x) { }
         }
     }
 
@@ -907,18 +909,20 @@ public class Gadgets {
     }
 
     static String readText(File f, int max) {
+        FileInputStream in = null;
         try {
-            FileInputStream in = new FileInputStream(f);
+            in = new FileInputStream(f);
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             byte[] b = new byte[8192];
             int n;
             while ((n = in.read(b)) > 0 && bo.size() < max) {
                 bo.write(b, 0, n);
             }
-            in.close();
             return bo.toString("UTF-8");
         } catch (Throwable t) {
             return "";
+        } finally {
+            if (in != null) try { in.close(); } catch (Throwable x) { }
         }
     }
 
@@ -1151,6 +1155,7 @@ public class Gadgets {
     }
 
     public static String b64(String mode, String text, String path, String out) {
+        FileInputStream in = null;
         try {
             String m = mode == null || mode.trim().length() == 0 ? "enc" : mode.trim().toLowerCase(Locale.US);
             byte[] data;
@@ -1163,7 +1168,7 @@ public class Gadgets {
                     return "error: 文件超过 3 MB，先 <shrink> 或分段处理";
                 }
                 data = new byte[(int) f.length()];
-                FileInputStream in = new FileInputStream(f);
+                in = new FileInputStream(f);
                 int off = 0;
                 while (off < data.length) {
                     int n = in.read(data, off, data.length - off);
@@ -1172,7 +1177,6 @@ public class Gadgets {
                     }
                     off += n;
                 }
-                in.close();
             } else {
                 String t = text == null ? "" : text;
                 if (t.length() == 0) {
@@ -1195,9 +1199,13 @@ public class Gadgets {
                         if (of.getParentFile() != null && !of.getParentFile().exists()) {
                             of.getParentFile().mkdirs();
                         }
-                        FileOutputStream fo = new FileOutputStream(of);
-                        fo.write(dec);
-                        fo.close();
+                        FileOutputStream fo = null;
+                        try {
+                            fo = new FileOutputStream(of);
+                            fo.write(dec);
+                        } finally {
+                            if (fo != null) try { fo.close(); } catch (Throwable x) { }
+                        }
                         return "已解开写到 " + of.getAbsolutePath() + "  " + size(of.length());
                     }
                     String r = new String(dec, "UTF-8");
@@ -1210,6 +1218,8 @@ public class Gadgets {
             return enc.length() > 4000 ? enc.substring(0, 4000) + "…（共 " + enc.length() + " 字符，要全的写进文件用 path）" : enc;
         } catch (Throwable t) {
             return "error: " + t;
+        } finally {
+            if (in != null) try { in.close(); } catch (Throwable x) { }
         }
     }
 
@@ -1644,15 +1654,15 @@ public class Gadgets {
     }
 
     static String md5Of(File f) {
+        FileInputStream in = null;
         try {
             java.security.MessageDigest md = java.security.MessageDigest.getInstance("md5");
-            FileInputStream in = new FileInputStream(f);
+            in = new FileInputStream(f);
             byte[] b = new byte[65536];
             int n;
             while ((n = in.read(b)) > 0) {
                 md.update(b, 0, n);
             }
-            in.close();
             byte[] d = md.digest();
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < d.length; i++) {
@@ -1665,6 +1675,8 @@ public class Gadgets {
             return sb.toString();
         } catch (Throwable t) {
             return "";
+        } finally {
+            if (in != null) try { in.close(); } catch (Throwable x) { }
         }
     }
 

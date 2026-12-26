@@ -304,6 +304,7 @@ public class FilePrep {
     }
 
     public static String toJpg(String path) {
+        android.graphics.Bitmap b = null;
         try {
             android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
             o.inJustDecodeBounds = true;
@@ -315,7 +316,7 @@ public class FilePrep {
             }
             android.graphics.BitmapFactory.Options o2 = new android.graphics.BitmapFactory.Options();
             o2.inSampleSize = sample;
-            android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(path, o2);
+            b = android.graphics.BitmapFactory.decodeFile(path, o2);
             if (b == null) {
                 return "";
             }
@@ -340,12 +341,13 @@ public class FilePrep {
                 }
                 len = new File(f).length();
             }
-            b.recycle();
             Agent.log("图片已转 jpg：" + len / 1024 + "KB");
             return f;
         } catch (Throwable t) {
             Agent.log("图片转 jpg 失败：" + t);
             return "";
+        } finally {
+            if (b != null) b.recycle();
         }
     }
 

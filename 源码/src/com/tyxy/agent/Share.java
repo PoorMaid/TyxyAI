@@ -136,28 +136,41 @@ class Rec {
                 }
                 f = new File(dir, "rec-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".m4a");
             }
-            MediaRecorder r = new MediaRecorder();
-            r.setAudioSource(MediaRecorder.AudioSource.MIC);
-            r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
-            r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
-            r.setAudioSamplingRate(44100);
-            r.setAudioEncodingBitRate(96000);
-            r.setOutputFile(f.getAbsolutePath());
-            r.prepare();
-            r.start();
-            mr = r;
-            cur = f.getAbsolutePath();
-            at = System.currentTimeMillis();
-        } catch (Throwable t) {
+            MediaRecorder r = null;
             try {
-                if (mr != null) {
-                    mr.release();
+                r = new MediaRecorder();
+                r.setAudioSource(MediaRecorder.AudioSource.MIC);
+                r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+                r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+                r.setAudioSamplingRate(44100);
+                r.setAudioEncodingBitRate(96000);
+                r.setOutputFile(f.getAbsolutePath());
+                r.prepare();
+                r.start();
+                mr = r;
+                cur = f.getAbsolutePath();
+                at = System.currentTimeMillis();
+            } catch (Throwable t) {
+                try {
+                    if (r != null) {
+                        r.release();
+                    }
+                } catch (Throwable t2) {
                 }
-            } catch (Throwable t2) {
+                try {
+                    if (mr != null) {
+                        mr.release();
+                    }
+                } catch (Throwable t2) {
+                }
+                mr = null;
+                cur = "";
+                return "error: 录音没起起来（" + t.getClass().getSimpleName() + "），可能麦克风被别的应用占着";
             }
+        } catch (Throwable t) {
             mr = null;
             cur = "";
-            return "error: 录音没起起来（" + t.getClass().getSimpleName() + "），可能麦克风被别的应用占着";
+            return "error: 录音准备失败：" + t.getClass().getSimpleName();
         }
         if (sec > 0) {
             final int limit = Math.min(3600, sec);

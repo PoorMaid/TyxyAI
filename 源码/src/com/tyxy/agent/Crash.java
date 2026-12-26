@@ -33,18 +33,24 @@ public class Crash {
                         old = old.substring(0, 2000);
                     }
                     String all = head + sw.toString() + (old.length() == 0 ? "" : "\n--- 更早一次 ---\n" + old);
-                    FileOutputStream fo = new FileOutputStream(f(c), false);
-                    fo.write(all.getBytes("UTF-8"));
-                    fo.flush();
-                    fo.close();
+                    FileOutputStream fo = null;
+                    try {
+                        fo = new FileOutputStream(f(c), false);
+                        fo.write(all.getBytes("UTF-8"));
+                        fo.flush();
+                    } finally {
+                        if (fo != null) try { fo.close(); } catch (Throwable x) { }
+                    }
+                    FileOutputStream fo2 = null;
                     try {
                         File dd = c.getExternalFilesDir(null);
                         if (dd != null) {
-                            FileOutputStream fo2 = new FileOutputStream(new File(dd, "蜥蜴AI崩溃.txt"), false);
+                            fo2 = new FileOutputStream(new File(dd, "蜥蜴AI崩溃.txt"), false);
                             fo2.write(all.getBytes("UTF-8"));
-                            fo2.close();
                         }
                     } catch (Throwable t3) {
+                    } finally {
+                        if (fo2 != null) try { fo2.close(); } catch (Throwable x) { }
                     }
                 } catch (Throwable t2) {
                 }

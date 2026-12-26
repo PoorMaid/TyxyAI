@@ -20036,7 +20036,7 @@ public class MainActivity extends Activity {
     }
 
     String shortDz() {
-        if (Priv.dzInit(this)) {
+        if (Priv.dzAvailable()) {
             return "已连上，还没授权";
         }
         String own = Priv.owner(this);
@@ -20655,8 +20655,8 @@ public class MainActivity extends Activity {
                 } catch (Throwable t) {
                     b.append("isAvailable 抛错：").append(t.getClass().getSimpleName()).append('\n');
                 }
-                boolean ok = Priv.dzInit(MainActivity.this);
-                b.append("init 结果：").append(ok).append('\n');
+                Priv.dzInit(MainActivity.this);
+                b.append("在线：").append(Priv.dzAvailable()).append('\n');
                 b.append("现在授权：").append(Priv.dzGranted()).append('\n');
                 try {
                     b.append("服务版本：").append(com.rosan.dhizuku.api.Dhizuku.getVersionName()).append('\n');
@@ -21408,7 +21408,8 @@ public class MainActivity extends Activity {
         }
         lines.append("② 初始化 Dhizuku 兼容服务…\n");
         tv.setText(name + " 授权\n\n" + lines);
-        final boolean ini = Priv.dzInit(this);
+        Priv.dzInit(this);
+        final boolean ini = Priv.dzAvailable();
         lines.append(ini ? "   连上了\n" : "   连不上\n");
         if (!ini) {
             lines.append("   设备/资料所有者：").append(Priv.owner(this).length() == 0 ? "无" : Priv.owner(this)).append('\n');
@@ -23019,7 +23020,7 @@ public class MainActivity extends Activity {
                     if (options != null && options.length > 0) {
                         android.widget.LinearLayout optsBox = new android.widget.LinearLayout(MainActivity.this);
                         optsBox.setOrientation(android.widget.LinearLayout.VERTICAL);
-                        for (int i = 0; i < options.length && i < 6; i++) {
+                        for (int i = 0; i < options.length && i < 10; i++) {
                             final String opt = options[i];
                             if (opt == null || opt.trim().length() == 0) {
                                 continue;

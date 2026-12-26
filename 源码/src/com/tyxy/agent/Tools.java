@@ -938,7 +938,7 @@ public class Tools {
                 out = space;
             }
         }
-        while (out.size() > 6) {
+        while (out.size() > 10) {
             out.remove(out.size() - 1);
         }
         return out;

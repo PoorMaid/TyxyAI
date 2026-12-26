@@ -799,6 +799,20 @@ public class Priv {
         szPoke(c);
     }
 
+    public static boolean dzAvailable() {
+        try {
+            if (Dhizuku.isAvailable()) {
+                return true;
+            }
+        } catch (Throwable t) {
+        }
+        try {
+            return DzDirect.ok();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     public static boolean dzGranted() {
         try {
             if (Dhizuku.isPermissionGranted()) {
@@ -833,7 +847,7 @@ public class Priv {
         if (c == null) {
             return "没有上下文";
         }
-        if (dzInit(c)) {
+        if (dzAvailable()) {
             String via = DzDirect.ok() ? ("直连 " + DzDirect.AUTH) : ownShort(c);
             if (!dzGranted()) {
                 return "服务已连上（" + via + "），本应用还没被允许，去它的授权列表里给本应用打勾";
@@ -852,11 +866,13 @@ public class Priv {
         String own = owner(c);
         String au = dzAuths(c).length == 0 ? "没找到" : join(dzAuths(c));
         String can = pkgs(c);
-        return "Dhizuku 兼容服务没连上。设备/资料所有者="
-                + (own.length() == 0 ? "无" : own)
-                + "；装着相关包=" + (can.length() == 0 ? "无" : can)
-                + "；provider=" + au
-                + "。让 Dhizuku 或 Shevery 这类兼容实现先成为设备所有者（或当前用户的管理员），并在里面放行本应用。";
+        if (can.length() == 0) {
+            return "没装 Dhizuku / Shevery 这类兼容实现（设备/资料所有者=" + (own.length() == 0 ? "无" : own) + "）。";
+        }
+        String err = DzDirect.ERR == null ? "" : DzDirect.ERR;
+        return "Dhizuku 兼容服务装了但没连上。所有者=" + (own.length() == 0 ? "无" : own)
+                + "；provider=" + au + "；直连=" + (err.length() == 0 ? "无记录" : err)
+                + "。先确认它的服务在运行，再点一次授权重新握手；仍不行就去它里面把本应用加进允许列表。";
     }
 
     static String ownShort(Context c) {
@@ -1125,6 +1141,8 @@ public class Priv {
         String[] au = dzAuths(c);
         b.append("provider：").append(au.length == 0 ? "没找到 *.dhizuku_server.provider" : join(au)).append('\n');
         boolean ini = dzInit(c);
+        boolean online = dzAvailable();
+        boolean granted = dzGranted();
         b.append("init：").append(ini ? "成功" : "失败").append('\n');
         try {
             b.append("isInitialized：").append(Dhizuku.isInitialized()).append('\n');
@@ -1136,32 +1154,33 @@ public class Priv {
         } catch (Throwable t) {
             b.append("isAvailable：读不到\n");
         }
-        if (ini) {
-            try {
-                b.append("已授权：").append(Dhizuku.isPermissionGranted()).append('\n');
-            } catch (Throwable t) {
-                b.append("已授权：读不到\n");
-            }
-            try {
-                b.append("服务版本：").append(Dhizuku.getVersionName()).append('\n');
-            } catch (Throwable t) {
-                b.append("服务版本：读不到\n");
-            }
-            try {
-                b.append("owner 包名：").append(Dhizuku.getOwnerPackageName()).append('\n');
-            } catch (Throwable t) {
-                b.append("owner 包名：读不到\n");
-            }
-        } else {
+        b.append("在线：").append(online ? "是" : "否").append('\n');
+        b.append("已授权：").append(granted ? "是" : "否").append('\n');
+        String ver = "";
+        try {
+            ver = Dhizuku.getVersionName();
+        } catch (Throwable t) {
+            ver = "";
+        }
+        if (ver.length() == 0) {
+            ver = DzDirect.versionName();
+        }
+        b.append("服务版本：").append(ver.length() == 0 ? "读不到" : ver).append('\n');
+        try {
+            b.append("owner 包名：").append(Dhizuku.getOwnerPackageName()).append('\n');
+        } catch (Throwable t) {
+            b.append("owner 包名：读不到\n");
+        }
+        String dd;
+        try {
+            dd = DzDirect.describe();
+        } catch (Throwable t) {
+            dd = "读不到";
+        }
+        b.append("客户端直连结果：").append(dd).append('\n');
+        b.append("候选 authority：").append(join(DzDirect.candidates(c))).append('\n');
+        if (!online) {
             b.append("provider 直连探测：\n").append(dzProbe(c));
-            String dd;
-            try {
-                dd = DzDirect.describe();
-            } catch (Throwable t) {
-                dd = "读不到";
-            }
-            b.append("客户端直连结果：").append(dd).append('\n');
-            b.append("候选 authority：").append(join(DzDirect.candidates(c))).append('\n');
         }
         return b.toString();
     }
@@ -1191,7 +1210,7 @@ public class Priv {
         try {
             if (dzGranted()) {
                 b.append("、Dhizuku=已授权");
-            } else if (dzInit(c)) {
+            } else if (dzAvailable()) {
                 b.append("、Dhizuku=已连上但未授权");
             } else {
                 b.append("、Dhizuku=没连上");
@@ -1251,7 +1270,7 @@ public class Priv {
         try {
             if (dzGranted()) {
                 b.append(" · Dhizuku=已授权");
-            } else if (dzInit(c)) {
+            } else if (dzAvailable()) {
                 b.append(" · Dhizuku=已连未授权");
             } else {
                 b.append(" · Dhizuku=没连上");
@@ -1378,7 +1397,7 @@ public class Priv {
                 }
                 p = szProcess("id");
             } else {
-                if (!dzInit(c)) {
+                if (!dzAvailable()) {
                     String e = DzDirect.ERR;
                     return "[Dhizuku] 连不上：没拿到服务" + (e.length() > 0 ? "（" + e + "）" : "");
                 }
