@@ -479,7 +479,7 @@ public final class FlowGraph {
             return "open";
         }
         if ("settings".equals(n.kind) || "config".equals(n.kind)) {
-            return "settings";
+            return "setting";
         }
         return "memo";
     }
@@ -531,6 +531,8 @@ public final class FlowGraph {
             char ch = n.charAt(i);
             if (Character.isLetterOrDigit(ch) || ch == '_' || ch == '-') {
                 b.append(ch);
+            } else {
+                b.append('_').append(Integer.toHexString(ch));
             }
         }
         String s = b.toString();

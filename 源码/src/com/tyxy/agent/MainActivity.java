@@ -8127,13 +8127,20 @@ public class MainActivity extends Activity {
 
     void flowGraphDlg() {
         final java.util.ArrayList<String> names = com.tyxy.agent.core.FlowGraph.list(this);
+        if (names.isEmpty()) {
+            final String def = "我的流程";
+            com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, def);
+            g.save(MainActivity.this);
+            flowCanvasDlg(def);
+            return;
+        }
         final java.util.ArrayList<String> items = new java.util.ArrayList<String>();
         for (int i = 0; i < names.size(); i++) {
             items.add(names.get(i));
         }
-        items.add("＋ 新建节点图");
+        items.add("＋ 新建流程图");
         Sheet.list(this, "节点图 · " + names.size(),
-                "每个节点是一步：记笔记 / 跑命令 / 开链接 / 开应用 / 开路径 / 改设置；连线定先后，单向或双向、可带注释。",
+                "每张图是一套流程：节点记一步（记笔记 / 跑命令 / 开链接 / 开应用 / 开路径 / 改设置），连线定先后，单向或双向、可带注释。进画布后点空白处或顶栏「＋节点」加节点。",
                 items.toArray(new String[0]), -1, new Sheet.Cb() {
                     public void on(int i) {
                         if (i < 0) {
@@ -8141,10 +8148,11 @@ public class MainActivity extends Activity {
                         }
                         if (i == names.size()) {
                             final EditText ed = new EditText(MainActivity.this);
-                            ed.setHint("图名，如 巡检流程");
+                            ed.setHint("流程图名，如 巡检流程");
                             ed.setTextSize(13);
                             new AlertDialog.Builder(MainActivity.this)
-                                    .setTitle("新建节点图")
+                                    .setTitle("新建流程图")
+                                    .setMessage("先建一张空白图；进去后点空白处或顶栏「＋节点」逐步加节点。")
                                     .setView(ed)
                                     .setPositiveButton("建", new DialogInterface.OnClickListener() {
                                         public void onClick(DialogInterface d, int w) {
@@ -8169,7 +8177,9 @@ public class MainActivity extends Activity {
 
     void flowGraphItemDlg(final String name) {
         final com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(this, name);
-        String[] items = {"打开画布", "加节点", "加连线", "跑这张图", "删除图"};
+        String[] items = g.nodes.isEmpty()
+                ? new String[]{"打开画布（点空白加节点）", "加节点", "加连线", "跑这张图", "删除图"}
+                : new String[]{"打开画布", "加节点", "加连线", "跑这张图", "删除图"};
         Sheet.list(this, name, g.describe(), items, -1, new Sheet.Cb() {
             public void on(int i) {
                 if (i == 0) {

@@ -1357,6 +1357,10 @@ public class Tools {
                     return wrap("flowgraph", "error", "要带 name=\"图名\"");
                 }
                 if (gd.equals("new") || gd.equals("create") || gd.equals("新建")) {
+                    com.tyxy.agent.core.FlowGraph exist = com.tyxy.agent.core.FlowGraph.load(Agent.UI, gn);
+                    if (!exist.nodes.isEmpty() || !exist.edges.isEmpty()) {
+                        return wrap("flowgraph", "error", "图「" + gn + "」已存在，先 show 看现有节点；要另建请换名。");
+                    }
                     com.tyxy.agent.core.FlowGraph ng = new com.tyxy.agent.core.FlowGraph(gn);
                     ng.save(Agent.UI);
                     return wrap("flowgraph", "do=new name=" + gn, "已建空图「" + gn + "」，再用 node 加节点、edge 连线");
