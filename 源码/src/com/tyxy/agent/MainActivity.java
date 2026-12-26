@@ -22967,7 +22967,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    String askBlocking(String q) {
+    String askDialog(String q, String[] opts) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             appendLog("问用户的弹窗被主线程调用，已放弃（避免卡死）");
             return null;
@@ -22976,6 +22976,7 @@ public class MainActivity extends Activity {
         final String[] box = new String[]{""};
         final boolean[] replied = new boolean[]{false};
         final String question = q == null ? "" : q;
+        final String[] options = opts;
         runOnUiThread(new Runnable() {
             public void run() {
                 if (isFinishing() || isDestroyed()) {
@@ -22983,29 +22984,105 @@ public class MainActivity extends Activity {
                     return;
                 }
                 try {
+                    android.widget.LinearLayout root = new android.widget.LinearLayout(MainActivity.this);
+                    root.setOrientation(android.widget.LinearLayout.VERTICAL);
+                    root.setPadding(dp(18), dp(16), dp(18), dp(14));
+                    GradientDrawable rootBg = new GradientDrawable();
+                    rootBg.setColor(CARD);
+                    rootBg.setCornerRadius(dp(16));
+                    root.setBackground(rootBg);
+
+                    TextView title = new TextView(MainActivity.this);
+                    title.setText(question.length() > 0 ? question : "蜥蜴 AI 想确认一件事");
+                    title.setTextSize(15.5f);
+                    title.setTextColor(TXT);
+                    title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                    title.setPadding(0, 0, 0, dp(12));
+                    root.addView(title);
+
                     final EditText ed = new EditText(MainActivity.this);
-                    ed.setHint("在这里回答，尽量短");
+                    ed.setHint("自己输入回答，或点下面选项");
+                    ed.setTextSize(13.5f);
+                    ed.setTextColor(TXT);
+                    ed.setHintTextColor(SUB);
                     ed.setMinLines(2);
-                    android.widget.FrameLayout wrap = new android.widget.FrameLayout(MainActivity.this);
-                    wrap.setPadding(dp(16), dp(6), dp(16), 0);
-                    wrap.addView(ed, new android.widget.FrameLayout.LayoutParams(-1, -2));
-                    new AlertDialog.Builder(MainActivity.this)
-                            .setTitle("蜥蜴 AI 在问你")
-                            .setMessage(question)
-                            .setView(wrap)
-                            .setPositiveButton("回答", new DialogInterface.OnClickListener() {
-                                public void onClick(DialogInterface d, int w) {
-                                    box[0] = ed.getText().toString().trim();
+                    GradientDrawable edBg = new GradientDrawable();
+                    edBg.setColor(0xFF0A1218);
+                    edBg.setCornerRadius(dp(10));
+                    ed.setBackground(edBg);
+                    ed.setPadding(dp(12), dp(9), dp(12), dp(9));
+                    LinearLayout.LayoutParams edLp = new LinearLayout.LayoutParams(-1, -2);
+                    edLp.topMargin = dp(10);
+                    root.addView(ed, edLp);
+
+                    if (options != null) {
+                        for (int i = 0; i < options.length && i < 4; i++) {
+                            final String opt = options[i];
+                            if (opt == null || opt.trim().length() == 0) {
+                                continue;
+                            }
+                            TextView b = new TextView(MainActivity.this);
+                            b.setText(opt.trim());
+                            b.setTextSize(14f);
+                            b.setTextColor(TXT);
+                            b.setPadding(dp(12), dp(12), dp(12), dp(12));
+                            GradientDrawable bg = new GradientDrawable();
+                            bg.setColor(0x143DDC97);
+                            bg.setStroke(dp(1), 0x6633D6A0);
+                            bg.setCornerRadius(dp(10));
+                            b.setBackground(bg);
+                            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
+                            bp.topMargin = dp(8);
+                            b.setOnClickListener(new View.OnClickListener() {
+                                public void onClick(View v) {
+                                    box[0] = opt.trim();
                                     replied[0] = true;
                                     l.countDown();
                                 }
-                            })
-                            .setNegativeButton("跳过", new DialogInterface.OnClickListener() {
-                                public void onClick(DialogInterface d, int w) {
-                                    replied[0] = true;
-                                    l.countDown();
-                                }
-                            })
+                            });
+                            root.addView(b, bp);
+                        }
+                    }
+
+                    android.widget.LinearLayout bar = new android.widget.LinearLayout(MainActivity.this);
+                    bar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                    bar.setGravity(android.view.Gravity.RIGHT);
+                    LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(-1, -2);
+                    barLp.topMargin = dp(14);
+                    TextView skip = new TextView(MainActivity.this);
+                    skip.setText("都不选");
+                    skip.setTextSize(13.5f);
+                    skip.setTextColor(SUB);
+                    skip.setPadding(dp(12), dp(9), dp(12), dp(9));
+                    skip.setOnClickListener(new View.OnClickListener() {
+                        public void onClick(View v) {
+                            replied[0] = true;
+                            l.countDown();
+                        }
+                    });
+                    TextView ok = new TextView(MainActivity.this);
+                    ok.setText("确认");
+                    ok.setTextSize(13.5f);
+                    ok.setTextColor(0xFF06231B);
+                    ok.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                    ok.setPadding(dp(16), dp(9), dp(16), dp(9));
+                    GradientDrawable okBg = new GradientDrawable();
+                    okBg.setColor(ACC);
+                    okBg.setCornerRadius(dp(10));
+                    ok.setBackground(okBg);
+                    ok.setOnClickListener(new View.OnClickListener() {
+                        public void onClick(View v) {
+                            box[0] = ed.getText().toString().trim();
+                            replied[0] = true;
+                            l.countDown();
+                        }
+                    });
+                    bar.addView(skip);
+                    bar.addView(ok, new LinearLayout.LayoutParams(-2, -2));
+                    root.addView(bar, barLp);
+
+                    android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(MainActivity.this)
+                            .setView(root)
                             .setOnCancelListener(new DialogInterface.OnCancelListener() {
                                 public void onCancel(DialogInterface d) {
                                     replied[0] = true;
@@ -23013,6 +23090,10 @@ public class MainActivity extends Activity {
                                 }
                             })
                             .show();
+                    try {
+                        dlg.getWindow().setBackgroundDrawable(rootBg);
+                    } catch (Throwable t) {
+                    }
                 } catch (Throwable t) {
                     l.countDown();
                 }
@@ -23027,59 +23108,6 @@ public class MainActivity extends Activity {
         if (!replied[0]) {
             appendLog("等了 5 分钟没等到回答，已跳过这个问题");
             return "";
-        }
-        return box[0];
-    }
-
-    String askOpts(String q, String[] opts) {
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            appendLog("选项弹窗被主线程调用，已放弃（避免卡死）");
-            return null;
-        }
-        if (opts == null || opts.length == 0) {
-            return askBlocking(q);
-        }
-        final CountDownLatch l = new CountDownLatch(1);
-        final String[] box = new String[]{""};
-        final String[] items = opts;
-        final String question = q == null ? "" : q;
-        runOnUiThread(new Runnable() {
-            public void run() {
-                if (isFinishing() || isDestroyed()) {
-                    l.countDown();
-                    return;
-                }
-                try {
-                    new AlertDialog.Builder(MainActivity.this)
-                            .setTitle("蜥蜴 AI 在问你")
-                            .setMessage(question)
-                            .setItems(items, new DialogInterface.OnClickListener() {
-                                public void onClick(DialogInterface d, int w) {
-                                    box[0] = items[w];
-                                    l.countDown();
-                                }
-                            })
-                            .setNegativeButton("都不对", new DialogInterface.OnClickListener() {
-                                public void onClick(DialogInterface d, int w) {
-                                    l.countDown();
-                                }
-                            })
-                            .setOnCancelListener(new DialogInterface.OnCancelListener() {
-                                public void onCancel(DialogInterface d) {
-                                    l.countDown();
-                                }
-                            })
-                            .show();
-                } catch (Throwable t) {
-                    l.countDown();
-                }
-            }
-        });
-        appendLog("AI 在等你选：" + (question.length() > 40 ? question.substring(0, 40) + "…" : question));
-        KeepService.progress("在等你选一个");
-        try {
-            l.await(300, TimeUnit.SECONDS);
-        } catch (Throwable t) {
         }
         return box[0];
     }

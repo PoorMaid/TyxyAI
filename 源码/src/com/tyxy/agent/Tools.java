@@ -944,6 +944,26 @@ public class Tools {
         return out;
     }
 
+    static String mailSite(String s) {
+        String k = s == null ? "" : s.trim().toLowerCase();
+        if (k.length() == 0) {
+            return "";
+        }
+        if (k.contains("outlook") || k.contains("hotmail") || k.contains("live") || k.contains("微软")) {
+            return "https://outlook.live.com";
+        }
+        if (k.contains("gmail") || k.contains("google") || k.contains("谷歌")) {
+            return "https://mail.google.com";
+        }
+        if (k.contains("qq")) {
+            return "https://mail.qq.com";
+        }
+        if (k.contains("163") || k.contains("netease")) {
+            return "https://mail.163.com";
+        }
+        return "";
+    }
+
     static boolean onOff(String v) {
         if (v == null) {
             return false;
@@ -2523,6 +2543,21 @@ public class Tools {
                         Share.share(Agent.UI, sp, st, attr(c.attrs, "to"), attr(c.attrs, "title")));
             }
             if (c.name.equals("mail")) {
+                String doWhat = attr(c.attrs, "do").trim().toLowerCase();
+                if (doWhat.length() == 0) doWhat = attr(c.attrs, "mode").trim().toLowerCase();
+                if (doWhat.equals("web") || doWhat.equals("browser") || doWhat.equals("网页") || doWhat.equals("网页登录")) {
+                    String site = attr(c.attrs, "site");
+                    if (site.length() == 0) site = attr(c.attrs, "provider");
+                    String url = attr(c.attrs, "url");
+                    if (url.length() == 0) url = mailSite(site);
+                    if (url.length() == 0) {
+                        return wrap("mail", "web", "网页模式要给 site=\"outlook|gmail|qq|163\" 或 url=\"邮箱网页地址\"");
+                    }
+                    String pr = Agent.UI.webTool("open", url, "", "");
+                    String hint = "已在内置浏览层打开邮箱网页：" + url
+                            + "\n先让用户在这个页面登录一次；登录态会保留在浏览层，之后用 <page do=\"read\"/>、<page do=\"click\" text=\"…\"/>、<page do=\"type\" …/> 直接在页面上收发邮件，不用再退到外部邮件软件。";
+                    return wrap("mail", "web", hint + (pr == null || pr.length() == 0 ? "" : "\n浏览层回执：" + pr));
+                }
                 String mt = attr(c.attrs, "to");
                 if (mt.length() == 0) {
                     mt = attr(c.attrs, "addr");
@@ -3908,11 +3943,7 @@ public class Tools {
                     return wrap("ask", "error", "没写要问什么");
                 }
                 String ans;
-                if (keep.size() >= 2) {
-                    ans = Agent.UI.askOpts(q, keep.toArray(new String[0]));
-                } else {
-                    ans = Agent.UI.askBlocking(q);
-                }
+                ans = Agent.UI.askDialog(q, keep.toArray(new String[0]));
                 if (ans == null || ans.trim().length() == 0) {
                     return wrap("ask", "skipped", "用户没回答（跳过、取消或超时）。别重复问同一个问题：用最保守、可撤销的做法继续；如果实在没法继续，就停下来直接告诉用户你在等什么。");
                 }
@@ -5812,6 +5843,11 @@ public class Tools {
             return "分享" + (sp2.length() > 0 ? "文件：" + sp2 : "一段文字");
         }
         if (c.name.equals("mail")) {
+            String dw = attr(c.attrs, "do").trim().toLowerCase();
+            if (dw.length() == 0) dw = attr(c.attrs, "mode").trim().toLowerCase();
+            if (dw.equals("web") || dw.equals("browser")) {
+                return "内置浏览层打开邮箱网页登录：" + (attr(c.attrs, "site") + attr(c.attrs, "url"));
+            }
             return "发邮件给 " + attr(c.attrs, "to") + (attr(c.attrs, "subject").length() > 0 ? "（主题：" + attr(c.attrs, "subject") + "）" : "");
         }
         if (c.name.equals("sms")) {
