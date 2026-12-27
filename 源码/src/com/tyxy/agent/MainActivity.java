@@ -482,8 +482,11 @@ public class MainActivity extends Activity {
 
         ui.postDelayed(new Runnable() {
             public void run() {
-                if (fg || (Agent.I != null && Agent.I.running)) {
-                    checkAlive();
+                try {
+                    if (fg || (Agent.I != null && Agent.I.running)) {
+                        checkAlive();
+                    }
+                } catch (Throwable t) {
                 }
                 ui.postDelayed(this, 25000);
             }
@@ -3990,7 +3993,10 @@ public class MainActivity extends Activity {
         v.addView(featHs, new LinearLayout.LayoutParams(-1, dp(32)));
         ui.postDelayed(new Runnable() {
             public void run() {
-                featRefresh();
+                try {
+                    featRefresh();
+                } catch (Throwable t) {
+                }
                 ui.postDelayed(this, 6000L);
             }
         }, 3200L);
@@ -21892,9 +21898,13 @@ public class MainActivity extends Activity {
                 if (fin[0] || !d.isShowing()) {
                     return;
                 }
-                long ms = System.currentTimeMillis() - t0;
-                tv.setText(name + " 授权\n\n" + lines
-                        + "\n已等 " + (ms / 1000) + "." + ((ms % 1000) / 100) + " 秒");
+                try {
+                    long ms = System.currentTimeMillis() - t0;
+                    tv.setText(name + " 授权\n\n" + lines
+                            + "\n已等 " + (ms / 1000) + "." + ((ms % 1000) / 100) + " 秒");
+                } catch (Throwable t) {
+                    return;
+                }
                 h.postDelayed(this, 200);
             }
         }, 200);
@@ -22651,7 +22661,10 @@ public class MainActivity extends Activity {
             if (!stepOpen) {
                 return;
             }
-            fillSteps(stepBox);
+            try {
+                fillSteps(stepBox);
+            } catch (Throwable t) {
+            }
             ui.postDelayed(this, 1400);
         }
     };
@@ -23971,11 +23984,16 @@ public class MainActivity extends Activity {
             if (runBar == null) {
                 return;
             }
-            String extra = progText();
-            if (extra.length() == 0) {
+            String extra;
+            try {
+                extra = progText();
+                if (extra.length() == 0) {
+                    return;
+                }
+                runBar.setText(Run.text() + " · " + extra);
+            } catch (Throwable t) {
                 return;
             }
-            runBar.setText(Run.text() + " · " + extra);
             ui.postDelayed(this, 120);
         }
     };
@@ -24114,7 +24132,10 @@ public class MainActivity extends Activity {
 
     final Runnable guardLoop = new Runnable() {
         public void run() {
-            guardTick();
+            try {
+                guardTick();
+            } catch (Throwable t) {
+            }
             if (fg && !isFinishing()) {
                 ui.postDelayed(this, 6000);
             }

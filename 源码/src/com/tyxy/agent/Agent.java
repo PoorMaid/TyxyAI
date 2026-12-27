@@ -2966,14 +2966,14 @@ public class Agent {
     }
 
     public String ledgerTail(int n) {
+        java.io.RandomAccessFile f = null;
         try {
-            java.io.RandomAccessFile f = new java.io.RandomAccessFile(ledgerFile(), "r");
+            f = new java.io.RandomAccessFile(ledgerFile(), "r");
             ArrayList<String> all = new ArrayList<String>();
             String line;
             while ((line = f.readLine()) != null) {
                 all.add(line);
             }
-            f.close();
             int from = Math.max(0, all.size() - n);
             StringBuilder b = new StringBuilder();
             for (int i = from; i < all.size(); i++) {
@@ -2982,35 +2982,38 @@ public class Agent {
             return b.toString();
         } catch (Throwable t) {
             return "";
+        } finally {
+            if (f != null) try { f.close(); } catch (Throwable x) { }
         }
     }
 
 
     String compressIfBig(String path, String name, String mime) {
+        File f = new File(path);
+        if (f.length() <= IMG_MAX) {
+            return path;
+        }
+        if (!mime.startsWith("image/") || mime.equals("image/gif")) {
+            return path;
+        }
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        android.graphics.BitmapFactory.decodeFile(path, o);
+        if (o.outWidth <= 0 || o.outHeight <= 0) {
+            return path;
+        }
+        int sample = 1;
+        while (Math.max(o.outWidth, o.outHeight) / sample > 2400) {
+            sample *= 2;
+        }
+        o.inJustDecodeBounds = false;
+        o.inSampleSize = sample;
+        android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(path, o);
+        if (b == null) {
+            return path;
+        }
+        java.io.FileOutputStream fo = null;
         try {
-            File f = new File(path);
-            if (f.length() <= IMG_MAX) {
-                return path;
-            }
-            if (!mime.startsWith("image/") || mime.equals("image/gif")) {
-                return path;
-            }
-            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
-            o.inJustDecodeBounds = true;
-            android.graphics.BitmapFactory.decodeFile(path, o);
-            if (o.outWidth <= 0 || o.outHeight <= 0) {
-                return path;
-            }
-            int sample = 1;
-            while (Math.max(o.outWidth, o.outHeight) / sample > 2400) {
-                sample *= 2;
-            }
-            o.inJustDecodeBounds = false;
-            o.inSampleSize = sample;
-            android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(path, o);
-            if (b == null) {
-                return path;
-            }
             int w = b.getWidth();
             int h = b.getHeight();
             int big = Math.max(w, h);
@@ -3019,17 +3022,23 @@ public class Agent {
                 android.graphics.Bitmap s2 = android.graphics.Bitmap.createScaledBitmap(b, Math.max(1, (int) (w * k)), Math.max(1, (int) (h * k)), true);
                 b.recycle();
                 b = s2;
+                if (b == null) {
+                    return path;
+                }
             }
             File out = new File(UI.getCacheDir(), "send_" + System.currentTimeMillis() + ".jpg");
-            java.io.FileOutputStream fo = new java.io.FileOutputStream(out);
+            fo = new java.io.FileOutputStream(out);
             b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, fo);
             fo.flush();
-            fo.close();
-            b.recycle();
             log("原图 " + (f.length() / 1024) + "KB 太大，已压到 " + (out.length() / 1024) + "KB");
             return out.getAbsolutePath();
         } catch (Throwable t) {
             return path;
+        } finally {
+            if (fo != null) try { fo.close(); } catch (Throwable x) { }
+            if (b != null && !b.isRecycled()) {
+                b.recycle();
+            }
         }
     }
 
@@ -3049,6 +3058,7 @@ public class Agent {
     }
 
     public String attach(String path, String name, String mime) {
+        java.io.FileInputStream in = null;
         try {
             File f = new File(path);
             long size = f.length();
@@ -3061,7 +3071,7 @@ public class Agent {
                 return "error: " + (img ? "图片" : "文件") + "超过 " + (cap / 1024 / 1024) + "MB，先压小或分段处理";
             }
             byte[] b = new byte[(int) size];
-            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            in = new java.io.FileInputStream(f);
             int r = 0;
             while (r < b.length) {
                 int n = in.read(b, r, b.length - r);
@@ -3070,7 +3080,6 @@ public class Agent {
                 }
                 r += n;
             }
-            in.close();
             String b64 = android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP);
             int total = (b64.length() + CHUNK - 1) / CHUNK;
             js("window.__tyxyAttach=null;");
@@ -3095,6 +3104,8 @@ public class Agent {
             return "ok: " + ack + " | " + (size / 1024) + "KB";
         } catch (Throwable t) {
             return "error: " + t;
+        } finally {
+            if (in != null) try { in.close(); } catch (Throwable x) { }
         }
     }
 

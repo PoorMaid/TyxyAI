@@ -39,6 +39,7 @@ public class SelfTest {
             p6(r);
             p7(r);
             p8(r);
+            p9(r);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -304,6 +305,14 @@ public class SelfTest {
         ok(r, "自环被拦", g.addEdge("a", "a", "one", "").indexOf("同一个") >= 0, "");
         ok(r, "不存在节点被拒", g.addEdge("a", "x", "one", "").indexOf("不存在") >= 0, "");
         ok(r, "删边按编号", g.delEdge("a", "b").indexOf("已删") >= 0 && g.edges.size() == 0, g.describe());
+    }
+
+    static void p9(R r) {
+        ok(r, "Pool 计数非负", com.tyxy.agent.core.Pool.count() >= 0, "");
+        ok(r, "Pool 概览非空", com.tyxy.agent.core.Pool.text().length() > 0, "");
+        ok(r, "Pool 峰值非负", com.tyxy.agent.core.Pool.peak() >= 0, "");
+        String sw = com.tyxy.agent.core.Pool.slow(0);
+        ok(r, "Pool 慢任务查询不崩", sw != null, "");
     }
 
     static void p6(R r) {

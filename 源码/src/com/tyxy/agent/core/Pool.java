@@ -98,8 +98,17 @@ public final class Pool {
         };
     }
 
-    public static void ui(Runnable body) {
-        UI.post(body);
+    public static void ui(final Runnable body) {
+        UI.post(new Runnable() {
+            public void run() {
+                try {
+                    if (body != null) {
+                        body.run();
+                    }
+                } catch (Throwable t) {
+                }
+            }
+        });
     }
 
     static String brief(Object o) {

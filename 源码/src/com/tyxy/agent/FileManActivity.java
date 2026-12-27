@@ -864,12 +864,15 @@ public class FileManActivity extends Activity {
             toast("文件较大（" + sizeText(len) + "），先看内容，不在编辑器内保存");
         }
         String text = "";
+        FileInputStream in = null;
         try {
-            FileInputStream in = new FileInputStream(f);
+            in = new FileInputStream(f);
             text = new String(readAll(in), "UTF-8");
         } catch (Throwable t) {
             toast("读不了：" + t);
             return;
+        } finally {
+            if (in != null) try { in.close(); } catch (Throwable x) { }
         }
         final EditText ed = new EditText(this);
         ed.setText(text);
