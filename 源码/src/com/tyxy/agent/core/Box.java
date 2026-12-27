@@ -327,7 +327,7 @@ public final class Box {
     }
 
     public static String setField(Context c, String box, String k, String v) {
-        String key = k == null ? "" : k.trim().toLowerCase();
+        String key = k == null ? "" : k.trim().toLowerCase(java.util.Locale.US);
         String val = v == null ? "" : v.trim();
         Persona p = now(c);
         org.json.JSONObject o = p.toJson();

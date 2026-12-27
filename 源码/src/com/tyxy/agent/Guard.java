@@ -26,7 +26,7 @@ public class Guard {
         if (cmd == null) {
             return "";
         }
-        String c = cmd.toLowerCase().replaceAll("\\s+", " ");
+        String c = cmd.toLowerCase(java.util.Locale.US).replaceAll("\\s+", " ");
         for (int i = 0; i < RULES.length; i++) {
             if (c.contains(RULES[i][0])) {
                 return RULES[i][1];

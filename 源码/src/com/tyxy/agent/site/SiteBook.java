@@ -306,7 +306,7 @@ public final class SiteBook {
         if (url == null) {
             return "";
         }
-        String s = url.toLowerCase();
+        String s = url.toLowerCase(java.util.Locale.US);
         int p = s.indexOf("://");
         if (p >= 0) {
             s = s.substring(p + 3);
@@ -346,7 +346,7 @@ public final class SiteBook {
     }
 
     static P guess(String host) {
-        String h = host.toLowerCase();
+        String h = host.toLowerCase(java.util.Locale.US);
         P p = new P("x-" + h, host + "（自定义站·首次用点校准）",
                 new String[]{h}, "",
                 new String[]{"[class*=\"markdown\"]", "[class*=\"message-content\"]", "[role=\"article\"]"},

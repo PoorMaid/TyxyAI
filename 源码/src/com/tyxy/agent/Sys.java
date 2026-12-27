@@ -46,7 +46,7 @@ public class Sys {
         if (c == null) {
             return "error: 没有上下文";
         }
-        String key = q == null ? "" : q.trim().toLowerCase();
+        String key = q == null ? "" : q.trim().toLowerCase(java.util.Locale.US);
         PackageManager pm = c.getPackageManager();
         long t0 = SystemClock.elapsedRealtime();
         List<ApplicationInfo> all;
@@ -69,7 +69,7 @@ public class Sys {
                 label = ai.packageName;
             }
             String pkg = ai.packageName;
-            if (key.length() > 0 && label.toLowerCase().indexOf(key) < 0 && pkg.toLowerCase().indexOf(key) < 0) {
+            if (key.length() > 0 && label.toLowerCase(java.util.Locale.US).indexOf(key) < 0 && pkg.toLowerCase(java.util.Locale.US).indexOf(key) < 0) {
                 continue;
             }
             boolean sys = (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
@@ -369,7 +369,7 @@ public class Sys {
         if (!root.exists()) {
             return "error: 目录不存在 " + path;
         }
-        String key = name == null ? "" : name.trim().toLowerCase();
+        String key = name == null ? "" : name.trim().toLowerCase(java.util.Locale.US);
         int cap = max <= 0 ? 40 : Math.min(max, 200);
         int dep = depth <= 0 ? 6 : Math.min(depth, 12);
         ArrayList<String> hits = new ArrayList<String>();
@@ -407,7 +407,7 @@ public class Sys {
             if (nm.startsWith(".")) {
                 continue;
             }
-            boolean hit = key.length() == 0 || nm.toLowerCase().indexOf(key) >= 0;
+            boolean hit = key.length() == 0 || nm.toLowerCase(java.util.Locale.US).indexOf(key) >= 0;
             if (hit) {
                 hits.add(f.getAbsolutePath() + (f.isDirectory() ? "/" : "  " + size(f.length())));
             }
@@ -659,7 +659,7 @@ public class Sys {
             if (c == null) {
                 return "error: 没有上下文";
             }
-            String k = what == null ? "" : what.trim().toLowerCase();
+            String k = what == null ? "" : what.trim().toLowerCase(java.util.Locale.US);
             android.content.Intent i;
             String label;
             if (k.equals("accessibility") || k.equals("\u65e0\u969c\u788d")) {

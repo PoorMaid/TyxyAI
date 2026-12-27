@@ -3740,7 +3740,7 @@ public class MainActivity extends Activity {
                                 && !isLoginUrl(url) && !isShareUrl(url)) {
                             int sx0 = url.indexOf("://");
                             String sch0 = sx0 > 0 ? url.substring(0, sx0) : "https";
-                            String low0 = url.toLowerCase();
+                            String low0 = url.toLowerCase(java.util.Locale.US);
                             boolean guard = low0.contains("passport") || low0.contains("sso.")
                                     || low0.contains("oauth") || low0.contains("captcha")
                                     || low0.contains("verify") || low0.contains("accounts.");
@@ -6204,7 +6204,7 @@ public class MainActivity extends Activity {
         if (d == null) {
             d = "list";
         }
-        d = d.trim().toLowerCase();
+        d = d.trim().toLowerCase(java.util.Locale.US);
         if (d.equals("official") || d.equals("fetchofficial") || d.equals("fetch")) {
             String r = com.tyxy.agent.core.ScriptPool.refreshOfficial(this);
             repool();
@@ -8522,7 +8522,7 @@ public class MainActivity extends Activity {
     }
 
     String panelTool(String d, String x) {
-        String k = d == null ? "" : d.trim().toLowerCase();
+        String k = d == null ? "" : d.trim().toLowerCase(java.util.Locale.US);
         if (k.length() == 0 || k.equals("list") || k.equals("help") || k.equals("?")) {
             return panelList();
         }
@@ -8694,7 +8694,7 @@ public class MainActivity extends Activity {
             return Agent.I.watchText();
         }
         if (k.equals("open") || k.equals("打开") || k.equals("show")) {
-            String what = x == null ? "" : x.trim().toLowerCase();
+            String what = x == null ? "" : x.trim().toLowerCase(java.util.Locale.US);
             if (what.length() == 0) {
                 return "要写 what：<panel do=\"open\" what=\"mcp|rate|setting|priv|chats|history|tpl|task|diag|manual|send|keep\"/>";
             }
@@ -8746,7 +8746,7 @@ public class MainActivity extends Activity {
     }
 
     String webTool(String d, String u) {
-        String k = d == null ? "" : d.trim().toLowerCase();
+        String k = d == null ? "" : d.trim().toLowerCase(java.util.Locale.US);
         try {
             if (k.equals("reload") || k.equals("reopen") || k.equals("refresh") || k.equals("重开")) {
                 reloadPage();
@@ -10861,7 +10861,7 @@ public class MainActivity extends Activity {
 
     String webTool(String d, String a0, String b0, String c0) {
         WebView bw = actWv != null ? actWv : this.bw;
-        String k = d == null ? "" : d.trim().toLowerCase();
+        String k = d == null ? "" : d.trim().toLowerCase(java.util.Locale.US);
         String a = a0 == null ? "" : a0.trim();
         String b = b0 == null ? "" : b0;
         if (k.equals("feat") || k.equals("feats") || k.equals("funcs") || k.equals("功能")) {
@@ -11038,7 +11038,7 @@ public class MainActivity extends Activity {
             return com.tyxy.agent.core.Tasks.snapshot();
         }
         if (k.equals("desk") || k.equals("phone") || k.equals("form") || k.equals("shape")) {
-            String a1 = a0 == null ? "" : a0.trim().toLowerCase();
+            String a1 = a0 == null ? "" : a0.trim().toLowerCase(java.util.Locale.US);
             if (k.equals("desk")) {
                 a1 = "desk";
             }
@@ -11314,7 +11314,7 @@ public class MainActivity extends Activity {
             if (nm.length() == 0) {
                 return "要写：<page do=\"jssave\" name=\"x\" body=\"…\"/> 或 name=文件名 body=脚本";
             }
-            if (!nm.toLowerCase().endsWith(".js")) {
+            if (!nm.toLowerCase(java.util.Locale.US).endsWith(".js")) {
                 nm = nm + ".js";
             }
             try {
@@ -11683,7 +11683,7 @@ public class MainActivity extends Activity {
             return webDiagBuild();
         }
         if (k.equals("ua")) {
-            String want = a.toLowerCase();
+            String want = a.toLowerCase(java.util.Locale.US);
             if (want.equals("pc") || want.equals("desktop") || want.equals("电脑")) {
                 Cfg.webUaSet(this, "pc");
             } else if (want.equals("mobile") || want.equals("phone") || want.equals("手机")) {
@@ -11781,7 +11781,7 @@ public class MainActivity extends Activity {
             return "脚本已重挂到浏览页";
         }
         if (k.equals("bookmark") || k.equals("book") || k.equals("fav") || k.equals("收藏")) {
-            String sub = a.length() > 0 ? a.toLowerCase() : "list";
+            String sub = a.length() > 0 ? a.toLowerCase(java.util.Locale.US) : "list";
             String p3 = c0 == null ? "" : c0.trim();
             if (sub.equals("list") || sub.equals("")) {
                 ArrayList<String[]> bs = com.tyxy.agent.core.BrowserPref.books(this);
@@ -11830,7 +11830,7 @@ public class MainActivity extends Activity {
             return "书签子动作：list/add/del/rename/group";
         }
         if (k.equals("pref") || k.equals("setting") || k.equals("外观") || k.equals("偏好")) {
-            String item = a.toLowerCase();
+            String item = a.toLowerCase(java.util.Locale.US);
             if (item.length() == 0) {
                 return "外观与隐私状态：夜间=" + onOffC(com.tyxy.agent.core.BrowserPref.night(this))
                         + "，无图=" + onOffC(com.tyxy.agent.core.BrowserPref.blockImage(this))
@@ -11867,7 +11867,7 @@ public class MainActivity extends Activity {
                 return boolName + "：" + onOffC(boolVal) + "（要改：body=on / off）";
             }
             boolean want = true;
-            String o = b.toLowerCase();
+            String o = b.toLowerCase(java.util.Locale.US);
             if (o.equals("off") || o.equals("关") || o.equals("false") || o.equals("0") || o.equals("否")) {
                 want = false;
             }
@@ -12083,7 +12083,7 @@ public class MainActivity extends Activity {
     }
 
     public String siteTool(String d, String name, String key, String ids) {
-        String k = d == null ? "" : d.trim().toLowerCase();
+        String k = d == null ? "" : d.trim().toLowerCase(java.util.Locale.US);
         java.util.List<String> idTok = new java.util.ArrayList<String>();
         String rawIds = ids == null ? "" : ids.trim();
         if (rawIds.length() == 0) {
@@ -12226,7 +12226,7 @@ public class MainActivity extends Activity {
         if (k.equals("list")) {
             Site[] as = Site.all();
             String nowHost = Site.host(lastUrl == null || lastUrl.length() == 0 ? Site.home(this) : lastUrl);
-            String flt = key == null ? "" : key.trim().toLowerCase();
+            String flt = key == null ? "" : key.trim().toLowerCase(java.util.Locale.US);
             StringBuilder b = new StringBuilder();
             b.append("对话站点 · ").append(as.length).append(" 个\n");
             int okN = 0;
@@ -12324,7 +12324,7 @@ public class MainActivity extends Activity {
             }
             String sc = "all";
             boolean sd = true;
-            String kk = key == null ? "" : key.toLowerCase();
+            String kk = key == null ? "" : key.toLowerCase(java.util.Locale.US);
             if (kk.contains("cur")) {
                 sc = "cur";
             }
@@ -12405,7 +12405,7 @@ public class MainActivity extends Activity {
                 String sx = kk2.substring(0, cm).trim();
                 String sy = cm2 > 0 ? kk2.substring(cm + 1, cm2).trim() : kk2.substring(cm + 1).trim();
                 if (cm2 > 0) {
-                    kind2 = kk2.substring(cm2 + 1).trim().toLowerCase();
+                    kind2 = kk2.substring(cm2 + 1).trim().toLowerCase(java.util.Locale.US);
                 }
                 try {
                     x = Integer.parseInt(sx);
@@ -18030,7 +18030,7 @@ public class MainActivity extends Activity {
         if (cchat == null) {
             return;
         }
-        String k = ckey == null ? "" : ckey.toLowerCase();
+        String k = ckey == null ? "" : ckey.toLowerCase(java.util.Locale.US);
         String cur = "";
         try {
             cur = wv.getUrl();
@@ -18043,7 +18043,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < cchat.size(); i++) {
             final String title = cchat.get(i)[0];
             final String href = cchat.get(i)[1];
-            if (k.length() > 0 && title.toLowerCase().indexOf(k) < 0) {
+            if (k.length() > 0 && title.toLowerCase(java.util.Locale.US).indexOf(k) < 0) {
                 continue;
             }
             boolean isCur = cur.length() > 0 && (cur.equals(href) || cur.endsWith(href) || href.endsWith(cur));
@@ -18433,18 +18433,18 @@ public class MainActivity extends Activity {
 
     Site siteByName(String name) {
         Site[] as = Site.all();
-        String q = name == null ? "" : name.trim().toLowerCase();
+        String q = name == null ? "" : name.trim().toLowerCase(java.util.Locale.US);
         if (q.length() == 0) {
             return null;
         }
         for (int i = 0; i < as.length; i++) {
-            if (as[i].name.toLowerCase().equals(q) || as[i].code.toLowerCase().equals(q)
+            if (as[i].name.toLowerCase(java.util.Locale.US).equals(q) || as[i].code.toLowerCase(java.util.Locale.US).equals(q)
                     || Site.host(as[i].home).equals(q)) {
                 return as[i];
             }
         }
         for (int i = 0; i < as.length; i++) {
-            if (as[i].name.toLowerCase().indexOf(q) >= 0 || Site.host(as[i].home).indexOf(q) >= 0) {
+            if (as[i].name.toLowerCase(java.util.Locale.US).indexOf(q) >= 0 || Site.host(as[i].home).indexOf(q) >= 0) {
                 return as[i];
             }
         }
@@ -18518,7 +18518,7 @@ public class MainActivity extends Activity {
             toastMsg("没这个站：" + name);
             return;
         }
-        boolean all = scope != null && scope.toLowerCase().contains("all");
+        boolean all = scope != null && scope.toLowerCase(java.util.Locale.US).contains("all");
         String key0 = all ? "#mix" : (viewKey.length() > 0 && !"#mix".equals(viewKey) ? viewKey : chatKey());
         java.util.ArrayList<String[]> ms = all ? ChatIO.mix(this, 60) : ChatIO.msgs(this, key0);
         if (ms.size() == 0) {
@@ -20193,16 +20193,16 @@ public class MainActivity extends Activity {
     void findSiteDlg() {
         askLine("找站点", "写站点名、代号或域名的一部分都行（例：元宝、yb、yuanbao）", new LineCb() {
             public void on(String s) {
-                String q = s == null ? "" : s.trim().toLowerCase();
+                String q = s == null ? "" : s.trim().toLowerCase(java.util.Locale.US);
                 if (q.length() == 0) {
                     return;
                 }
                 Site[] all = Site.all();
                 for (int i = 0; i < all.length; i++) {
                     Site o = all[i];
-                    if (o.name.toLowerCase().indexOf(q) >= 0
-                            || o.code.toLowerCase().indexOf(q) >= 0
-                            || o.home.toLowerCase().indexOf(q) >= 0) {
+                    if (o.name.toLowerCase(java.util.Locale.US).indexOf(q) >= 0
+                            || o.code.toLowerCase(java.util.Locale.US).indexOf(q) >= 0
+                            || o.home.toLowerCase(java.util.Locale.US).indexOf(q) >= 0) {
                         switchSite(o.home);
                         toastMsg("切到 " + o.name);
                         return;
@@ -22802,13 +22802,13 @@ public class MainActivity extends Activity {
         final Runnable render = new Runnable() {
             public void run() {
                 box.removeAllViews();
-                String k = se.getText().toString().trim().toLowerCase();
+                String k = se.getText().toString().trim().toLowerCase(java.util.Locale.US);
                 int shown = 0;
                 for (int i = 0; i < titles.size(); i++) {
                     final String title = titles.get(i);
                     final String href = hrefs.get(i);
                     boolean pin = i < pinned;
-                    if (!pin && k.length() > 0 && title.toLowerCase().indexOf(k) < 0) {
+                    if (!pin && k.length() > 0 && title.toLowerCase(java.util.Locale.US).indexOf(k) < 0) {
                         continue;
                     }
                     boolean isCur = pin && i == 0;

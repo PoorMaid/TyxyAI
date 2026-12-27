@@ -145,7 +145,7 @@ public class Exec {
             probeRoot();
         }
         StringBuilder why = new StringBuilder();
-        String f = force == null ? "" : force.trim().toLowerCase();
+        String f = force == null ? "" : force.trim().toLowerCase(java.util.Locale.US);
         if (f.length() > 0) {
             if (f.startsWith("r")) {
                 if (!hasRoot()) {
@@ -240,7 +240,7 @@ public class Exec {
         if (cmd == null || r == null || r.code != 1) {
             return false;
         }
-        String t = cmd.trim().toLowerCase();
+        String t = cmd.trim().toLowerCase(java.util.Locale.US);
         int sp = t.indexOf(' ');
         String head = sp > 0 ? t.substring(0, sp) : t;
         if (head.indexOf('/') >= 0) {
@@ -269,7 +269,7 @@ public class Exec {
         if (cmd == null) {
             return false;
         }
-        String[] parts = cmd.toLowerCase().split("[;|&\n]");
+        String[] parts = cmd.toLowerCase(java.util.Locale.US).split("[;|&\n]");
         int seen = 0;
         for (int i = 0; i < parts.length; i++) {
             String t = parts[i].trim();

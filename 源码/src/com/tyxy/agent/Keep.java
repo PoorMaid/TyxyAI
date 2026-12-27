@@ -46,7 +46,7 @@ public class Keep {
     }
 
     static String rom() {
-        String b = (Build.BRAND + " " + Build.MANUFACTURER).toLowerCase();
+        String b = (Build.BRAND + " " + Build.MANUFACTURER).toLowerCase(java.util.Locale.US);
         if (b.contains("xiaomi") || b.contains("redmi") || b.contains("poco")) {
             return "小米";
         }

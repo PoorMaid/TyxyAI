@@ -73,7 +73,7 @@ public class Ui {
     }
 
     public static String list(String kw) {
-        String k = kw == null ? "" : kw.trim().toLowerCase();
+        String k = kw == null ? "" : kw.trim().toLowerCase(java.util.Locale.US);
         ArrayList<El> all = collect();
         if (all == null) {
             String d = domList(kw, 40);
@@ -89,8 +89,8 @@ public class Ui {
         ArrayList<El> els = new ArrayList<El>();
         for (int i = 0; i < all.size(); i++) {
             El e = all.get(i);
-            if (k.length() == 0 || e.text.toLowerCase().contains(k) || e.id.toLowerCase().contains(k)
-                    || e.type.toLowerCase().contains(k)) {
+            if (k.length() == 0 || e.text.toLowerCase(java.util.Locale.US).contains(k) || e.id.toLowerCase(java.util.Locale.US).contains(k)
+                    || e.type.toLowerCase(java.util.Locale.US).contains(k)) {
                 els.add(e);
             }
         }
@@ -145,7 +145,7 @@ public class Ui {
     }
 
     public static String clickText(String kw) {
-        String k = kw == null ? "" : kw.trim().toLowerCase();
+        String k = kw == null ? "" : kw.trim().toLowerCase(java.util.Locale.US);
         if (k.length() == 0) {
             return "error: 要 text=\"按钮文字\"";
         }
@@ -162,7 +162,7 @@ public class Ui {
         El unit = null;
         for (int i = 0; i < els.size(); i++) {
             El e = els.get(i);
-            String t = e.text.toLowerCase();
+            String t = e.text.toLowerCase(java.util.Locale.US);
             boolean m = t.contains(k);
             if (m && e.clickable && t.equals(k)) {
                 exact = e;
@@ -206,7 +206,7 @@ public class Ui {
     }
 
     public static String clickId(String kw, int nth) {
-        String k = kw == null ? "" : kw.trim().toLowerCase();
+        String k = kw == null ? "" : kw.trim().toLowerCase(java.util.Locale.US);
         if (k.length() == 0) {
             return "error: 要 id=\"按钮 id\"（只写最后一段，比如 btn_ok）";
         }
@@ -225,7 +225,7 @@ public class Ui {
             if (e.id.length() == 0) {
                 continue;
             }
-            if (!e.id.toLowerCase().contains(k)) {
+            if (!e.id.toLowerCase(java.util.Locale.US).contains(k)) {
                 continue;
             }
             if (e.clickable) {
@@ -253,7 +253,7 @@ public class Ui {
     }
 
     public static String clickTextNth(String kw, int nth, boolean exact) {
-        String k = kw == null ? "" : kw.trim().toLowerCase();
+        String k = kw == null ? "" : kw.trim().toLowerCase(java.util.Locale.US);
         if (k.length() == 0) {
             return "error: 要 text=\"按钮文字\"";
         }
@@ -266,7 +266,7 @@ public class Ui {
         ArrayList<El> soft = new ArrayList<El>();
         for (int i = 0; i < els.size(); i++) {
             El e = els.get(i);
-            String t = e.text.toLowerCase();
+            String t = e.text.toLowerCase(java.util.Locale.US);
             boolean m = exact ? t.equals(k) : t.contains(k);
             if (!m) {
                 continue;
@@ -469,7 +469,7 @@ public class Ui {
     }
 
     public static boolean hasId(String kw) {
-        String k = kw == null ? "" : kw.trim().toLowerCase();
+        String k = kw == null ? "" : kw.trim().toLowerCase(java.util.Locale.US);
         if (k.length() == 0) {
             return false;
         }
@@ -479,7 +479,7 @@ public class Ui {
         }
         for (int i = 0; i < els.size(); i++) {
             El e = els.get(i);
-            if (e.id.length() > 0 && e.id.toLowerCase().contains(k)) {
+            if (e.id.length() > 0 && e.id.toLowerCase(java.util.Locale.US).contains(k)) {
                 return true;
             }
         }
@@ -487,7 +487,7 @@ public class Ui {
     }
 
     public static boolean hasText(String kw, boolean exact) {
-        String k = kw == null ? "" : kw.trim().toLowerCase();
+        String k = kw == null ? "" : kw.trim().toLowerCase(java.util.Locale.US);
         if (k.length() == 0) {
             return false;
         }
@@ -497,7 +497,7 @@ public class Ui {
         }
         for (int i = 0; i < els.size(); i++) {
             El e = els.get(i);
-            String t = e.text.toLowerCase();
+            String t = e.text.toLowerCase(java.util.Locale.US);
             if (exact ? t.equals(k) : t.contains(k)) {
                 return true;
             }
@@ -510,14 +510,14 @@ public class Ui {
             return false;
         }
         String code = "(function(){try{var t=(document.body?document.body.innerText:'').toLowerCase();"
-                + "var k=" + org.json.JSONObject.quote(kw == null ? "" : kw.trim().toLowerCase()) + ";"
+                + "var k=" + org.json.JSONObject.quote(kw == null ? "" : kw.trim().toLowerCase(java.util.Locale.US)) + ";"
                 + "return " + (exact ? "t===k" : "t.indexOf(k)>=0") + "?1:0;}catch(e){return -1;}})()";
         String r = Agent.I.readJs(code, 2000);
         return r != null && r.indexOf("1") >= 0;
     }
 
     public static String longPressNth(String kw, int nth, boolean exact, int ms) {
-        String k = kw == null ? "" : kw.trim().toLowerCase();
+        String k = kw == null ? "" : kw.trim().toLowerCase(java.util.Locale.US);
         if (k.length() == 0) {
             return "error: 要 text=\"按钮文字\"";
         }
@@ -528,7 +528,7 @@ public class Ui {
         ArrayList<El> hits = new ArrayList<El>();
         for (int i = 0; i < els.size(); i++) {
             El e = els.get(i);
-            String t = e.text.toLowerCase();
+            String t = e.text.toLowerCase(java.util.Locale.US);
             boolean m = exact ? t.equals(k) : t.contains(k);
             if (m) {
                 hits.add(e);
@@ -549,7 +549,7 @@ public class Ui {
     }
 
     public static String longPressId(String idKw, int nth, int ms) {
-        String k = idKw == null ? "" : idKw.trim().toLowerCase();
+        String k = idKw == null ? "" : idKw.trim().toLowerCase(java.util.Locale.US);
         if (k.length() == 0) {
             return "error: 要 id=\"控件 id\"";
         }
@@ -560,7 +560,7 @@ public class Ui {
         ArrayList<El> hits = new ArrayList<El>();
         for (int i = 0; i < els.size(); i++) {
             El e = els.get(i);
-            if (e.id.length() > 0 && e.id.toLowerCase().contains(k)) {
+            if (e.id.length() > 0 && e.id.toLowerCase(java.util.Locale.US).contains(k)) {
                 hits.add(e);
             }
         }
@@ -579,7 +579,7 @@ public class Ui {
     }
 
     public static String longPressText(String kw, int ms) {
-        String k = kw == null ? "" : kw.trim().toLowerCase();
+        String k = kw == null ? "" : kw.trim().toLowerCase(java.util.Locale.US);
         if (k.length() == 0) {
             return "error: 要 text=\"按钮文字\"";
         }
@@ -590,9 +590,9 @@ public class Ui {
         El hit = null;
         for (int i = 0; i < els.size(); i++) {
             El e = els.get(i);
-            if (e.text.toLowerCase().contains(k)) {
+            if (e.text.toLowerCase(java.util.Locale.US).contains(k)) {
                 hit = e;
-                if (e.text.toLowerCase().equals(k)) {
+                if (e.text.toLowerCase(java.util.Locale.US).equals(k)) {
                     break;
                 }
             }

@@ -13,7 +13,7 @@ public class FilePrep {
     public static final int PART = 2800;
 
     public static String kind(String path) {
-        String p = path == null ? "" : path.toLowerCase();
+        String p = path == null ? "" : path.toLowerCase(java.util.Locale.US);
         String e = ext(p);
         if (e.matches("png|jpg|jpeg|webp|gif|bmp|heic|heif")) {
             return "image";

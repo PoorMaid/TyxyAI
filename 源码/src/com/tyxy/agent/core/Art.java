@@ -41,10 +41,10 @@ public final class Art {
     }
 
     public static S byId(String id) {
-        String k = id == null ? "" : id.trim().toLowerCase();
+        String k = id == null ? "" : id.trim().toLowerCase(java.util.Locale.US);
         S[] l = all();
         for (int i = 0; i < l.length; i++) {
-            if (l[i].id.equals(k) || l[i].name.toLowerCase().contains(k) || l[i].home.toLowerCase().contains(k)) {
+            if (l[i].id.equals(k) || l[i].name.toLowerCase(java.util.Locale.US).contains(k) || l[i].home.toLowerCase(java.util.Locale.US).contains(k)) {
                 return l[i];
             }
         }

@@ -236,7 +236,7 @@ public class ChatStore {
     }
 
     public static String[] grep(Context c, String key, String kw, int max) {
-        String k = kw == null ? "" : kw.trim().toLowerCase();
+        String k = kw == null ? "" : kw.trim().toLowerCase(java.util.Locale.US);
         if (k.length() == 0) {
             return new String[0];
         }
@@ -250,7 +250,7 @@ public class ChatStore {
             if (l == null || l.length() == 0) {
                 continue;
             }
-            if (l.toLowerCase().indexOf(k) >= 0) {
+            if (l.toLowerCase(java.util.Locale.US).indexOf(k) >= 0) {
                 out.add(l);
             }
         }

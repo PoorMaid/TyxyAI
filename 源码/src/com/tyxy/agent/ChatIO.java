@@ -733,7 +733,7 @@ public class ChatIO {
                 continue;
             }
             for (int j = 0; j < fs.length; j++) {
-                String n = fs[j].getName().toLowerCase();
+                String n = fs[j].getName().toLowerCase(java.util.Locale.US);
                 if (fs[j].isFile() && n.endsWith(".json") && n.indexOf("蜥蜴") >= 0) {
                     if (!out.contains(fs[j].getAbsolutePath())) {
                         out.add(fs[j].getAbsolutePath());

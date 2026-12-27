@@ -412,7 +412,7 @@ public class WebPackActivity extends Activity {
             }
         });
         for (File f : fs) {
-            if (!f.getName().toLowerCase().endsWith(".apk")) continue;
+            if (!f.getName().toLowerCase(java.util.Locale.US).endsWith(".apk")) continue;
             LinearLayout row = Style.card(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             TextView info = Style.label(this, f.getName() + "\n" + sizeText(f.length()), 12.5f, Style.TXT);

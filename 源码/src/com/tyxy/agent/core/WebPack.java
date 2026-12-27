@@ -114,7 +114,7 @@ public class WebPack {
             String tail = pkg.substring(pkg.lastIndexOf('.') + 1);
             outName = tail + "-" + vc + ".apk";
         }
-        if (!outName.toLowerCase().endsWith(".apk")) {
+        if (!outName.toLowerCase(java.util.Locale.US).endsWith(".apk")) {
             outName = outName + ".apk";
         }
         File out = new File(outDir, outName);
@@ -178,7 +178,7 @@ public class WebPack {
         }
         if (www.containsKey("index.html")) return "index.html";
         for (String k : www.keySet()) {
-            if (k.toLowerCase().endsWith(".html")) return k;
+            if (k.toLowerCase(java.util.Locale.US).endsWith(".html")) return k;
         }
         return "index.html";
     }

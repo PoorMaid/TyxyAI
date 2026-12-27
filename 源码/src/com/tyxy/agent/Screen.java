@@ -308,7 +308,7 @@ public class Screen {
     }
 
     public static String key(String name) {
-        String n = name == null ? "" : name.trim().toLowerCase();
+        String n = name == null ? "" : name.trim().toLowerCase(java.util.Locale.US);
         AgentService s = SVC;
         if (s != null) {
             if (n.equals("back")) {
@@ -363,7 +363,7 @@ public class Screen {
             h = dm.heightPixels;
         } catch (Throwable t) {
         }
-        String d = dir == null ? "down" : dir.trim().toLowerCase();
+        String d = dir == null ? "down" : dir.trim().toLowerCase(java.util.Locale.US);
         int ok = 0;
         for (int i = 0; i < times; i++) {
             int x1 = w / 2;
@@ -606,7 +606,7 @@ public class Screen {
         if (text == null || text.trim().length() == 0) {
             return "要指定 text";
         }
-        String d = dir == null || dir.trim().length() == 0 ? "down" : dir.trim().toLowerCase();
+        String d = dir == null || dir.trim().length() == 0 ? "down" : dir.trim().toLowerCase(java.util.Locale.US);
         if (max < 1) {
             max = 4;
         }
@@ -785,7 +785,7 @@ public class Screen {
             }
             o = new java.io.FileOutputStream(f);
             int q = quality <= 0 ? 90 : Math.min(quality, 100);
-            if (p.toLowerCase().endsWith(".png")) {
+            if (p.toLowerCase(java.util.Locale.US).endsWith(".png")) {
                 b.compress(Bitmap.CompressFormat.PNG, 100, o);
             } else {
                 b.compress(Bitmap.CompressFormat.JPEG, q, o);

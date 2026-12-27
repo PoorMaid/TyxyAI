@@ -155,7 +155,7 @@ public class Docs {
                     + "- 这些都不碰 shell，算数、看时间、看空间、改图、比文本、看 JSON、读网页正文优先用它们。";
 
     public static String section(String t) {
-        String k = t == null ? "" : t.trim().toLowerCase();
+        String k = t == null ? "" : t.trim().toLowerCase(java.util.Locale.US);
         if (k.equals("tools") || k.equals("all") || k.equals("crew") || k.equals("art") || k.equals("box")) {
             return "ALL TAGS, one line each (attribute names are literal; bodies are data):\n"
                     + "exec: ‹exec timeout=\"25\" via=\"root|shizuku|dhizuku|app\"›cmd‹/exec› one command per line, must exit by itself; ‹exec bg=\"1\"›long-running cmd‹/exec› starts it in the background, returns at once with the pid (for servers, services, logcat, sleep loops)\n"

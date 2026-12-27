@@ -100,7 +100,7 @@ public class NetKit {
     static String host(String url) {
         try {
             String h = new URL(url).getHost();
-            return h == null ? "" : h.toLowerCase();
+            return h == null ? "" : h.toLowerCase(java.util.Locale.US);
         } catch (Throwable t) {
             return "";
         }
@@ -263,7 +263,7 @@ public class NetKit {
         try {
             c = (HttpURLConnection) new URL(r.url).openConnection();
             String m = method == null || method.trim().length() == 0
-                    ? (body != null && body.length() > 0 ? "POST" : "GET") : method.trim().toUpperCase();
+                    ? (body != null && body.length() > 0 ? "POST" : "GET") : method.trim().toUpperCase(java.util.Locale.US);
             c.setRequestMethod(m);
             c.setConnectTimeout(9000);
             c.setReadTimeout(readMs <= 0 ? 15000 : readMs);
@@ -277,7 +277,7 @@ public class NetKit {
             if (ck.length() > 0) {
                 c.setRequestProperty("Cookie", ck);
             }
-            if (TOKEN.length() > 0 && !r.url.toLowerCase().contains("login")) {
+            if (TOKEN.length() > 0 && !r.url.toLowerCase(java.util.Locale.US).contains("login")) {
                 boolean has = false;
                 if (heads != null) {
                     Iterator<String> it0 = heads.keySet().iterator();
@@ -375,7 +375,7 @@ public class NetKit {
         if (body == null) {
             return false;
         }
-        String b = body.toLowerCase();
+        String b = body.toLowerCase(java.util.Locale.US);
         if (b.length() > 200000) {
             b = b.substring(0, 200000);
         }

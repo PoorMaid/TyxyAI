@@ -12,7 +12,7 @@ public class Heal {
             return null;
         }
         String c = cmd.trim();
-        String r = res == null ? "" : res.toLowerCase();
+        String r = res == null ? "" : res.toLowerCase(java.util.Locale.US);
         if (c.length() == 0 || c.length() > 4000) {
             return null;
         }

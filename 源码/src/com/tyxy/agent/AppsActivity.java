@@ -913,7 +913,7 @@ public class AppsActivity extends Activity {
 
     List<App> filter(List<App> src) {
         List<App> out = new ArrayList<App>();
-        String k = key.toLowerCase();
+        String k = key.toLowerCase(java.util.Locale.US);
         for (int i = 0; i < src.size(); i++) {
             App a = src.get(i);
             if (mode == 1 && a.sys) {
@@ -925,7 +925,7 @@ public class AppsActivity extends Activity {
             if (mode == 3 && a.enabled) {
                 continue;
             }
-            if (k.length() > 0 && !a.label.toLowerCase().contains(k) && !a.pkg.toLowerCase().contains(k)) {
+            if (k.length() > 0 && !a.label.toLowerCase(java.util.Locale.US).contains(k) && !a.pkg.toLowerCase(java.util.Locale.US).contains(k)) {
                 continue;
             }
             out.add(a);

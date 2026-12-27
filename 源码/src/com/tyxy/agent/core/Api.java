@@ -1152,7 +1152,7 @@ public final class Api {
         String[] lines = head.split("\r\n");
         String reqLine = lines.length > 0 ? lines[0] : "";
         String[] rp = reqLine.split(" ");
-        String method = rp.length > 0 ? rp[0].toUpperCase() : "GET";
+        String method = rp.length > 0 ? rp[0].toUpperCase(java.util.Locale.US) : "GET";
         String path = rp.length > 1 ? rp[1] : "/";
         String query = "";
         int qi = path.indexOf('?');
@@ -1169,7 +1169,7 @@ public final class Api {
             if (ci <= 0) {
                 continue;
             }
-            String k = ln.substring(0, ci).trim().toLowerCase();
+            String k = ln.substring(0, ci).trim().toLowerCase(java.util.Locale.US);
             String v = ln.substring(ci + 1).trim();
             if (k.equals("content-length")) {
                 try {
@@ -1178,7 +1178,7 @@ public final class Api {
                     clen = -1;
                 }
             }
-            if (k.equals("transfer-encoding") && v.toLowerCase().indexOf("chunked") >= 0) {
+            if (k.equals("transfer-encoding") && v.toLowerCase(java.util.Locale.US).indexOf("chunked") >= 0) {
                 chunked = true;
             }
             if (k.equals("authorization")) {
@@ -1228,7 +1228,7 @@ public final class Api {
         String need = c == null ? "" : key(c);
         if (need.length() > 0) {
             String got = "";
-            if (auth.toLowerCase().startsWith("bearer ")) {
+            if (auth.toLowerCase(java.util.Locale.US).startsWith("bearer ")) {
                 got = auth.substring(7).trim();
             }
             if (got.length() == 0 && query.length() > 0) {
@@ -1469,7 +1469,7 @@ public final class Api {
                         send(so, 400, "application/json", err("请求体不是合法 JSON", "bad_request"));
                         return;
                     }
-                    String d0 = bj.optString("do", "list").toLowerCase();
+                    String d0 = bj.optString("do", "list").toLowerCase(java.util.Locale.US);
                     String nm = bj.optString("name", "");
                     String r0 = "";
                     if (d0.equals("new")) {

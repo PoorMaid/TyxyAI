@@ -192,7 +192,7 @@ public class ShizukuDirect {
             if (!si.exported) {
                 continue;
             }
-            String n = si.name == null ? "" : si.name.toLowerCase();
+            String n = si.name == null ? "" : si.name.toLowerCase(java.util.Locale.US);
             if (!(n.contains("server") || n.contains("shizuku") || n.contains("service"))) {
                 continue;
             }

@@ -84,7 +84,7 @@ public class Cfg {
     }
 
     static String key(String host) {
-        String h = host == null ? "" : host.trim().toLowerCase();
+        String h = host == null ? "" : host.trim().toLowerCase(java.util.Locale.US);
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < h.length() && i < 48; i++) {
             char ch = h.charAt(i);

@@ -22,7 +22,7 @@ public class Set {
         if (v == null) {
             return false;
         }
-        String t = v.trim().toLowerCase();
+        String t = v.trim().toLowerCase(java.util.Locale.US);
         return t.equals("1") || t.equals("true") || t.equals("on") || t.equals("yes")
                 || t.equals("开") || t.equals("是") || t.equals("打开") || t.equals("启用");
     }

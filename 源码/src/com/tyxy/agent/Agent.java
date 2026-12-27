@@ -866,7 +866,7 @@ public class Agent {
                             if (k.equals("image") || k.equals("pdf")) {
                                 ArrayList<String> imgs = new ArrayList<String>();
                                 if (k.equals("image")) {
-                                    String j = p.toLowerCase().endsWith(".jpg") || p.toLowerCase().endsWith(".jpeg") ? p : FilePrep.toJpg(p);
+                                    String j = p.toLowerCase(java.util.Locale.US).endsWith(".jpg") || p.toLowerCase(java.util.Locale.US).endsWith(".jpeg") ? p : FilePrep.toJpg(p);
                                     imgs.add(j.length() > 0 ? j : p);
                                 } else {
                                     imgs.addAll(FilePrep.pdfPages(p, 5));
@@ -2163,7 +2163,7 @@ public class Agent {
         if (t.length() == 0) {
             return "";
         }
-        String l = t.toLowerCase();
+        String l = t.toLowerCase(java.util.Locale.US);
         String[] kw = {"删除", "卸载", "清空", "重置", "格式化", "退出登录", "注销", "解绑", "解约",
                 "支付", "付款", "转账", "发红包", "购买", "下单", "确认支付", "拉黑", "举报"};
         for (int i = 0; i < kw.length; i++) {
@@ -3258,7 +3258,7 @@ public class Agent {
             String k = FilePrep.kind(path);
             if (!forceText && (k.equals("image") || k.equals("pdf"))) {
                 if (k.equals("image")) {
-                    String j = path.toLowerCase().endsWith(".jpg") || path.toLowerCase().endsWith(".jpeg") ? path : FilePrep.toJpg(path);
+                    String j = path.toLowerCase(java.util.Locale.US).endsWith(".jpg") || path.toLowerCase(java.util.Locale.US).endsWith(".jpeg") ? path : FilePrep.toJpg(path);
                     if (j.length() == 0) {
                         return Tools.wrap("file", "error", "这张图解不开：" + base);
                     }
@@ -3386,7 +3386,7 @@ public class Agent {
         if (path.length() == 0) {
             return Tools.wrap("image", "error", "要给 path");
         }
-        String low = path.toLowerCase();
+        String low = path.toLowerCase(java.util.Locale.US);
         if (!(low.endsWith(".jpg") || low.endsWith(".jpeg") || low.endsWith(".png") || low.endsWith(".webp") || low.endsWith(".gif"))) {
             String j = FilePrep.toJpg(path);
             if (j.length() > 0) {

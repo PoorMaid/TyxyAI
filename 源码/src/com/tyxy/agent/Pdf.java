@@ -57,7 +57,7 @@ public class Pdf {
             String dst;
             if (out != null && out.trim().length() > 0) {
                 dst = out.trim();
-                if (!dst.toLowerCase().endsWith(".pdf")) {
+                if (!dst.toLowerCase(java.util.Locale.US).endsWith(".pdf")) {
                     dst = dst + ".pdf";
                 }
             } else if (!imgs.isEmpty()) {
@@ -162,7 +162,7 @@ public class Pdf {
     }
 
     static boolean isImg(String n) {
-        String l = n.toLowerCase();
+        String l = n.toLowerCase(java.util.Locale.US);
         return l.endsWith(".jpg") || l.endsWith(".jpeg") || l.endsWith(".png") || l.endsWith(".webp") || l.endsWith(".bmp");
     }
 

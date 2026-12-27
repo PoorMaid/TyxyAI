@@ -696,7 +696,7 @@ public class Mcp {
         if (t.length() > 4096) {
             t = t.substring(0, 4096);
         }
-        String lo = t.toLowerCase();
+        String lo = t.toLowerCase(java.util.Locale.US);
         if (lo.charAt(0) == '{' || lo.charAt(0) == '[') {
             return false;
         }
@@ -1776,7 +1776,7 @@ public class Mcp {
             int s = 0;
             if (n.equalsIgnoreCase(tool)) {
                 s = 100;
-            } else if (n.toLowerCase().indexOf(tool.toLowerCase()) >= 0 || tool.toLowerCase().indexOf(n.toLowerCase()) >= 0) {
+            } else if (n.toLowerCase(java.util.Locale.US).indexOf(tool.toLowerCase(java.util.Locale.US)) >= 0 || tool.toLowerCase(java.util.Locale.US).indexOf(n.toLowerCase(java.util.Locale.US)) >= 0) {
                 s = 60;
             } else {
                 int m = 0;
@@ -2043,7 +2043,7 @@ public class Mcp {
             }
             return "error: " + htmlMsg(ep, tried) + "\n  刚才 POST 的是 " + ep + "，正文 " + clip(p.toString(), 160);
         }
-        String low = t.toLowerCase();
+        String low = t.toLowerCase(java.util.Locale.US);
         boolean maybeKey = (low.indexOf("unknown method") >= 0 || low.indexOf("no such method") >= 0
                 || t.indexOf("方法不存在") >= 0 || t.indexOf("未知方法") >= 0 || t.indexOf("缺少") >= 0)
                 && r.code < 400;

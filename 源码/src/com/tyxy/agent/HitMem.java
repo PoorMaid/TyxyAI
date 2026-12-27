@@ -16,7 +16,7 @@ public class HitMem {
 
     static String key(String pkg, String label) {
         String p = pkg == null ? "?" : pkg.trim();
-        String l = label == null ? "" : label.trim().toLowerCase();
+        String l = label == null ? "" : label.trim().toLowerCase(java.util.Locale.US);
         if (l.length() > 24) {
             l = l.substring(0, 24);
         }

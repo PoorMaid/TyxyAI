@@ -28,7 +28,7 @@ public final class Intent {
     }
 
     public static String classify(String raw) {
-        String t = raw == null ? "" : raw.trim().toLowerCase();
+        String t = raw == null ? "" : raw.trim().toLowerCase(java.util.Locale.US);
         if (t.length() == 0) {
             return OTHER;
         }
@@ -90,7 +90,7 @@ public final class Intent {
 
     public static String ambiguity(String raw) {
         String t = raw == null ? "" : raw.trim();
-        String tl = t.toLowerCase();
+        String tl = t.toLowerCase(java.util.Locale.US);
         StringBuilder sb = new StringBuilder();
         if (t.length() == 0) {
             return "空指令";

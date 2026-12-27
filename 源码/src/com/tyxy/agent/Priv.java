@@ -339,7 +339,7 @@ public class Priv {
     }
 
     static boolean related(String p) {
-        String l = p == null ? "" : p.toLowerCase();
+        String l = p == null ? "" : p.toLowerCase(java.util.Locale.US);
         return l.contains("shizuku") || l.contains("shevery") || l.contains("dhizuku");
     }
 
@@ -385,7 +385,7 @@ public class Priv {
             java.util.List<android.content.pm.PackageInfo> all = c.getPackageManager().getInstalledPackages(0);
             for (int i = 0; i < all.size(); i++) {
                 String p = all.get(i).packageName;
-                String l = p.toLowerCase();
+                String l = p.toLowerCase(java.util.Locale.US);
                 if (l.contains("shevery") || l.contains("shizuku")) {
                     return p + " v" + all.get(i).versionName;
                 }

@@ -231,7 +231,7 @@ public class Cron {
         if (every == null) {
             return 0;
         }
-        String e = every.trim().toLowerCase();
+        String e = every.trim().toLowerCase(java.util.Locale.US);
         if (e.length() < 2) {
             return 0;
         }

@@ -672,7 +672,7 @@ public final class Git {
     }
 
     static String contentType(String name) {
-        String n = name == null ? "" : name.toLowerCase();
+        String n = name == null ? "" : name.toLowerCase(java.util.Locale.US);
         if (n.endsWith(".apk")) {
             return "application/vnd.android.package-archive";
         }

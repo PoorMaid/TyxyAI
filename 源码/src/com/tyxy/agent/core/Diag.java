@@ -31,7 +31,7 @@ public final class Diag {
     }
 
     public static String category(String res) {
-        String r = res == null ? "" : res.toLowerCase();
+        String r = res == null ? "" : res.toLowerCase(java.util.Locale.US);
         if (has(r, "permission denied") || has(r, "eacces") || has(r, "not permitted")) {
             return PERM;
         }

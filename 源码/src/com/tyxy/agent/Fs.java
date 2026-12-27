@@ -29,7 +29,7 @@ public class Fs {
             String rest = v.substring(8);
             String[] seg = rest.split("/");
             if (seg.length >= 1) {
-                String top = seg[0].toLowerCase();
+                String top = seg[0].toLowerCase(java.util.Locale.US);
                 boolean hot = top.equals("dcim") || top.equals("pictures") || top.equals("android")
                         || top.equals("download") || top.equals("music") || top.equals("movies")
                         || top.equals("documents") || top.equals("tencent") || top.equals("weixin");
@@ -46,7 +46,7 @@ public class Fs {
 
     public static String hash(String path, String text, String alg) {
         try {
-            String a = alg == null || alg.trim().length() == 0 ? "md5" : alg.trim().toLowerCase();
+            String a = alg == null || alg.trim().length() == 0 ? "md5" : alg.trim().toLowerCase(java.util.Locale.US);
             java.security.MessageDigest md = java.security.MessageDigest.getInstance(a);
             if (path != null && path.trim().length() > 0) {
                 File f = new File(path.trim());
@@ -255,10 +255,10 @@ public class Fs {
         try {
             r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
             String l;
-            String up = pattern.toLowerCase();
+            String up = pattern.toLowerCase(java.util.Locale.US);
             while ((l = r.readLine()) != null) {
                 line++;
-                if (l.toLowerCase().indexOf(up) >= 0) {
+                if (l.toLowerCase(java.util.Locale.US).indexOf(up) >= 0) {
                     if (hit < cap) {
                         String s = l.length() > 240 ? l.substring(0, 240) + "…" : l;
                         b.append(line).append(": ").append(s).append("\n");

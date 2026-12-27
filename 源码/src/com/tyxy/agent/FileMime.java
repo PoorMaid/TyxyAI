@@ -3,7 +3,7 @@ package com.tyxy.agent;
 public class FileMime {
 
     public static String of(String path) {
-        String p = path == null ? "" : path.toLowerCase();
+        String p = path == null ? "" : path.toLowerCase(java.util.Locale.US);
         int dot = p.lastIndexOf('.');
         String e = dot >= 0 ? p.substring(dot + 1) : "";
         if (e.equals("png")) {
@@ -71,7 +71,7 @@ public class FileMime {
         if (mime == null) {
             return "";
         }
-        String m = mime.toLowerCase();
+        String m = mime.toLowerCase(java.util.Locale.US);
         if (m.startsWith("image/")) {
             return "png,jpg,jpeg,webp,gif,heic,heif,bmp";
         }
