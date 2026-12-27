@@ -66,4 +66,33 @@ public class FileMime {
     public static boolean isImage(String mime) {
         return mime != null && mime.startsWith("image/");
     }
+
+    public static String mimeExt(String mime) {
+        if (mime == null) {
+            return "";
+        }
+        String m = mime.toLowerCase();
+        if (m.startsWith("image/")) {
+            return "png,jpg,jpeg,webp,gif,heic,heif,bmp";
+        }
+        if (m.startsWith("audio/")) {
+            return "mp3,m4a,wav";
+        }
+        if (m.startsWith("video/")) {
+            return "mp4,mkv,avi";
+        }
+        if (m.startsWith("text/")) {
+            return "txt,md,log,json,csv,xml,yml,yml";
+        }
+        if (m.equals("application/pdf")) {
+            return "pdf";
+        }
+        if (m.equals("application/zip")) {
+            return "zip,jar";
+        }
+        if (m.equals("application/vnd.android.package-archive")) {
+            return "apk";
+        }
+        return "";
+    }
 }

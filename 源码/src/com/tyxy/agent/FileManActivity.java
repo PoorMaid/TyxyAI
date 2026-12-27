@@ -78,8 +78,13 @@ public class FileManActivity extends Activity {
         if (pick == null) pick = "";
         pickFilter = it.getStringExtra("filter");
         if (pickFilter == null) pickFilter = "";
+        String mime = it.getType();
+        if (pickFilter.length() == 0 && mime != null && !mime.equals("*/*")) {
+            pickFilter = FileMime.mimeExt(mime);
+        }
         String act = it.getAction();
-        if (Intent.ACTION_GET_CONTENT.equals(act) || Intent.ACTION_OPEN_DOCUMENT.equals(act)) {
+        if (Intent.ACTION_GET_CONTENT.equals(act) || Intent.ACTION_OPEN_DOCUMENT.equals(act)
+                || Intent.ACTION_PICK.equals(act)) {
             if (pick.length() == 0) pick = "file";
         }
 
@@ -581,8 +586,7 @@ public class FileManActivity extends Activity {
         for (File f : all) {
             String nm = f.getName().toLowerCase(Locale.ROOT);
             if (key.length() > 0 && !nm.contains(key.toLowerCase(Locale.ROOT))) continue;
-            if (pick.equals("file") && f.isDirectory()) continue;
-            if (pickFilter.length() > 0 && f.isFile() && !extOk(f.getName(), pickFilter)) continue;
+            if (f.isFile() && pickFilter.length() > 0 && !extOk(f.getName(), pickFilter)) continue;
             items.add(new Item(f, f.isDirectory()));
         }
     }
@@ -983,17 +987,22 @@ public class FileManActivity extends Activity {
     }
 
     void deliverFile(File f) {
+        android.net.Uri u = FileProv.uriOf(f.getAbsolutePath());
         Intent data = new Intent();
+        data.setData(u);
+        data.putExtra(android.content.Intent.EXTRA_STREAM, u);
         data.putExtra("path", f.getAbsolutePath());
-        data.putExtra("uri", FileProv.uriOf(f.getAbsolutePath()).toString());
+        data.putExtra("uri", u.toString());
         setResult(RESULT_OK, data);
         finish();
     }
 
     void deliverDir(File d) {
+        android.net.Uri u = FileProv.uriOf(d.getAbsolutePath());
         Intent data = new Intent();
+        data.setData(u);
         data.putExtra("path", d.getAbsolutePath());
-        data.putExtra("uri", FileProv.uriOf(d.getAbsolutePath()).toString());
+        data.putExtra("uri", u.toString());
         setResult(RESULT_OK, data);
         finish();
     }
