@@ -356,7 +356,10 @@ public class MainActivity extends Activity {
         webBack.setVisibility(View.GONE);
         webBack.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 backToChat();
+                } catch (Throwable t) {
+                }
             }
         });
         FrameLayout.LayoutParams wblp = new FrameLayout.LayoutParams(-2, -2);
@@ -422,9 +425,12 @@ public class MainActivity extends Activity {
         try {
             rikka.shizuku.Shizuku.addRequestPermissionResultListener(new rikka.shizuku.Shizuku.OnRequestPermissionResultListener() {
                 public void onRequestPermissionResult(int code, int grant) {
-                    boolean ok = grant == android.content.pm.PackageManager.PERMISSION_GRANTED;
-                    appendLog("Shizuku 授权结果：" + (ok ? "已允许" : "被拒绝 code=" + grant));
-                    chatAdd("系统", "Shizuku 授权" + (ok ? "成功，命令会走 shell 级" : "被拒绝"));
+                    try {
+                        boolean ok = grant == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                        appendLog("Shizuku 授权结果：" + (ok ? "已允许" : "被拒绝 code=" + grant));
+                        chatAdd("系统", "Shizuku 授权" + (ok ? "成功，命令会走 shell 级" : "被拒绝"));
+                    } catch (Throwable t) {
+                    }
                 }
             });
         } catch (Throwable t) {
@@ -433,7 +439,10 @@ public class MainActivity extends Activity {
         try {
             rikka.shizuku.Shizuku.addBinderReceivedListenerSticky(new rikka.shizuku.Shizuku.OnBinderReceivedListener() {
                 public void onBinderReceived() {
-                    appendLog("Shizuku binder 已连接");
+                    try {
+                        appendLog("Shizuku binder 已连接");
+                    } catch (Throwable t) {
+                    }
                 }
             });
             rikka.shizuku.Shizuku.addBinderDeadListener(new rikka.shizuku.Shizuku.OnBinderDeadListener() {
@@ -472,6 +481,7 @@ public class MainActivity extends Activity {
                 final boolean r = Exec.hasRoot();
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         appendLog("启动完成 · " + Perm.describe(MainActivity.this));
                         appendLog(firstRunTip());
                         if (!r) {
@@ -482,6 +492,8 @@ public class MainActivity extends Activity {
                         }
                         if (!Perm.allFiles(MainActivity.this)) {
                             appendLog("存储只有应用内权限：点「存储」给「所有文件访问」，否则 /sdcard 读写会失败");
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -961,6 +973,7 @@ public class MainActivity extends Activity {
         Sheet.list(this, "窗口（" + n + " 个）", "点一个切过去；现在在第 " + (tc + 1) + " 个。长按顶栏的「▤」也能直接开新窗口", items,
                 new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         d.dismiss();
                         if (w >= 0 && w < n) {
                             webTabItemMenu(w);
@@ -976,6 +989,8 @@ public class MainActivity extends Activity {
                                 }
                             }
                             tabShow(tabViews.indexOf(keep));
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -994,16 +1009,19 @@ public class MainActivity extends Activity {
     void webHomeEdit() {
         askText("设为主页", com.tyxy.agent.core.BrowserPref.home(this), new TextCb() {
             public void on(String s) {
-                String u = s == null ? "" : s.trim();
-                if (u.length() == 0) {
-                    toastMsg("主页没改");
-                    return;
+                try {
+                    String u = s == null ? "" : s.trim();
+                    if (u.length() == 0) {
+                        toastMsg("主页没改");
+                        return;
+                    }
+                    if (u.indexOf("://") < 0) {
+                        u = "https://" + u;
+                    }
+                    com.tyxy.agent.core.BrowserPref.setHome(MainActivity.this, u);
+                    toastMsg("主页已设为 " + shortUrl(u));
+                } catch (Throwable t) {
                 }
-                if (u.indexOf("://") < 0) {
-                    u = "https://" + u;
-                }
-                com.tyxy.agent.core.BrowserPref.setHome(MainActivity.this, u);
-                toastMsg("主页已设为 " + shortUrl(u));
             }
         });
     }
@@ -1021,8 +1039,11 @@ public class MainActivity extends Activity {
         }
         Sheet.list(this, "搜索引擎", "地址栏打关键词时用所选引擎搜索", items, curIdx, new Sheet.Cb() {
             public void on(int i) {
-                com.tyxy.agent.core.BrowserPref.setEngine(MainActivity.this, es[i][0]);
-                toastMsg("搜索引擎：" + es[i][1]);
+                try {
+                    com.tyxy.agent.core.BrowserPref.setEngine(MainActivity.this, es[i][0]);
+                    toastMsg("搜索引擎：" + es[i][1]);
+                } catch (Throwable t) {
+                }
             }
         });
     }
@@ -1037,11 +1058,14 @@ public class MainActivity extends Activity {
                         "(function(){try{return Tyxy.pageText(4000)}catch(e){return 'err:'+e}})()", 9000));
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         if (t == null || t.length() == 0 || t.startsWith("err:")) {
                             toastMsg("读不到这一页的正文");
                             return;
                         }
                         toastMsg(Sys.say(t));
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -1095,10 +1119,13 @@ public class MainActivity extends Activity {
         Sheet.list(this, "地址栏候选", "历史与书签，点一条直达", show.toArray(new String[0]),
                 new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (w < 0 || w >= rows.size()) {
                             return;
                         }
                         webNav(rows.get(w)[1]);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
     }
@@ -1157,10 +1184,13 @@ public class MainActivity extends Activity {
         Sheet.list(this, "下载管理", "点一条打开操作", show.toArray(new String[0]),
                 new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (w < 0 || w >= rows.size()) {
                             return;
                         }
                         webDlItemMenu(rows.get(w));
+                        } catch (Throwable t) {
+                        }
                     }
                 });
     }
@@ -1330,9 +1360,12 @@ public class MainActivity extends Activity {
                 try {
                     v.evaluateJavascript(code, new ValueCallback<String>() {
                         public void onReceiveValue(String val) {
-                            box[0] = val;
-                            synchronized (lock) {
-                                lock.notifyAll();
+                            try {
+                                box[0] = val;
+                                synchronized (lock) {
+                                    lock.notifyAll();
+                                }
+                            } catch (Throwable t) {
                             }
                         }
                     });
@@ -1385,7 +1418,11 @@ public class MainActivity extends Activity {
         hookDownload(v);
         v.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View x) {
-                return webLongClick(v);
+                try {
+                    return webLongClick(v);
+                } catch (Throwable t) {
+                    return false;
+                }
             }
         });
         v.setWebViewClient(new WebViewClient() {
@@ -1457,10 +1494,13 @@ public class MainActivity extends Activity {
                 appendLog("窗口 " + (ti + 1) + " 的渲染进程没了，关掉它，别的窗口不受影响");
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         if (ti >= 0 && tabViews.size() > 1) {
                             tabClose(ti);
                         } else {
                             rebuildBrowser(++bwGen);
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -1479,8 +1519,11 @@ public class MainActivity extends Activity {
             }
 
             public void onProgressChanged(WebView view, int p) {
-                if (webInfo != null && p < 100) {
-                    webInfo.setText("加载中…" + p + "%");
+                try {
+                    if (webInfo != null && p < 100) {
+                        webInfo.setText("加载中…" + p + "%");
+                    }
+                } catch (Throwable t) {
                 }
             }
 
@@ -1648,7 +1691,10 @@ public class MainActivity extends Activity {
         TextView close = webBtn("×", 34);
         close.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 setWebLayer(false);
+                } catch (Throwable t) {
+                }
             }
         });
         webBackBtn = webBtn("◀", 30);
@@ -1667,8 +1713,12 @@ public class MainActivity extends Activity {
         });
         webBackBtn.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View v) {
-                webHisDlg();
-                return true;
+                try {
+                    webHisDlg();
+                    return true;
+                } catch (Throwable t) {
+                    return false;
+                }
             }
         });
         webFwdBtn = webBtn("▶", 30);
@@ -1697,8 +1747,12 @@ public class MainActivity extends Activity {
         webAddr.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
         webAddr.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent e) {
-                webNav(webAddr.getText().toString());
-                return true;
+                try {
+                    webNav(webAddr.getText().toString());
+                    return true;
+                } catch (Throwable t) {
+                    return true;
+                }
             }
         });
         webAddr.setFocusable(true);
@@ -1720,10 +1774,14 @@ public class MainActivity extends Activity {
         });
         webAddr.setOnLongClickListener(new android.view.View.OnLongClickListener() {
             public boolean onLongClick(View v) {
-                String u = webUrlNow.length() > 0 ? webUrlNow : webAddr.getText().toString();
-                copy(u);
-                toastMsg("地址已复制");
-                return true;
+                try {
+                    String u = webUrlNow.length() > 0 ? webUrlNow : webAddr.getText().toString();
+                    copy(u);
+                    toastMsg("地址已复制");
+                    return true;
+                } catch (Throwable t) {
+                    return false;
+                }
             }
         });
         webGoBtn = webBtn("⟳", 30);
@@ -1752,7 +1810,10 @@ public class MainActivity extends Activity {
         TextView more = webBtn("⋯", 30);
         more.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 webMenu();
+                } catch (Throwable t) {
+                }
             }
         });
 
@@ -1777,13 +1838,20 @@ public class MainActivity extends Activity {
         webTabsBtn.setTextColor(0xFFCFE9DF);
         webTabsBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 webTabsDlg();
+                } catch (Throwable t) {
+                }
             }
         });
         webTabsBtn.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View v) {
-                tabNew(com.tyxy.agent.core.BrowserPref.home(MainActivity.this), true);
-                return true;
+                try {
+                    tabNew(com.tyxy.agent.core.BrowserPref.home(MainActivity.this), true);
+                    return true;
+                } catch (Throwable t) {
+                    return false;
+                }
             }
         });
         row.addView(webTabsBtn, new LinearLayout.LayoutParams(dp(30), dp(38)));
@@ -1791,7 +1859,10 @@ public class MainActivity extends Activity {
 
         webInfo.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 webTouchDlg();
+                } catch (Throwable t) {
+                }
             }
         });
         webBar.addView(row, new LinearLayout.LayoutParams(-1, dp(38)));
@@ -1834,7 +1905,10 @@ public class MainActivity extends Activity {
         webAiTag.setBackground(tagBg);
         webAiTag.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 webAiMenu();
+                } catch (Throwable t) {
+                }
             }
         });
         webAsk = new EditText(this);
@@ -1866,8 +1940,12 @@ public class MainActivity extends Activity {
         });
         webAsk.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent e) {
-                webAiSend();
-                return true;
+                try {
+                    webAiSend();
+                    return true;
+                } catch (Throwable t) {
+                    return true;
+                }
             }
         });
         TextView wsend = webBtn("发", 34);
@@ -1875,7 +1953,10 @@ public class MainActivity extends Activity {
         wsend.setTextColor(ACC);
         wsend.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 webAiSend();
+                } catch (Throwable t) {
+                }
             }
         });
         LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(0, dp(36));
@@ -1903,9 +1984,12 @@ public class MainActivity extends Activity {
         webAns.setVisibility(View.GONE);
         webAns.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 String s0 = webAns.getText().toString();
                 if (s0.length() > 0) {
                     Sheet.info(MainActivity.this, "AI 回话", s0);
+                }
+                } catch (Throwable t) {
                 }
             }
         });
@@ -1972,7 +2056,10 @@ public class MainActivity extends Activity {
         TextView back = Style.button(this, "返回对话", false);
         back.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 setWebLayer(false);
+                } catch (Throwable t) {
+                }
             }
         });
         bar.addView(retry, Style.lpw(0, -2, 0, 0, dp(8), 0, 1f));
@@ -2099,6 +2186,7 @@ public class MainActivity extends Activity {
         final boolean fs = show;
         runOnUiThread(new Runnable() {
             public void run() {
+                try {
                 buildWebLayer();
                 if (fs) {
                     setWebLayer(true);
@@ -2111,6 +2199,8 @@ public class MainActivity extends Activity {
                     }
                 } catch (Throwable t) {
                     appendLog("浏览页打开失败：" + t);
+                }
+                } catch (Throwable t) {
                 }
             }
         });
@@ -2144,6 +2234,7 @@ public class MainActivity extends Activity {
                 .setView(et)
                 .setPositiveButton("打开", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         String q = et.getText().toString().trim();
                         if (q.length() == 0) {
                             return;
@@ -2153,6 +2244,8 @@ public class MainActivity extends Activity {
                             q = likeUrl ? ("https://" + q) : com.tyxy.agent.core.BrowserPref.engineUrl(MainActivity.this, q);
                         }
                         openBrowser(q, true);
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -2188,7 +2281,10 @@ public class MainActivity extends Activity {
                                 final String rr = r == null ? "找不了（脚本没挂上？先点「重新挂脚本」）" : r;
                                 runOnUiThread(new Runnable() {
                                     public void run() {
+                                        try {
                                         webAnsShow(rr);
+                                        } catch (Throwable t) {
+                                        }
                                     }
                                 });
                             }
@@ -2213,6 +2309,7 @@ public class MainActivity extends Activity {
                 final String t = t0 == null ? "" : t0;
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         if (t.length() < 20) {
                             webAnsShow("正文太短或读不到，先「重新挂脚本」再试");
                             return;
@@ -2221,6 +2318,8 @@ public class MainActivity extends Activity {
                         saveText("webtext", head + t);
                         webAnsShow("正文已准备保存（" + t.length() + " 字）");
                         webNote("正文存成 txt（" + t.length() + " 字）");
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -2255,6 +2354,7 @@ public class MainActivity extends Activity {
         Sheet.list(this, "浏览页历史", "最近 " + us.size() + " 条，点一条直接打开", show.toArray(new String[0]),
                 new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (w == us.size()) {
                             Cfg.webHisSet(MainActivity.this, "");
                             toastMsg("历史已清空");
@@ -2266,6 +2366,8 @@ public class MainActivity extends Activity {
                         String u = us.get(w);
                         setWebLayer(true);
                         webNav(u);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
     }
@@ -2429,10 +2531,13 @@ public class MainActivity extends Activity {
         Sheet.list(this, "书签", "按分组归类，点一条进入操作", show.toArray(new String[0]),
                 new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (w < 0 || w >= ordered.size()) {
                             return;
                         }
                         webBookmarkItemMenu(ordered.get(w)[0], ordered.get(w)[1], ordered.get(w)[2]);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
     }
@@ -2490,6 +2595,7 @@ public class MainActivity extends Activity {
         Sheet.list(this, "移动到分组", "选已有分组，或选最后一项新建", groups.toArray(new String[0]),
                 new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (w < 0 || w >= groups.size()) {
                             return;
                         }
@@ -2508,6 +2614,8 @@ public class MainActivity extends Activity {
                         } else {
                             com.tyxy.agent.core.BrowserPref.setBookGroup(MainActivity.this, url, g);
                             toastMsg("已移入「" + g + "」");
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -2670,10 +2778,13 @@ public class MainActivity extends Activity {
                         Sheet.list(MainActivity.this, "页面媒体", "点一条下载或复制地址，受防盗链限制可能取不到", items,
                                 new DialogInterface.OnClickListener() {
                                     public void onClick(DialogInterface d, int w) {
+                                        try {
                                         if (w < 0 || w >= rows.size()) {
                                             return;
                                         }
                                         mediaItemMenu(rows.get(w)[0], rows.get(w)[1]);
+                                        } catch (Throwable t) {
+                                        }
                                     }
                                 });
                     }
@@ -2985,8 +3096,11 @@ public class MainActivity extends Activity {
                 final String rep = rescueBuild();
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         chatAdd("系统", "急救结果：\n" + rep);
                         toastMsg("急救完成");
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -3029,16 +3143,22 @@ public class MainActivity extends Activity {
                 .setView(box)
                 .setPositiveButton("存下来", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         Cfg.junkWordsSet(MainActivity.this, et.getText().toString());
                         inject();
                         toastMsg("存好了，脚本已重挂，当前页立刻按新词清场");
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNeutralButton("清空", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         Cfg.junkWordsSet(MainActivity.this, "");
                         inject();
                         toastMsg("已清空，只用内置词");
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -3056,10 +3176,13 @@ public class MainActivity extends Activity {
                 final String rep = webDiagBuild();
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         webAnsShow("诊断完成，点这条看全文");
                         chatAdd("系统", "浏览器诊断：\n" + rep);
                         Sheet.info(MainActivity.this, "浏览器诊断", rep);
                         webNote("全项诊断完成");
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -3078,11 +3201,14 @@ public class MainActivity extends Activity {
                 final String t = t0 == null ? "" : t0;
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         if (t.length() == 0) {
                             webAnsShow("读不到正文。先点「重新挂脚本」，或等页面渲染完");
                             return;
                         }
                         Sheet.info(MainActivity.this, "这一页的正文（" + t.length() + " 字）", t);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -3106,7 +3232,10 @@ public class MainActivity extends Activity {
                     final String bad = t == null ? "读不到正文" : t;
                     runOnUiThread(new Runnable() {
                         public void run() {
+                            try {
                             webAnsShow("阅读模式失败：" + bad);
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                     return;
@@ -3116,8 +3245,11 @@ public class MainActivity extends Activity {
                 final String okk = "阅读模式已盖在页面上（" + t.length() + " 字）";
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         webAnsShow(okk);
                         webNote(okk);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -3143,9 +3275,12 @@ public class MainActivity extends Activity {
         Sheet.list(this, "常用站", "点一个直接在浏览页打开，书签排在最前，跟对话站点互不影响", items,
                 new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         d.dismiss();
                         if (w >= 0 && w < links.size()) {
                             openBrowser(links.get(w), true);
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -3183,9 +3318,12 @@ public class MainActivity extends Activity {
                 final String rep = sb.toString();
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         webAnsShow(rep);
                         chatAdd("系统", "浏览页体检：\n" + rep);
                         webNote("体检完成");
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -3211,20 +3349,29 @@ public class MainActivity extends Activity {
         TextView ok = sheetBtn("执行");
         ok.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 String c = code.getText().toString();
                 webRunJs(c);
+                } catch (Throwable t) {
+                }
             }
         });
         TextView pg = sheetBtn("读正文");
         pg.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 code.setText("return Tyxy.pageText(2000);");
+                } catch (Throwable t) {
+                }
             }
         });
         TextView lk = sheetBtn("列链接");
         lk.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 code.setText("return Tyxy.pageLinks(40);");
+                } catch (Throwable t) {
+                }
             }
         });
         LinearLayout acts = new LinearLayout(this);
@@ -3259,12 +3406,15 @@ public class MainActivity extends Activity {
                         "(function(){try{" + c + "\n}catch(e){return 'err:'+e}})()", 9000));
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         String t = r == null ? "读不到（页面可能还没挂上脚本，用「重挂」再来一次）" : r;
                         if (t.length() > 3000) {
                             t = t.substring(0, 3000) + "…";
                         }
                         webAnsShow(t);
                         chatAdd("系统", "浏览页脚本结果：\n" + t);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -3317,6 +3467,7 @@ public class MainActivity extends Activity {
         Sheet.list(this, "让 AI 看这一页", "它会在后台读、点、填、打字，你可以继续看页面", items,
                 new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         String[] qs = new String[]{
                                 "先读这一页，用三五句话说清它是什么、关键信息有哪些，再告诉我下一步能干什么。",
                                 "把这一页翻译成中文：先 page do=\"trans\" 取正文，翻好后用 page do=\"overlay\" 把译文贴回页面上，标题写「中文译文」。",
@@ -3328,6 +3479,8 @@ public class MainActivity extends Activity {
                         if (w >= 0 && w < qs.length) {
                             webAsk.setText(qs[w]);
                             webAiSend();
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -3390,8 +3543,11 @@ public class MainActivity extends Activity {
                 final String msg = sb.toString();
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         sendQuick(msg);
                         webAnsWatch();
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -3513,7 +3669,10 @@ public class MainActivity extends Activity {
                             "(function(){try{return Tyxy.pageTitle()+String.fromCharCode(10)+Tyxy.pageText(5000)}catch(e){return 'err:'+e}})()", 9000));
                     runOnUiThread(new Runnable() {
                         public void run() {
+                            try {
                             chatAdd("系统", "浏览页正文（" + shortUrl(u0) + "）：\n" + (t == null ? "读不到" : t));
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                 }
@@ -3782,6 +3941,7 @@ public class MainActivity extends Activity {
                 }
                 view.postDelayed(new Runnable() {
                     public void run() {
+                        try {
                         if (wv == null || Agent.I == null || !Agent.I.running) {
                             return;
                         }
@@ -3789,12 +3949,17 @@ public class MainActivity extends Activity {
                             wv.evaluateJavascript("(function(){try{var p=window.Tyxy?window.Tyxy.probe():null;if(!p)return 'noscript';return (p.input?'in':'no')+'|'+(p.cand?p.cand.length:0);}catch(e){return 'e';}})()",
                                     new ValueCallback<String>() {
                                         public void onReceiveValue(String v) {
-                                            String r = v == null ? "" : v.replace("\"", "");
-                                            if (r.startsWith("no|")) {
-                                                appendLog("这个页面没找到输入框（可能停在列表页，或这个站点结构不一样）：点右上「网页」看一眼");
+                                            try {
+                                                String r = v == null ? "" : v.replace("\"", "");
+                                                if (r.startsWith("no|")) {
+                                                    appendLog("这个页面没找到输入框（可能停在列表页，或这个站点结构不一样）：点右上「网页」看一眼");
+                                                }
+                                            } catch (Throwable t) {
                                             }
                                         }
                                     });
+                        } catch (Throwable t) {
+                        }
                         } catch (Throwable t) {
                         }
                     }
@@ -3803,6 +3968,7 @@ public class MainActivity extends Activity {
                     final WebView self = view;
                     view.postDelayed(new Runnable() {
                         public void run() {
+                            try {
                             if (wv == null || wv != self) {
                                 return;
                             }
@@ -3811,17 +3977,22 @@ public class MainActivity extends Activity {
                                         + "return /对话不存在|会话不存在|该对话已被删除|找不到该对话|Conversation not found/.test(t)?'gone':'';}"
                                         + "catch(e){return '';}})()", new android.webkit.ValueCallback<String>() {
                                     public void onReceiveValue(String v) {
-                                        if (v != null && v.contains("gone")) {
-                                            appendLog("这个会话在网页里已经不存在了（可能被删），退回首页重开一个");
-                                            forgetChatUrl();
-                                            chatAdd("系统", "这个对话在网页里已经没了（可能被删或过期），我退回首页给你开了新的。"
-                                                    + "这边的记录一条没删；想接着干就换到能用的站点，再用「接力给这一站」把记录带过去。");
-                                            if (wv != null) {
-                                                wv.loadUrl(Site.home(MainActivity.this));
+                                        try {
+                                            if (v != null && v.contains("gone")) {
+                                                appendLog("这个会话在网页里已经不存在了（可能被删），退回首页重开一个");
+                                                forgetChatUrl();
+                                                chatAdd("系统", "这个对话在网页里已经没了（可能被删或过期），我退回首页给你开了新的。"
+                                                        + "这边的记录一条没删；想接着干就换到能用的站点，再用「接力给这一站」把记录带过去。");
+                                                if (wv != null) {
+                                                    wv.loadUrl(Site.home(MainActivity.this));
+                                                }
                                             }
+                                        } catch (Throwable t) {
                                         }
                                     }
                                 });
+                            } catch (Throwable t) {
+                            }
                             } catch (Throwable t) {
                             }
                         }
@@ -4130,10 +4301,13 @@ public class MainActivity extends Activity {
             }
             wv.evaluateJavascript("!!window.Tyxy", new ValueCallback<String>() {
                 public void onReceiveValue(String v) {
-                    boolean alive = v != null && v.contains("true");
-                    if (!alive && lastUrl.contains("deepseek")) {
-                        appendLog("页面脚本不见了，重新注入");
-                        inject();
+                    try {
+                        boolean alive = v != null && v.contains("true");
+                        if (!alive && lastUrl.contains("deepseek")) {
+                            appendLog("页面脚本不见了，重新注入");
+                            inject();
+                        }
+                    } catch (Throwable t) {
                     }
                 }
             });
@@ -4178,7 +4352,10 @@ public class MainActivity extends Activity {
         head.addView(statusView, new LinearLayout.LayoutParams(0, -2, 1));
         head.addView(btn("收起", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 togglePanel();
+                } catch (Throwable t) {
+                }
             }
         }));
         p.addView(head, new LinearLayout.LayoutParams(-1, dp(34)));
@@ -4203,18 +4380,27 @@ public class MainActivity extends Activity {
         r1.setOrientation(LinearLayout.HORIZONTAL);
         r1.addView(btn("开始代理", ACC, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 startAgent();
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         r1.addView(btn("停止", 0xFFE05555, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 stopAgent();
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         r1.addView(btn("清空", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 logView.setText("");
                 logBuf.setLength(0);
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         p.addView(r1, new LinearLayout.LayoutParams(-1, dp(36)));
@@ -4223,13 +4409,19 @@ public class MainActivity extends Activity {
         r2.setOrientation(LinearLayout.HORIZONTAL);
         r2.addView(btn("说明书", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 Agent.I.send(Agent.prompt());
                 appendLog("已重发说明书");
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         r2.addView(btn("存储", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 Perm.ask(MainActivity.this);
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         r2.addView(btn("无障碍", SUB, new View.OnClickListener() {
@@ -4243,7 +4435,10 @@ public class MainActivity extends Activity {
         }), lp(1));
         r2.addView(btn("设置", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 settingsPage();
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         p.addView(r2, new LinearLayout.LayoutParams(-1, dp(36)));
@@ -4252,30 +4447,45 @@ public class MainActivity extends Activity {
         r3.setOrientation(LinearLayout.HORIZONTAL);
         r3.addView(btn("重载", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 Manual.clear(MainActivity.this);
                 wv.reload();
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         r3.addView(btn("新对话", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 forgetChatUrl();
                 wv.loadUrl(Site.home(MainActivity.this));
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         r3.addView(btn("步骤", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 stepsDlg();
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         r3.addView(btn("诊断", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 diagnoseDlg();
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         r3.addView(btn("上次任务", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 togglePanel();
                 resumeDlg();
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         p.addView(r3, new LinearLayout.LayoutParams(-1, dp(36)));
@@ -4284,17 +4494,26 @@ public class MainActivity extends Activity {
         r4.setOrientation(LinearLayout.HORIZONTAL);
         r4.addView(btn("截屏授权", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 askCapture();
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         r4.addView(btn("导出日志", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 saveText("tyxy-log", "蜥蜴AI " + version() + "\n" + Perm.describe(MainActivity.this) + "\n" + logBuf.toString());
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         r4.addView(btn("收起面板", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 togglePanel();
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         p.addView(r4, new LinearLayout.LayoutParams(-1, dp(36)));
@@ -4303,39 +4522,57 @@ public class MainActivity extends Activity {
         r5.setOrientation(LinearLayout.HORIZONTAL);
         r5.addView(btn("对话", ACC, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 showWeb(false);
                 if (open) {
                     togglePanel();
+                }
+                } catch (Throwable t) {
                 }
             }
         }), lp(1));
         r5.addView(btn("网页", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 showWeb(true);
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         r5.addView(btn("浏览", ACC, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 if (bw == null || webUrlNow.length() == 0) {
                     webAskUrl();
                 } else {
                     setWebLayer(true);
                 }
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         r5.addView(btn("诊断页", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 webDiagDlg();
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         r5.addView(btn("授权", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 permDlg();
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         r5.addView(btn("收起", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 togglePanel();
+                } catch (Throwable t) {
+                }
             }
         }), lp(1));
         p.addView(r5, new LinearLayout.LayoutParams(-1, dp(36)));
@@ -4358,14 +4595,21 @@ public class MainActivity extends Activity {
         panelInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND);
         panelInput.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent e) {
-                panelSend();
-                return true;
+                try {
+                    panelSend();
+                    return true;
+                } catch (Throwable t) {
+                    return true;
+                }
             }
         });
         r6.addView(panelInput, new LinearLayout.LayoutParams(0, dp(40), 1f));
         r6.addView(btn("发送", ACC, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 panelSend();
+                } catch (Throwable t) {
+                }
             }
         }), new LinearLayout.LayoutParams(dp(62), dp(40)));
         LinearLayout.LayoutParams r6lp = new LinearLayout.LayoutParams(-1, dp(46));
@@ -4430,6 +4674,7 @@ public class MainActivity extends Activity {
         chatAdd("系统", "上次运行崩过一次，原因已记录。若仍复现，可复制后在关于页通过反馈邮箱联系作者。");
         Sheet.list(this, "上次闪退了", "记录在 " + Crash.path(this), new String[]{"看完整堆栈", "复制后反馈作者", "清掉这条记录"}, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
+                try {
                 if (w == 0) {
                     sheetDlg("上次崩溃记录", cl);
                 } else if (w == 1) {
@@ -4438,6 +4683,8 @@ public class MainActivity extends Activity {
                 } else {
                     Crash.clearLog(MainActivity.this);
                     Toast.makeText(MainActivity.this, "已清掉", Toast.LENGTH_SHORT).show();
+                }
+                } catch (Throwable t) {
                 }
             }
         });
@@ -4508,7 +4755,10 @@ public class MainActivity extends Activity {
                 public void onReceiveValue(final String v) {
                     runOnUiThread(new Runnable() {
                         public void run() {
+                            try {
                             Sheet.info(MainActivity.this, "分享守卫", plain(v));
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                 }
@@ -4546,7 +4796,10 @@ public class MainActivity extends Activity {
         statusDot.setMaxWidth(dp(64));
         statusDot.setOnClickListener(new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 selfCheck();
+                } catch (Throwable t) {
+                }
             }
         });
         head.addView(statusDot, new LinearLayout.LayoutParams(-2, -2));
@@ -4558,13 +4811,20 @@ public class MainActivity extends Activity {
         acts.addView(healthDot(), hlp);
         TextView mnu = btn("≡", SUB, new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 headMenu();
+                } catch (Throwable t) {
+                }
             }
         });
         mnu.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View x) {
-                settingsPage();
-                return true;
+                try {
+                    settingsPage();
+                    return true;
+                } catch (Throwable t) {
+                    return false;
+                }
             }
         });
         acts.addView(mnu, sizePx(40, 34));
@@ -4596,7 +4856,10 @@ public class MainActivity extends Activity {
         chatWrap.addView(downBtn, dlp);
         downBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 chatScroll.fullScroll(ScrollView.FOCUS_DOWN);
+                } catch (Throwable t) {
+                }
             }
         });
         jumpBar = new ChatJumpView(this);
@@ -4609,6 +4872,7 @@ public class MainActivity extends Activity {
         jumpBar.setVisibility(View.GONE);
         chatScroll.setOnScrollChangeListener(new View.OnScrollChangeListener() {
             public void onScrollChange(View v0, int sx, int sy, int osx, int osy) {
+                try {
                 if (chatScroll.getChildAt(0) == null) {
                     return;
                 }
@@ -4642,20 +4906,26 @@ public class MainActivity extends Activity {
                     chatMoved = false;
                     flowGoDn();
                 }
+                } catch (Throwable t) {
+                }
             }
         });
         chatScroll.setOnTouchListener(new View.OnTouchListener() {
             public boolean onTouch(View v0, android.view.MotionEvent e0) {
-                int a0 = e0.getActionMasked();
-                if (a0 == android.view.MotionEvent.ACTION_DOWN) {
-                    chatDrag = true;
-                    chatMoved = false;
-                } else if (a0 == android.view.MotionEvent.ACTION_MOVE) {
-                    chatMoved = true;
-                } else if (a0 == android.view.MotionEvent.ACTION_UP || a0 == android.view.MotionEvent.ACTION_CANCEL) {
-                    chatDrag = false;
+                try {
+                    int a0 = e0.getActionMasked();
+                    if (a0 == android.view.MotionEvent.ACTION_DOWN) {
+                        chatDrag = true;
+                        chatMoved = false;
+                    } else if (a0 == android.view.MotionEvent.ACTION_MOVE) {
+                        chatMoved = true;
+                    } else if (a0 == android.view.MotionEvent.ACTION_UP || a0 == android.view.MotionEvent.ACTION_CANCEL) {
+                        chatDrag = false;
+                    }
+                    return false;
+                } catch (Throwable t) {
+                    return false;
                 }
-                return false;
             }
         });
 
@@ -4695,11 +4965,15 @@ public class MainActivity extends Activity {
         stepBox = dbox;
         dclose.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 setDrawer(false);
+                } catch (Throwable t) {
+                }
             }
         });
         dcopy.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 ArrayList<Agent.Step> ls = Agent.I == null ? new ArrayList<Agent.Step>() : Agent.I.snapshot();
                 StringBuilder sb = new StringBuilder();
                 String pl = TaskStore.plan(MainActivity.this);
@@ -4713,6 +4987,8 @@ public class MainActivity extends Activity {
                 }
                 clipSet(sb.toString());
                 Toast.makeText(MainActivity.this, "步骤已复制", Toast.LENGTH_SHORT).show();
+                } catch (Throwable t) {
+                }
             }
         });
         final TextView bar = new TextView(this);
@@ -4728,8 +5004,11 @@ public class MainActivity extends Activity {
         runBar = bar;
         bar.setOnClickListener(new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 if (sendWaiting()) {
                     nowSend();
+                }
+                } catch (Throwable t) {
                 }
             }
         });
@@ -4846,79 +5125,116 @@ public class MainActivity extends Activity {
         quick.setPadding(dp(8), 0, dp(8), 0);
         quick.addView(chip("浏览器", new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 if (bw == null || webUrlNow.length() == 0) {
                     webAskUrl();
                 } else {
                     setWebLayer(true);
                 }
+                } catch (Throwable t) {
+                }
             }
         }));
         quick.addView(chip("截图", new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 sendQuick("截取当前屏幕看看");
+                } catch (Throwable t) {
+                }
             }
         }));
         quick.addView(chip("读屏", new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 sendQuick("读一下当前屏幕，告诉我有什么");
+                } catch (Throwable t) {
+                }
             }
         }));
         quick.addView(chip("接手", new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 if (Agent.I == null) {
                     chatAdd("系统", "代理还没建好");
                     return;
                 }
                 Agent.I.takeOver();
+                } catch (Throwable t) {
+                }
             }
         }));
         quick.addView(chip("继续", new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 sendQuick("继续");
+                } catch (Throwable t) {
+                }
             }
         }));
         quick.addView(chip("停任务", new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 if (Agent.I != null) {
                     Agent.I.stop("你点了停任务");
+                }
+                } catch (Throwable t) {
                 }
             }
         }));
         quick.addView(chip("立即发", new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 nowSend();
+                } catch (Throwable t) {
+                }
             }
         }));
         quick.addView(chip("算一下", new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 calcDlg();
+                } catch (Throwable t) {
+                }
             }
         }));
         quick.addView(chip("回首页", new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 goHome();
+                } catch (Throwable t) {
+                }
             }
         }));
         quick.addView(chip("停回复", new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 if (Agent.I != null) {
                     Agent.I.stopGen();
                     chatAdd("系统", "已让网页停止生成");
+                }
+                } catch (Throwable t) {
                 }
             }
         }));
         quick.addView(chip("多选", new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 msgPickDlg();
+                } catch (Throwable t) {
+                }
             }
         }));
         quick.addView(chip("导出", new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 exportChat();
+                } catch (Throwable t) {
+                }
             }
         }));
         quick.addView(chip("复制", new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 String t = lastAiText == null ? "" : lastAiText.trim();
                 if (t.length() == 0) {
                     chatAdd("系统", "还没有可复制的回复");
@@ -4927,45 +5243,68 @@ public class MainActivity extends Activity {
                 android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                 cm.setPrimaryClip(android.content.ClipData.newPlainText("ai", t));
                 chatAdd("系统", "已复制最后一条回复（" + t.length() + " 字）");
+                } catch (Throwable t) {
+                }
             }
         }));
         quick.addView(chip("诊断", new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 diagnoseDlg();
+                } catch (Throwable t) {
+                }
             }
         }));
         quick.addView(chip("体检", new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 webCheckDlg();
+                } catch (Throwable t) {
+                }
             }
         }));
         quick.addView(chip("急救", new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 rescuePage();
+                } catch (Throwable t) {
+                }
             }
         }));
         quick.addView(chip("清屏", new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 wipeMsgs();
                 lastAiTv = null;
                 lastAiText = "";
                 lastAiShown = "";
                 chatAdd("系统", "已清空屏幕，存档还在（要连存档清用「更多 → 清空对话」）");
+                } catch (Throwable t) {
+                }
             }
         }));
         quick.addView(chip("API", new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 apiPage();
+                } catch (Throwable t) {
+                }
             }
         }));
         quick.addView(chip("出图", new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 artPromptDlg();
+                } catch (Throwable t) {
+                }
             }
         }));
         quick.addView(chip("编队", new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 crewPage();
+                } catch (Throwable t) {
+                }
             }
         }));
         crewBarRow = new LinearLayout(this);
@@ -5036,7 +5375,10 @@ public class MainActivity extends Activity {
         plus.setBackground(pb);
         plus.setOnClickListener(new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 attachDlg();
+                } catch (Throwable t) {
+                }
             }
         });
         row.addView(plus, sizePx(42, 44));
@@ -5062,7 +5404,10 @@ public class MainActivity extends Activity {
             }
 
             public void onTextChanged(CharSequence cs, int a, int b, int c) {
-                lastTypeAt = System.currentTimeMillis();
+                try {
+                    lastTypeAt = System.currentTimeMillis();
+                } catch (Throwable t) {
+                }
             }
 
             public void afterTextChanged(android.text.Editable e) {
@@ -5074,23 +5419,34 @@ public class MainActivity extends Activity {
         });
         chatInput.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             public boolean onEditorAction(TextView tv2, int action, android.view.KeyEvent e) {
-                if (action == android.view.inputmethod.EditorInfo.IME_ACTION_SEND || (e != null && e.getKeyCode() == android.view.KeyEvent.KEYCODE_ENTER && e.getAction() == android.view.KeyEvent.ACTION_DOWN)) {
-                    sendFromChat();
-                    return true;
+                try {
+                    if (action == android.view.inputmethod.EditorInfo.IME_ACTION_SEND || (e != null && e.getKeyCode() == android.view.KeyEvent.KEYCODE_ENTER && e.getAction() == android.view.KeyEvent.ACTION_DOWN)) {
+                        sendFromChat();
+                        return true;
+                    }
+                    return false;
+                } catch (Throwable t) {
+                    return false;
                 }
-                return false;
             }
         });
 
         View sendBtnV = btn("发送", ACC, new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 sendFromChat();
+                } catch (Throwable t) {
+                }
             }
         });
         sendBtnV.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View x) {
-                startVoice();
-                return true;
+                try {
+                    startVoice();
+                    return true;
+                } catch (Throwable t) {
+                    return false;
+                }
             }
         });
         row.addView(sendBtnV, sizePx(62, 44));
@@ -5130,7 +5486,10 @@ public class MainActivity extends Activity {
         dot.setBackground(g);
         dot.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 webHealthDlg();
+                } catch (Throwable t) {
+                }
             }
         });
         return dot;
@@ -5163,8 +5522,11 @@ public class MainActivity extends Activity {
         }
         PageGuard.check(wv, true, new PageGuard.Cb() {
             public void on(int st, String why, String raw) {
-                paintDot();
-                sheetDlg("网页体检 · " + PageGuard.label(), PageGuard.report());
+                try {
+                    paintDot();
+                    sheetDlg("网页体检 · " + PageGuard.label(), PageGuard.report());
+                } catch (Throwable t) {
+                }
             }
         });
     }
@@ -5179,27 +5541,30 @@ public class MainActivity extends Activity {
         }
         PageGuard.check(wv, false, new PageGuard.Cb() {
             public void on(int st, String why, String raw) {
-                paintDot();
-                if (st == PageGuard.OK || st == PageGuard.WARN) {
-                    badStreak = 0;
-                    loginHinted = false;
-                    return;
-                }
-                if (st == PageGuard.LOGIN) {
-                    if (!loginHinted) {
-                        loginHinted = true;
-                        chatAdd("系统", "网页像是退回登录页了。点右上「网页」看一眼，登录完这条就自己好。");
+                try {
+                    paintDot();
+                    if (st == PageGuard.OK || st == PageGuard.WARN) {
+                        badStreak = 0;
+                        loginHinted = false;
+                        return;
                     }
-                    badStreak = 0;
-                    return;
-                }
-                badStreak++;
-                if (badStreak >= 3 && wv != null && System.currentTimeMillis() - lastAutoReload > 300000) {
-                    lastAutoReload = System.currentTimeMillis();
-                    badStreak = 0;
-                    appendLog("网页连着 3 次不对劲，自动重载一次");
-                    chatAdd("系统", "网页连着 3 次没回应，已自动重载。要是还不行，点圆点看体检详情。");
-                    wv.reload();
+                    if (st == PageGuard.LOGIN) {
+                        if (!loginHinted) {
+                            loginHinted = true;
+                            chatAdd("系统", "网页像是退回登录页了。点右上「网页」看一眼，登录完这条就自己好。");
+                        }
+                        badStreak = 0;
+                        return;
+                    }
+                    badStreak++;
+                    if (badStreak >= 3 && wv != null && System.currentTimeMillis() - lastAutoReload > 300000) {
+                        lastAutoReload = System.currentTimeMillis();
+                        badStreak = 0;
+                        appendLog("网页连着 3 次不对劲，自动重载一次");
+                        chatAdd("系统", "网页连着 3 次没回应，已自动重载。要是还不行，点圆点看体检详情。");
+                        wv.reload();
+                    }
+                } catch (Throwable t) {
                 }
             }
         });
@@ -5346,7 +5711,7 @@ public class MainActivity extends Activity {
                     public void run() {
                         final String r = siteTool("fix", "", "");
                         runOnUiThread(new Runnable() {
-                            public void run() { chatAdd("系统", "校准结果：\n" + r); }
+                            public void run() { try { chatAdd("系统", "校准结果：\n" + r); } catch (Throwable t) {} }
                         });
                     }
                 }, "tyxy-autofix");
@@ -5390,10 +5755,13 @@ public class MainActivity extends Activity {
                                 .setView(et)
                                 .setPositiveButton("存", new DialogInterface.OnClickListener() {
                                     public void onClick(DialogInterface d2, int w2) {
+                                        try {
                                         String r = com.tyxy.agent.core.Box.setField(MainActivity.this, box, kk, et.getText().toString());
                                         toastMsg(r.length() > 80 ? r.substring(0, 80) + "…" : r);
                                         com.tyxy.agent.core.Box.reload();
                                         capRefresh();
+                                        } catch (Throwable t) {
+                                        }
                                     }
                                 })
                                 .setNegativeButton("取消", null)
@@ -5471,9 +5839,12 @@ public class MainActivity extends Activity {
                                     .setView(et)
                                     .setPositiveButton("存", new DialogInterface.OnClickListener() {
                                         public void onClick(DialogInterface d2, int w2) {
+                                            try {
                                             com.tyxy.agent.core.Api.setKey(MainActivity.this, et.getText().toString().trim());
                                             toastMsg("存好了");
                                             apiDlg();
+                                            } catch (Throwable t) {
+                                            }
                                         }
                                     })
                                     .setNegativeButton("取消", null)
@@ -5725,20 +6096,23 @@ public class MainActivity extends Activity {
             String lab = ("1".equals(stt) ? "● " : ("0".equals(stt) ? "○ " : "")) + nm;
             TextView c = chip(lab, new View.OnClickListener() {
                 public void onClick(View x) {
-                    toastMsg("点「" + nm + "」…");
-                    com.tyxy.agent.core.Tasks.run("cap-tap", new Runnable() {
-                        public void run() {
-                            String r = siteTool("tap", nm, "");
-                            final String rr = r == null ? "" : r;
-                            uiDo(new Runnable() {
-                                public void run() {
-                                    chatAdd("系统", rr.length() > 300 ? rr.substring(0, 300) + "…" : rr);
-                                }
-                            });
-                            capAt = 0L;
-                            capRefresh();
-                        }
-                    });
+                    try {
+                        toastMsg("点「" + nm + "」…");
+                        com.tyxy.agent.core.Tasks.run("cap-tap", new Runnable() {
+                            public void run() {
+                                String r = siteTool("tap", nm, "");
+                                final String rr = r == null ? "" : r;
+                                uiDo(new Runnable() {
+                                    public void run() {
+                                        chatAdd("系统", rr.length() > 300 ? rr.substring(0, 300) + "…" : rr);
+                                    }
+                                });
+                                capAt = 0L;
+                                capRefresh();
+                            }
+                        });
+                    } catch (Throwable t) {
+                    }
                 }
             });
             if ("1".equals(stt)) {
@@ -5766,37 +6140,40 @@ public class MainActivity extends Activity {
                         + "存档机制：切走时会把当前空间的登录凭据存起来，切回来还在。",
                 items, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
-                        d.dismiss();
-                        if (w < 0) {
-                            return;
-                        }
-                        if (w < nn.size()) {
-                            final String nm = nn.get(w);
-                            if (nm.equals(com.tyxy.agent.core.Box.current(MainActivity.this))) {
-                                toastMsg("已经在这个空间里了");
+                        try {
+                            d.dismiss();
+                            if (w < 0) {
                                 return;
                             }
-                            toastMsg("正在切到「" + nm + "」…");
-                            com.tyxy.agent.core.Pool.bg(new Runnable() {
-                                public void run() {
-                                    String r = com.tyxy.agent.core.Box.switchTo(MainActivity.this, nm);
-                                    final boolean dk = com.tyxy.agent.core.Box.isDesk(MainActivity.this, nm);
-                                    uiDo(new Runnable() {
-                                        public void run() {
-                                            applyShape(Agent.WV, dk);
-                                            capRefresh();
-                                        }
-                                    });
-                                    chatAdd("系统", r);
+                            if (w < nn.size()) {
+                                final String nm = nn.get(w);
+                                if (nm.equals(com.tyxy.agent.core.Box.current(MainActivity.this))) {
+                                    toastMsg("已经在这个空间里了");
+                                    return;
                                 }
-                            }, "tyxy-box-switch");
-                            return;
+                                toastMsg("正在切到「" + nm + "」…");
+                                com.tyxy.agent.core.Pool.bg(new Runnable() {
+                                    public void run() {
+                                        String r = com.tyxy.agent.core.Box.switchTo(MainActivity.this, nm);
+                                        final boolean dk = com.tyxy.agent.core.Box.isDesk(MainActivity.this, nm);
+                                        uiDo(new Runnable() {
+                                            public void run() {
+                                                applyShape(Agent.WV, dk);
+                                                capRefresh();
+                                            }
+                                        });
+                                        chatAdd("系统", r);
+                                    }
+                                }, "tyxy-box-switch");
+                                return;
+                            }
+                            if (w == nn.size()) {
+                                boxNewDlg();
+                                return;
+                            }
+                            boxDelDlg(nn);
+                        } catch (Throwable t) {
                         }
-                        if (w == nn.size()) {
-                            boxNewDlg();
-                            return;
-                        }
-                        boxDelDlg(nn);
                     }
                 });
     }
@@ -5811,20 +6188,23 @@ public class MainActivity extends Activity {
                 .setView(et)
                 .setPositiveButton("建", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
-                        final String nm = et.getText().toString().trim();
-                        if (nm.length() == 0) {
-                            toastMsg("名字不能空");
-                            return;
-                        }
-                        toastMsg("正在新建…");
-                        com.tyxy.agent.core.Pool.bg(new Runnable() {
-                            public void run() {
-                                int bq = Agent.I == null ? -1 : Agent.I.quotaProbe();
-                                String r = com.tyxy.agent.core.Box.newBox(MainActivity.this, nm);
-                                String q = com.tyxy.agent.core.Box.probeQuota(MainActivity.this, bq, true);
-                                chatAdd("系统", r + "\n" + q);
+                        try {
+                            final String nm = et.getText().toString().trim();
+                            if (nm.length() == 0) {
+                                toastMsg("名字不能空");
+                                return;
                             }
-                        }, "tyxy-box-new");
+                            toastMsg("正在新建…");
+                            com.tyxy.agent.core.Pool.bg(new Runnable() {
+                                public void run() {
+                                    int bq = Agent.I == null ? -1 : Agent.I.quotaProbe();
+                                    String r = com.tyxy.agent.core.Box.newBox(MainActivity.this, nm);
+                                    String q = com.tyxy.agent.core.Box.probeQuota(MainActivity.this, bq, true);
+                                    chatAdd("系统", r + "\n" + q);
+                                }
+                            }, "tyxy-box-new");
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("不建", null)
@@ -5846,9 +6226,12 @@ public class MainActivity extends Activity {
         Sheet.list(this, "删哪个", "只删这个空间的存档凭据，不影响别的空间", items,
                 new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         d.dismiss();
                         if (w >= 0 && w < items.length) {
                             toastMsg(com.tyxy.agent.core.Box.del(MainActivity.this, items[w]));
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -5938,7 +6321,10 @@ public class MainActivity extends Activity {
                                             final String r = siteTool("fix", "", "");
                                             runOnUiThread(new Runnable() {
                                                 public void run() {
+                                                    try {
                                                     chatAdd("系统", "校准结果（" + st.name + "）：\n" + r);
+                                                    } catch (Throwable t) {
+                                                    }
                                                 }
                                             });
                                         }
@@ -5951,7 +6337,10 @@ public class MainActivity extends Activity {
                                     final String r = siteTool("fix", "", "");
                                     runOnUiThread(new Runnable() {
                                         public void run() {
+                                            try {
                                             chatAdd("系统", "校准结果（当前这一站）：\n" + r);
+                                            } catch (Throwable t) {
+                                            }
                                         }
                                     });
                                 }
@@ -5962,7 +6351,10 @@ public class MainActivity extends Activity {
                                     final String r = siteTool("forget", "", "");
                                     runOnUiThread(new Runnable() {
                                         public void run() {
+                                            try {
                                             chatAdd("系统", r);
+                                            } catch (Throwable t) {
+                                            }
                                         }
                                     });
                                 }
@@ -6008,6 +6400,7 @@ public class MainActivity extends Activity {
                 .setView(ed)
                 .setPositiveButton("用这个", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         String v = ed.getText().toString().trim();
                         if (!v.startsWith("http")) {
                             toastMsg("要 http:// 或 https:// 开头的完整网址");
@@ -6017,6 +6410,8 @@ public class MainActivity extends Activity {
                         if (!Cfg.favHas(MainActivity.this, v)) {
                             Cfg.favAdd(MainActivity.this, Site.host(v), v);
                             toastMsg("已加到常用站，下次在站点列表顶部直接点");
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 })
@@ -6072,12 +6467,15 @@ public class MainActivity extends Activity {
                             .setView(ed)
                             .setPositiveButton("用这个", new DialogInterface.OnClickListener() {
                                 public void onClick(DialogInterface d2, int w2) {
+                                    try {
                                     String u = ed.getText().toString().trim();
                                     if (!u.startsWith("http")) {
                                         toastMsg("要 http:// 或 https:// 开头的完整网址");
                                         return;
                                     }
                                     cb.on(u);
+                                    } catch (Throwable t) {
+                                    }
                                 }
                             })
                             .setNegativeButton("取消", null)
@@ -6192,6 +6590,7 @@ public class MainActivity extends Activity {
         String[] items = {"切到这一站", "详细操作（校准 / 脚本集 / 收藏管理）", "从常用站移除"};
         Sheet.list(this, "★ " + name + "　" + Site.host(home), home, items, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
+                try {
                 if (w == 0) {
                     switchSite(home);
                 } else if (w == 1) {
@@ -6212,6 +6611,8 @@ public class MainActivity extends Activity {
                     Cfg.favDel(MainActivity.this, home);
                     toastMsg("已从常用站移除");
                     siteDlg();
+                }
+                } catch (Throwable t) {
                 }
             }
         });
@@ -6527,8 +6928,11 @@ public class MainActivity extends Activity {
                     new AlertDialog.Builder(MainActivity.this).setTitle("改名").setView(ed)
                             .setPositiveButton("存", new DialogInterface.OnClickListener() {
                                 public void onClick(DialogInterface d, int w) {
+                                    try {
                                     com.tyxy.agent.core.Ext.update(MainActivity.this, it.id, ed.getText().toString(), it.desc, it.cfg);
                                     toastMsg("已改名");
+                                    } catch (Throwable t) {
+                                    }
                                 }
                             }).setNegativeButton("取消", null).show();
                 } else if (v.equals("改说明")) {
@@ -6539,8 +6943,11 @@ public class MainActivity extends Activity {
                     new AlertDialog.Builder(MainActivity.this).setTitle("说明").setView(ed)
                             .setPositiveButton("存", new DialogInterface.OnClickListener() {
                                 public void onClick(DialogInterface d, int w) {
+                                    try {
                                     com.tyxy.agent.core.Ext.update(MainActivity.this, it.id, it.name, ed.getText().toString(), it.cfg);
                                     toastMsg("已存说明");
+                                    } catch (Throwable t) {
+                                    }
                                 }
                             }).setNegativeButton("取消", null).show();
                 } else if (v.startsWith("编辑")) {
@@ -6554,10 +6961,13 @@ public class MainActivity extends Activity {
                     new AlertDialog.Builder(MainActivity.this).setTitle("编辑正文").setView(ed)
                             .setPositiveButton("存", new DialogInterface.OnClickListener() {
                                 public void onClick(DialogInterface d, int w) {
+                                    try {
                                     extSetBody(it, ed.getText().toString());
                                     toastMsg("已存，下次调用生效");
                                     if (com.tyxy.agent.core.Ext.KIND_JS.equals(it.kind) && Agent.I != null) {
                                         inject(true);
+                                    }
+                                    } catch (Throwable t) {
                                     }
                                 }
                             }).setNegativeButton("取消", null).show();
@@ -6598,6 +7008,7 @@ public class MainActivity extends Activity {
                 new AlertDialog.Builder(MainActivity.this).setTitle("新建 · 名字").setView(ed)
                         .setPositiveButton("建", new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d, int w) {
+                                try {
                                 String nm = ed.getText().toString().trim();
                                 if (nm.length() == 0) {
                                     toastMsg("名字不能为空");
@@ -6608,6 +7019,8 @@ public class MainActivity extends Activity {
                                         MainActivity.this, nm, "", fkind, ftarget, "", cfg);
                                 toastMsg("已建「" + it.name + "」，接着填正文");
                                 extItemDlg(it.id);
+                                } catch (Throwable t) {
+                                }
                             }
                         }).setNegativeButton("取消", null).show();
             }
@@ -6658,7 +7071,7 @@ public class MainActivity extends Activity {
                                 public void run() {
                                     final String r = com.tyxy.agent.core.ScriptPool.updateAll(MainActivity.this);
                                     runOnUiThread(new Runnable() {
-                                        public void run() { Sheet.info(MainActivity.this, "全部更新", r); }
+                                        public void run() { try { Sheet.info(MainActivity.this, "全部更新", r); } catch (Throwable t) {} }
                                     });
                                 }
                             }, "tyxy-pool-updateall");
@@ -6669,8 +7082,11 @@ public class MainActivity extends Activity {
                                     final String r = com.tyxy.agent.core.ScriptPool.refreshOfficial(MainActivity.this);
                                     runOnUiThread(new Runnable() {
                                         public void run() {
+                                            try {
                                             Sheet.info(MainActivity.this, "拉取官方脚本集", r);
                                             scriptPoolDlg();
+                                            } catch (Throwable t) {
+                                            }
                                         }
                                     });
                                 }
@@ -6735,9 +7151,12 @@ public class MainActivity extends Activity {
                                 final String r = com.tyxy.agent.core.ScriptPool.bindAll(MainActivity.this, pid);
                                 runOnUiThread(new Runnable() {
                                     public void run() {
+                                        try {
                                         Sheet.info(MainActivity.this, "挂载「" + pname + "」", r);
                                         repool();
                                         scriptPoolDlg();
+                                        } catch (Throwable t) {
+                                        }
                                     }
                                 });
                             }
@@ -6755,7 +7174,7 @@ public class MainActivity extends Activity {
                             public void run() {
                                 final String r = com.tyxy.agent.core.ScriptPool.updateFromUrl(MainActivity.this, pid);
                                 runOnUiThread(new Runnable() {
-                                    public void run() { Sheet.info(MainActivity.this, "更新「" + m.name + "」", r); }
+                                    public void run() { try { Sheet.info(MainActivity.this, "更新「" + m.name + "」", r); } catch (Throwable t) {} }
                                 });
                             }
                         }, "tyxy-pool-one");
@@ -6852,12 +7271,15 @@ public class MainActivity extends Activity {
                         final String r = com.tyxy.agent.core.ScriptPool.bindAllMany(MainActivity.this, selected);
                         runOnUiThread(new Runnable() {
                             public void run() {
+                                try {
                                 if (dh[0] != null && dh[0].isShowing()) {
                                     dh[0].dismiss();
                                 }
                                 Sheet.info(MainActivity.this, "批量挂载", r);
                                 repool();
                                 scriptPoolDlg();
+                                } catch (Throwable t) {
+                                }
                             }
                         });
                     }
@@ -6972,6 +7394,7 @@ public class MainActivity extends Activity {
                             .setView(ed)
                             .setPositiveButton("复制", new DialogInterface.OnClickListener() {
                                 public void onClick(DialogInterface d, int w) {
+                                    try {
                                     com.tyxy.agent.core.ScriptPool.Meta mm = com.tyxy.agent.core.ScriptPool.clone(
                                             MainActivity.this, id, ed.getText().toString(), "");
                                     if (mm == null) {
@@ -6981,6 +7404,8 @@ public class MainActivity extends Activity {
                                     toastMsg("已复制成「" + mm.name + "」");
                                     repool();
                                     scriptPoolItemDlg(mm.id);
+                                    } catch (Throwable t) {
+                                    }
                                 }
                             })
                             .setNegativeButton("取消", null)
@@ -7022,7 +7447,10 @@ public class MainActivity extends Activity {
                             final String r = com.tyxy.agent.core.ScriptPool.updateFromUrl(MainActivity.this, pid);
                             runOnUiThread(new Runnable() {
                                 public void run() {
+                                    try {
                                     Sheet.info(MainActivity.this, "更新结果", r);
+                                    } catch (Throwable t) {
+                                    }
                                 }
                             });
                         }
@@ -7064,6 +7492,7 @@ public class MainActivity extends Activity {
                 .setView(ed)
                 .setPositiveButton("建", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         com.tyxy.agent.core.ScriptPool.Meta m = com.tyxy.agent.core.ScriptPool.create(
                                 MainActivity.this, ed.getText().toString(), "");
                         if (m == null) {
@@ -7072,6 +7501,8 @@ public class MainActivity extends Activity {
                         }
                         toastMsg("已建「" + m.name + "」，内容和基础脚本一致，可在集里改");
                         scriptPoolItemDlg(m.id);
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -7091,8 +7522,11 @@ public class MainActivity extends Activity {
                 .setView(ed)
                 .setPositiveButton("存", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         com.tyxy.agent.core.ScriptPool.rename(MainActivity.this, id, ed.getText().toString());
                         toastMsg("已改名");
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -7113,8 +7547,11 @@ public class MainActivity extends Activity {
                 .setView(ed)
                 .setPositiveButton("存", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         com.tyxy.agent.core.ScriptPool.setDesc(MainActivity.this, id, ed.getText().toString());
                         toastMsg("已存说明");
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -7154,10 +7591,13 @@ public class MainActivity extends Activity {
                 .setView(v)
                 .setPositiveButton("存", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         com.tyxy.agent.core.ScriptPool.setMeta(MainActivity.this, id, null, null,
                                 ev.getText().toString(), ea.getText().toString(),
                                 eu.getText().toString(), es.getText().toString());
                         toastMsg("已存元信息");
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -7185,11 +7625,14 @@ public class MainActivity extends Activity {
                             .setView(fn)
                             .setPositiveButton("下一步", new DialogInterface.OnClickListener() {
                                 public void onClick(DialogInterface d, int w) {
+                                    try {
                                     String name = fn.getText().toString().trim();
                                     if (!name.endsWith(".js")) {
                                         name = name + ".js";
                                     }
                                     scriptPartEdit(id, part, name, false);
+                                    } catch (Throwable t) {
+                                    }
                                 }
                             })
                             .setNegativeButton("取消", null)
@@ -7237,6 +7680,7 @@ public class MainActivity extends Activity {
                 .setView(ed)
                 .setPositiveButton("存", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         String tx = ed.getText().toString();
                         boolean ok;
                         if (fapp) {
@@ -7247,6 +7691,8 @@ public class MainActivity extends Activity {
                         }
                         toastMsg(ok ? "已存，脚本已重挂" : "存失败");
                         repool();
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -7285,6 +7731,7 @@ public class MainActivity extends Activity {
                 .setView(ed)
                 .setPositiveButton("存", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         String tx = ed.getText().toString();
                         boolean ok;
                         if (fapp) {
@@ -7294,6 +7741,8 @@ public class MainActivity extends Activity {
                         }
                         toastMsg(ok ? "已存，脚本已重挂" : "存失败（基础集只读）");
                         repool();
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -7337,6 +7786,7 @@ public class MainActivity extends Activity {
         appendLog("网页按新站点重建：" + u);
         ui.postDelayed(new Runnable() {
             public void run() {
+                try {
                 if (g != webGen) {
                     try {
                         if (old != null) {
@@ -7376,6 +7826,8 @@ public class MainActivity extends Activity {
                 forceInject = true;
                 nv.loadUrl(u);
                 appendLog("新网页已挂好，脚本会强制重挂一次：" + u);
+                } catch (Throwable t) {
+                }
             }
         }, 160L);
     }
@@ -7567,7 +8019,10 @@ public class MainActivity extends Activity {
                 }
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         chatAdd("系统", msg);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -7598,7 +8053,10 @@ public class MainActivity extends Activity {
                 .setView(ed)
                 .setPositiveButton("好", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         cb.on(ed.getText().toString().trim());
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -7672,7 +8130,10 @@ public class MainActivity extends Activity {
             b.setBackground(Style.round(0xFF12201C, dp(12), 0, 0));
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
+                    try {
                     toolPick(idx);
+                    } catch (Throwable t) {
+                    }
                 }
             });
             Style.press(b);
@@ -7710,7 +8171,10 @@ public class MainActivity extends Activity {
                             final String r = Gadgets.hashdir(dir, 0);
                             runOnUiThread(new Runnable() {
                                 public void run() {
+                                    try {
                                     Sheet.info(MainActivity.this, "重复文件", r);
+                                    } catch (Throwable t) {
+                                    }
                                 }
                             });
                         }
@@ -7761,7 +8225,10 @@ public class MainActivity extends Activity {
                         + "\n\n这一份已经记进台账，换站后 <site do=\"list\"/> 能看到每站的等级、时间、有没有真收到过回复。";
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         Sheet.info(MainActivity.this, "站点自检", msg);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -7790,11 +8257,14 @@ public class MainActivity extends Activity {
                 .setView(ed)
                 .setPositiveButton("算", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         String v = ed.getText().toString().trim();
                         if (v.length() == 0) {
                             return;
                         }
                         Sheet.info(MainActivity.this, "算一下", v + "\n= " + Gadgets.calc(v));
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -7813,7 +8283,10 @@ public class MainActivity extends Activity {
                 final String r = Gadgets.du("/sdcard", 12, 0);
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         Sheet.info(MainActivity.this, "谁最占地方", r);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -7831,6 +8304,7 @@ public class MainActivity extends Activity {
                     + "var t=e?(e.value!==undefined?e.value:e.innerText||''):'';t=String(t).replace(/\\s+/g,' ').slice(0,120);return n+'|'+t;}catch(e){return 'err:'+e}})()",
                     new ValueCallback<String>() {
                         public void onReceiveValue(String v) {
+                            try {
                             String r = v == null ? "?" : v.replace("\\\"", "\"");
                             if (r.indexOf("noscript") >= 0) {
                                 toastMsg("脚本没挂上，先点「重挂网页脚本」");
@@ -7855,6 +8329,8 @@ public class MainActivity extends Activity {
                             }
                             appendLog("输入框当前：" + n + " 字");
                             Sheet.info(MainActivity.this, "网页输入框", b.toString());
+                            } catch (Throwable t) {
+                            }
                         }
                     });
         } catch (Throwable t) {
@@ -7874,16 +8350,19 @@ public class MainActivity extends Activity {
         try {
             wv.evaluateJavascript("(function(){try{return window.Tyxy&&window.Tyxy.clearInput?String(window.Tyxy.clearInput()):'noscript'}catch(e){return 'err:'+e}})()", new ValueCallback<String>() {
                 public void onReceiveValue(String v) {
-                    String r = v == null ? "?" : v.replace("\"", "");
-                    appendLog("清网页输入框：" + r);
-                    if (tell) {
-                        if (r.startsWith("true")) {
-                            toastMsg("输入框清空了");
-                        } else if (r.contains("noscript")) {
-                            toastMsg("脚本没挂上，先点「重挂网页脚本」");
-                        } else {
-                            toastMsg("没清掉（" + r + "）：切到网页看一下输入框");
+                    try {
+                        String r = v == null ? "?" : v.replace("\"", "");
+                        appendLog("清网页输入框：" + r);
+                        if (tell) {
+                            if (r.startsWith("true")) {
+                                toastMsg("输入框清空了");
+                            } else if (r.contains("noscript")) {
+                                toastMsg("脚本没挂上，先点「重挂网页脚本」");
+                            } else {
+                                toastMsg("没清掉（" + r + "）：切到网页看一下输入框");
+                            }
                         }
+                    } catch (Throwable t) {
                     }
                 }
             });
@@ -8059,6 +8538,7 @@ public class MainActivity extends Activity {
                 .setMessage(msg)
                 .setPositiveButton("接着做", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (Agent.I == null) {
                             return;
                         }
@@ -8074,11 +8554,16 @@ public class MainActivity extends Activity {
                         }
                         sendQuick(send);
                         TaskStore.save(MainActivity.this, task, true);
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNeutralButton("丢掉", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         TaskStore.clear(MainActivity.this);
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("以后再说", null)
@@ -8130,6 +8615,7 @@ public class MainActivity extends Activity {
         }
         Sheet.list(this, "定时任务", listText, items, -1, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (w == 0) {
                             cronAddDlg();
                             return;
@@ -8147,6 +8633,8 @@ public class MainActivity extends Activity {
                         Cron.Item it = all.get(w - 1);
                         String r = Cron.del(MainActivity.this, "" + it.id);
                         chatAdd("系统", r);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
     }
@@ -8178,6 +8666,7 @@ public class MainActivity extends Activity {
                 .setView(box)
                 .setPositiveButton("加上", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         String r;
                         int ev = Cron.everyOf(tEvery.getText().toString().trim());
                         if (ev > 0) {
@@ -8189,6 +8678,8 @@ public class MainActivity extends Activity {
                         chatAdd("系统", r);
                         if (!Keep.battOk(MainActivity.this)) {
                             chatAdd("系统", "提醒：电池优化没放行，定时任务可能不准时甚至不响。点「保活」处理一下。");
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 })
@@ -8209,6 +8700,7 @@ public class MainActivity extends Activity {
             public void onShow(DialogInterface dd) {
                 d2.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
                     public void onClick(View x) {
+                        try {
                         String p = Evt.export();
                         if (p.length() == 0) {
                             Toast.makeText(MainActivity.this, "没有可导出的记录", Toast.LENGTH_SHORT).show();
@@ -8216,6 +8708,8 @@ public class MainActivity extends Activity {
                         }
                         chatAdd("系统", "事件流已导出：" + p);
                         Toast.makeText(MainActivity.this, p, Toast.LENGTH_LONG).show();
+                        } catch (Throwable t) {
+                        }
                     }
                 });
                 d2.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(new View.OnClickListener() {
@@ -8240,14 +8734,20 @@ public class MainActivity extends Activity {
                 .setMessage(rep)
                 .setPositiveButton("电池白名单", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         String r = Keep.askBatt(MainActivity.this);
                         chatAdd("系统", r);
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNeutralButton("自启动", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         String r = Keep.autoStart(MainActivity.this);
                         chatAdd("系统", r);
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("关", null)
@@ -8299,8 +8799,11 @@ public class MainActivity extends Activity {
             a.setDuration(170);
             a.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
                 public void onAnimationUpdate(android.animation.ValueAnimator an) {
-                    p = ((Float) an.getAnimatedValue()).floatValue();
-                    invalidate();
+                    try {
+                        p = ((Float) an.getAnimatedValue()).floatValue();
+                        invalidate();
+                    } catch (Throwable t) {
+                    }
                 }
             });
             a.start();
@@ -8365,7 +8868,10 @@ public class MainActivity extends Activity {
             Style.press(row);
             row.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
+                    try {
                     click.run();
+                    } catch (Throwable t) {
+                    }
                 }
             });
         }
@@ -8439,8 +8945,11 @@ public class MainActivity extends Activity {
             Style.press(r);
             r.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
+                    try {
                     d.dismiss();
                     cb.on(idx);
+                    } catch (Throwable t) {
+                    }
                 }
             });
             box.addView(r, Style.lp(-1, -2, 0, dp(2), 0, 0));
@@ -8487,8 +8996,11 @@ public class MainActivity extends Activity {
                     }
                     wv.evaluateJavascript(code, new android.webkit.ValueCallback<String>() {
                         public void onReceiveValue(String v) {
-                            box[0] = v;
-                            latch.countDown();
+                            try {
+                                box[0] = v;
+                                latch.countDown();
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                 } catch (Throwable t) {
@@ -8874,8 +9386,11 @@ public class MainActivity extends Activity {
                 final String rr = r == null ? "读不到（脚本没挂上？先重挂脚本）" : r;
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         webAnsShow(rr);
                         appendLog("清页面残留：" + rr);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -9143,6 +9658,9 @@ public class MainActivity extends Activity {
             Sheet.list(this, "工作流", "还没存过工作流。跟 AI 说：‹wf do=\"save\" name=\"巡检\"›sh uptime\nsay 好了‹/wf›",
                     new String[]{"关闭"}, new DialogInterface.OnClickListener() {
                         public void onClick(DialogInterface d, int w) {
+                        try {
+                        } catch (Throwable t) {
+                        }
                         }
                     });
             return;
@@ -9152,8 +9670,11 @@ public class MainActivity extends Activity {
         Sheet.list(this, "工作流 · " + nm.size(), "点一个：跑 / 看内容 / 挂定时 / 删除", items,
                 new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (w >= 0 && w < nm.size()) {
                             wfItemDlg(nm.get(w));
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -9169,7 +9690,10 @@ public class MainActivity extends Activity {
                             final String r = wfRun(name);
                             runOnUiThread(new Runnable() {
                                 public void run() {
+                                    try {
                                     toastMsg(r.length() > 120 ? r.substring(0, 120) + "…" : r);
+                                    } catch (Throwable t) {
+                                    }
                                 }
                             });
                         }
@@ -9186,8 +9710,11 @@ public class MainActivity extends Activity {
                             .setView(et)
                             .setPositiveButton("挂上", new DialogInterface.OnClickListener() {
                                 public void onClick(DialogInterface d2, int w2) {
+                                    try {
                                     int every = (int) Tools.num(et.getText().toString(), 30);
                                     toastMsg(wfCron(name, every));
+                                    } catch (Throwable t) {
+                                    }
                                 }
                             })
                             .setNegativeButton("取消", null)
@@ -9235,6 +9762,7 @@ public class MainActivity extends Activity {
                                     .setView(ed)
                                     .setPositiveButton("建", new DialogInterface.OnClickListener() {
                                         public void onClick(DialogInterface d, int w) {
+                                            try {
                                             String n = ed.getText().toString().trim();
                                             if (n.length() == 0) {
                                                 toastMsg("要给个图名");
@@ -9243,6 +9771,8 @@ public class MainActivity extends Activity {
                                             com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, n);
                                             g.save(MainActivity.this);
                                             flowGraphItemDlg(n);
+                                            } catch (Throwable t) {
+                                            }
                                         }
                                     })
                                     .setNegativeButton("取消", null)
@@ -9279,7 +9809,10 @@ public class MainActivity extends Activity {
                             final String r = Flow.run(MainActivity.this, cc);
                             runOnUiThread(new Runnable() {
                                 public void run() {
+                                    try {
                                     Sheet.info(MainActivity.this, "跑图 · " + gn, r);
+                                    } catch (Throwable t) {
+                                    }
                                 }
                             });
                         }
@@ -9324,6 +9857,7 @@ public class MainActivity extends Activity {
                 .setView(v)
                 .setPositiveButton("加", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, name);
                         String r = g.addNode(eid.getText().toString(), et.getText().toString(),
                                 eb.getText().toString(), ek.getText().toString(),
@@ -9331,6 +9865,8 @@ public class MainActivity extends Activity {
                         g.save(MainActivity.this);
                         toastMsg(r);
                         flowGraphItemDlg(name);
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -9376,43 +9912,58 @@ public class MainActivity extends Activity {
             root.addView(bar, new LinearLayout.LayoutParams(-1, -2));
             final com.tyxy.agent.core.FlowCanvasView cv = new com.tyxy.agent.core.FlowCanvasView(this, g, new com.tyxy.agent.core.FlowCanvasView.Listener() {
                 public void onTap(com.tyxy.agent.core.FlowGraph.Node n) {
-                    flowNodeActDlg(name, n);
+                    try {
+                        flowNodeActDlg(name, n);
+                    } catch (Throwable t) {
+                    }
                 }
                 public void onBlank(float lx, float ly) {
-                    flowNodeForm(name, null, lx, ly);
+                    try {
+                        flowNodeForm(name, null, lx, ly);
+                    } catch (Throwable t) {
+                    }
                 }
                 public void onMoved() {
-                    if (canvasView != null) {
-                        com.tyxy.agent.core.FlowGraph gg = canvasView.graph();
-                        if (gg != null) gg.save(MainActivity.this);
+                    try {
+                        if (canvasView != null) {
+                            com.tyxy.agent.core.FlowGraph gg = canvasView.graph();
+                            if (gg != null) gg.save(MainActivity.this);
+                        }
+                    } catch (Throwable t) {
                     }
                 }
                 public void onEdgeTap(final com.tyxy.agent.core.FlowGraph.Edge e) {
-                    if (e == null) return;
-                    String arrow = "bi".equals(e.dir) ? " ⇄ " : " → ";
-                    String desc = e.from + arrow + e.to + (e.label != null && e.label.length() > 0 ? "（" + e.label + "）" : "");
-                    Sheet.confirm(MainActivity.this, "删除连线",
-                            "删掉这条连线：" + desc + "，不能恢复。", "删",
-                            new Sheet.Go() {
-                                public void run() {
-                                    com.tyxy.agent.core.FlowGraph gg = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, name);
-                                    toastMsg(gg.delEdge(e.from, e.to));
-                                    gg.save(MainActivity.this);
-                                    if (canvasDlg != null) {
-                                        refreshCanvas(name);
-                                    } else {
-                                        flowGraphItemDlg(name);
+                    try {
+                        if (e == null) return;
+                        String arrow = "bi".equals(e.dir) ? " ⇄ " : " → ";
+                        String desc = e.from + arrow + e.to + (e.label != null && e.label.length() > 0 ? "（" + e.label + "）" : "");
+                        Sheet.confirm(MainActivity.this, "删除连线",
+                                "删掉这条连线：" + desc + "，不能恢复。", "删",
+                                new Sheet.Go() {
+                                    public void run() {
+                                        com.tyxy.agent.core.FlowGraph gg = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, name);
+                                        toastMsg(gg.delEdge(e.from, e.to));
+                                        gg.save(MainActivity.this);
+                                        if (canvasDlg != null) {
+                                            refreshCanvas(name);
+                                        } else {
+                                            flowGraphItemDlg(name);
+                                        }
                                     }
-                                }
-                            });
+                                });
+                    } catch (Throwable t) {
+                    }
                 }
             });
             canvasView = cv;
             root.addView(cv, new LinearLayout.LayoutParams(-1, 0, 1f));
             d.setOnDismissListener(new DialogInterface.OnDismissListener() {
                 public void onDismiss(DialogInterface dd) {
-                    canvasView = null;
-                    canvasDlg = null;
+                    try {
+                        canvasView = null;
+                        canvasDlg = null;
+                    } catch (Throwable t) {
+                    }
                 }
             });
             d.setContentView(root);
@@ -9458,7 +10009,7 @@ public class MainActivity extends Activity {
         lp.rightMargin = dp(8);
         t.setLayoutParams(lp);
         t.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { r.run(); }
+            public void onClick(View v) { try { r.run(); } catch (Throwable t) {} }
         });
         return t;
     }
@@ -9473,7 +10024,7 @@ public class MainActivity extends Activity {
                 cc.body = gg.toText();
                 final String r = Flow.run(MainActivity.this, cc);
                 runOnUiThread(new Runnable() {
-                    public void run() { Sheet.info(MainActivity.this, "跑图 · " + gn, r); }
+                    public void run() { try { Sheet.info(MainActivity.this, "跑图 · " + gn, r); } catch (Throwable t) {} }
                 });
             }
         }, "tyxy-flowgraph");
@@ -9570,6 +10121,7 @@ public class MainActivity extends Activity {
                 .setView(v)
                 .setPositiveButton("保存", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         com.tyxy.agent.core.FlowGraph g = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, name);
                         String r;
                         if (preset == null) {
@@ -9587,6 +10139,8 @@ public class MainActivity extends Activity {
                             refreshCanvas(name);
                         } else {
                             flowGraphItemDlg(name);
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 })
@@ -9652,6 +10206,7 @@ public class MainActivity extends Activity {
                 .setView(v)
                 .setPositiveButton("连", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         com.tyxy.agent.core.FlowGraph gg = com.tyxy.agent.core.FlowGraph.load(MainActivity.this, name);
                         String f = gg.nodes.get(from.getSelectedItemPosition()).id;
                         String t = gg.nodes.get(to.getSelectedItemPosition()).id;
@@ -9663,6 +10218,8 @@ public class MainActivity extends Activity {
                             refreshCanvas(name);
                         } else {
                             flowGraphItemDlg(name);
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 })
@@ -9746,7 +10303,10 @@ public class MainActivity extends Activity {
                 final String rr = r;
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         Sheet.info(MainActivity.this, "GitHub", rr);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -9763,12 +10323,15 @@ public class MainActivity extends Activity {
                 .setView(et)
                 .setPositiveButton("保存并校验", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d2, int w2) {
+                        try {
                         com.tyxy.agent.core.Git.setToken(MainActivity.this, et.getText().toString());
                         ghRun(new GhTask() {
                             String run() {
                                 return com.tyxy.agent.core.Git.status(MainActivity.this);
                             }
                         });
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -9793,6 +10356,7 @@ public class MainActivity extends Activity {
                 .setView(v)
                 .setPositiveButton("创建", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d2, int w2) {
+                        try {
                         final String name = et.getText().toString();
                         final boolean p = priv.isChecked();
                         ghRun(new GhTask() {
@@ -9800,6 +10364,8 @@ public class MainActivity extends Activity {
                                 return com.tyxy.agent.core.Git.newRepo(MainActivity.this, name, p);
                             }
                         });
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -9830,7 +10396,7 @@ public class MainActivity extends Activity {
         br.setTextSize(12f);
         Style.press(br);
         br.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View x) { pickLocalFile(REQ_GH_UP, "", etLocal); }
+            public void onClick(View x) { try { pickLocalFile(REQ_GH_UP, "", etLocal); } catch (Throwable t) {} }
         });
         localBar.addView(br, Style.lp(-2, -2, 0, 0, 0, 0));
         v.addView(localBar, Style.lp(-1, -2, 0, Style.dp(this, 8), 0, 0));
@@ -9840,6 +10406,7 @@ public class MainActivity extends Activity {
                 .setView(v)
                 .setPositiveButton("上传", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d2, int w2) {
+                        try {
                         final String repo = etRepo.getText().toString();
                         final String local = etLocal.getText().toString();
                         final String remote = etRemote.getText().toString();
@@ -9848,6 +10415,8 @@ public class MainActivity extends Activity {
                                 return com.tyxy.agent.core.Git.uploadLocalFile(MainActivity.this, repo, local, remote, "蜥蜴 AI 备份");
                             }
                         });
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -9882,7 +10451,7 @@ public class MainActivity extends Activity {
         br.setTextSize(12f);
         Style.press(br);
         br.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View x) { pickLocalFile(REQ_GH_ASSET, "", etLocal); }
+            public void onClick(View x) { try { pickLocalFile(REQ_GH_ASSET, "", etLocal); } catch (Throwable t) {} }
         });
         localBar.addView(br, Style.lp(-2, -2, 0, 0, 0, 0));
         v.addView(localBar, Style.lp(-1, -2, 0, Style.dp(this, 8), 0, 0));
@@ -9893,6 +10462,7 @@ public class MainActivity extends Activity {
                 .setView(v)
                 .setPositiveButton("上传", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d2, int w2) {
+                        try {
                         final String repo = etRepo.getText().toString();
                         final String local = etLocal.getText().toString();
                         final String tag = etTag.getText().toString();
@@ -9902,6 +10472,8 @@ public class MainActivity extends Activity {
                                 return com.tyxy.agent.core.Git.uploadAsset(MainActivity.this, repo, local, tag, name, "蜥蜴 AI 发布");
                             }
                         });
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -9918,12 +10490,15 @@ public class MainActivity extends Activity {
                 .setView(et)
                 .setPositiveButton("查看", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d2, int w2) {
+                        try {
                         final String repo = et.getText().toString();
                         ghRun(new GhTask() {
                             String run() {
                                 return com.tyxy.agent.core.Git.releases(MainActivity.this, repo);
                             }
                         });
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -9949,6 +10524,7 @@ public class MainActivity extends Activity {
                 .setView(v)
                 .setPositiveButton("删除", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d2, int w2) {
+                        try {
                         final String repo = etRepo.getText().toString();
                         final String path = etPath.getText().toString();
                         ghRun(new GhTask() {
@@ -9956,6 +10532,8 @@ public class MainActivity extends Activity {
                                 return com.tyxy.agent.core.Git.deleteFile(MainActivity.this, repo, path, "蜥蜴 AI 删除");
                             }
                         });
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -9986,6 +10564,7 @@ public class MainActivity extends Activity {
                 .setView(v)
                 .setPositiveButton("删除", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d2, int w2) {
+                        try {
                         final String repo = etRepo.getText().toString();
                         final String tag = etTag.getText().toString();
                         final String asset = etAsset.getText().toString();
@@ -9994,6 +10573,8 @@ public class MainActivity extends Activity {
                                 return com.tyxy.agent.core.Git.deleteAsset(MainActivity.this, repo, tag, asset);
                             }
                         });
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -10019,6 +10600,7 @@ public class MainActivity extends Activity {
                 .setView(v)
                 .setPositiveButton("删除", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d2, int w2) {
+                        try {
                         final String repo = etRepo.getText().toString();
                         final String tag = etTag.getText().toString();
                         ghRun(new GhTask() {
@@ -10026,6 +10608,8 @@ public class MainActivity extends Activity {
                                 return com.tyxy.agent.core.Git.deleteRelease(MainActivity.this, repo, tag);
                             }
                         });
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -10051,7 +10635,7 @@ public class MainActivity extends Activity {
         br.setTextSize(12f);
         Style.press(br);
         br.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View x) { pickLocalFile(req, filter, et); }
+            public void onClick(View x) { try { pickLocalFile(req, filter, et); } catch (Throwable t) {} }
         });
         bar.addView(br, Style.lp(-2, -2, 0, Style.dp(this, 10), 0, 0));
         v.addView(bar, Style.lp(-1, -2, 0, 0, 0, 0));
@@ -10068,12 +10652,15 @@ public class MainActivity extends Activity {
                 .setView(pathRow(et, REQ_GH_ZIP, "zip,yml,yaml,yml,txt", "浏览选择凭证包"))
                 .setPositiveButton("导入", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d2, int w2) {
+                        try {
                         final String path = et.getText().toString();
                         ghRun(new GhTask() {
                             String run() {
                                 return com.tyxy.agent.core.Git.importZip(MainActivity.this, path);
                             }
                         });
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -10090,12 +10677,15 @@ public class MainActivity extends Activity {
                 .setView(et)
                 .setPositiveButton("查看", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d2, int w2) {
+                        try {
                         final String repo = et.getText().toString();
                         ghRun(new GhTask() {
                             String run() {
                                 return com.tyxy.agent.core.Git.workflows(MainActivity.this, repo);
                             }
                         });
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -10126,6 +10716,7 @@ public class MainActivity extends Activity {
                 .setView(v)
                 .setPositiveButton("触发", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d2, int w2) {
+                        try {
                         final String repo = etRepo.getText().toString();
                         final String wf = etWf.getText().toString();
                         final String ref = etRef.getText().toString();
@@ -10134,6 +10725,8 @@ public class MainActivity extends Activity {
                                 return com.tyxy.agent.core.Git.actionsDispatch(MainActivity.this, repo, wf, ref);
                             }
                         });
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -10150,12 +10743,15 @@ public class MainActivity extends Activity {
                 .setView(et)
                 .setPositiveButton("查看", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d2, int w2) {
+                        try {
                         final String repo = et.getText().toString();
                         ghRun(new GhTask() {
                             String run() {
                                 return com.tyxy.agent.core.Git.runs(MainActivity.this, repo);
                             }
                         });
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -10223,75 +10819,104 @@ public class MainActivity extends Activity {
 
         sessBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 termSessMenu(sessBtn);
+                } catch (Throwable t) {
+                }
             }
         });
         newBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 com.tyxy.agent.core.Term.T t = com.tyxy.agent.core.Term.newSess(null);
                 termCur = t.id;
                 refreshTerm();
+                } catch (Throwable t) {
+                }
             }
         });
         envBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 ghRun(new GhTask() {
                     String run() {
                         return com.tyxy.agent.core.EnvKit.probe();
                     }
                 });
+                } catch (Throwable t) {
+                }
             }
         });
         chainBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 ghRun(new GhTask() {
                     String run() {
                         return com.tyxy.agent.core.EnvKit.chain();
                     }
                 });
+                } catch (Throwable t) {
+                }
             }
         });
         instBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 toastMsg("环境安装中…");
                 ghRun(new GhTask() {
                     String run() {
                         return com.tyxy.agent.core.EnvKit.install();
                     }
                 });
+                } catch (Throwable t) {
+                }
             }
         });
         clearBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 com.tyxy.agent.core.Term.clear(termCur);
                 refreshTerm();
+                } catch (Throwable t) {
+                }
             }
         });
         send.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 termSend();
+                } catch (Throwable t) {
+                }
             }
         });
         termInput.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent e) {
-                termSend();
-                return true;
+                try {
+                    termSend();
+                    return true;
+                } catch (Throwable t) {
+                    return true;
+                }
             }
         });
         termInput.setOnKeyListener(new View.OnKeyListener() {
             public boolean onKey(View v, int keyCode, android.view.KeyEvent e) {
-                if (e.getAction() != android.view.KeyEvent.ACTION_DOWN) {
+                try {
+                    if (e.getAction() != android.view.KeyEvent.ACTION_DOWN) {
+                        return false;
+                    }
+                    if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP) {
+                        termHistMove(-1);
+                        return true;
+                    }
+                    if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+                        termHistMove(1);
+                        return true;
+                    }
+                    return false;
+                } catch (Throwable t) {
                     return false;
                 }
-                if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP) {
-                    termHistMove(-1);
-                    return true;
-                }
-                if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
-                    termHistMove(1);
-                    return true;
-                }
-                return false;
             }
         });
 
@@ -10323,6 +10948,7 @@ public class MainActivity extends Activity {
         items[list.size() + 1] = "关闭当前会话";
         Sheet.list(this, "切换终端", currentTermName(), items, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
+                try {
                 java.util.List<com.tyxy.agent.core.Term.T> l = com.tyxy.agent.core.Term.list();
                 if (w < l.size()) {
                     termCur = l.get(w).id;
@@ -10342,6 +10968,8 @@ public class MainActivity extends Activity {
                     refreshTerm();
                 }
                 termHistIdx = -1;
+                } catch (Throwable t) {
+                }
             }
         });
     }
@@ -10383,7 +11011,10 @@ public class MainActivity extends Activity {
                 com.tyxy.agent.core.Term.run(id, cmd);
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         refreshTerm();
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -10755,7 +11386,10 @@ public class MainActivity extends Activity {
                         final String s0 = out;
                         runOnUiThread(new Runnable() {
                             public void run() {
+                                try {
                                 chatAdd("剧本", s0);
+                                } catch (Throwable t) {
+                                }
                             }
                         });
                     }
@@ -10788,7 +11422,10 @@ public class MainActivity extends Activity {
                     final String u = resolveUrl(runVar(rest, v));
                     runOnUiThread(new Runnable() {
                         public void run() {
+                            try {
                             openBrowser(u, true);
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                     out = "已打开 " + u;
@@ -10953,7 +11590,10 @@ public class MainActivity extends Activity {
             final int willBe = tabViews.size() + 1;
             runOnUiThread(new Runnable() {
                 public void run() {
+                    try {
                     tabNew(fu, true);
+                    } catch (Throwable t) {
+                    }
                 }
             });
             return "已开新窗口 " + willBe + "（" + shortUrl(u) + "）。用户顶栏「▤」里能看到它、也能直接点进去操控同一个页面。";
@@ -10966,7 +11606,10 @@ public class MainActivity extends Activity {
             final int fi = idx;
             runOnUiThread(new Runnable() {
                 public void run() {
+                    try {
                     tabShow(fi);
+                    } catch (Throwable t) {
+                    }
                 }
             });
             return "已切到窗口 " + (idx + 1) + "：" + shortUrl(tabMeta(idx, false));
@@ -10983,7 +11626,10 @@ public class MainActivity extends Activity {
             final int fi2 = idx;
             runOnUiThread(new Runnable() {
                 public void run() {
+                    try {
                     tabClose(fi2);
+                    } catch (Throwable t) {
+                    }
                 }
             });
             return "已关掉窗口 " + (idx + 1) + "（" + was + "），还剩 " + (tabViews.size() - 1) + " 个。";
@@ -11000,7 +11646,10 @@ public class MainActivity extends Activity {
         if (k.equals("show")) {
             runOnUiThread(new Runnable() {
                 public void run() {
+                    try {
                     setWebLayer(true);
+                    } catch (Throwable t) {
+                    }
                 }
             });
             return "浏览页已显示";
@@ -11008,7 +11657,10 @@ public class MainActivity extends Activity {
         if (k.equals("hide") || k.equals("close")) {
             runOnUiThread(new Runnable() {
                 public void run() {
+                    try {
                     setWebLayer(false);
+                    } catch (Throwable t) {
+                    }
                 }
             });
             return "浏览页已收起（页面还在后台，随时 <page do=\"show\"/> 回来；要释放内存用 <page do=\"free\"/>）";
@@ -12840,7 +13492,10 @@ public class MainActivity extends Activity {
     public void crewSay(final String name, final String text) {
         runOnUiThread(new Runnable() {
             public void run() {
+                try {
                 crewSayUi(name, text);
+                } catch (Throwable t) {
+                }
             }
         });
     }
@@ -13035,7 +13690,10 @@ public class MainActivity extends Activity {
                 .setView(ed)
                 .setPositiveButton("出图", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         artGen("", ed.getText().toString());
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null).show();
@@ -13183,8 +13841,11 @@ public class MainActivity extends Activity {
                 try {
                     v.evaluateJavascript(code, new android.webkit.ValueCallback<String>() {
                         public void onReceiveValue(String val) {
-                            box[0] = val == null ? "" : val;
-                            latch.countDown();
+                            try {
+                                box[0] = val == null ? "" : val;
+                                latch.countDown();
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                 } catch (Throwable t) {
@@ -13432,6 +14093,7 @@ public class MainActivity extends Activity {
     void finishCrew(final String name, final boolean ok, final String why, final String reply, final boolean acted) {
         runOnUiThread(new Runnable() {
             public void run() {
+                try {
                 crewJobs.remove(name);
                 if (ok) {
                     com.tyxy.agent.core.Crew.mark(MainActivity.this, name, "done", null, reply);
@@ -13447,6 +14109,8 @@ public class MainActivity extends Activity {
                 }
                 crewFillLater();
                 crewPumpQ();
+                } catch (Throwable t) {
+                }
             }
         });
     }
@@ -13497,11 +14161,14 @@ public class MainActivity extends Activity {
         boolean on = focus.equals(chatFocus);
         View v = chip((on ? "● " : "") + label, new View.OnClickListener() {
             public void onClick(View x) {
+                try {
                 chatFocus = focus;
                 crewBarSig = "";
                 crewBarRefresh();
                 renderFlow(true);
                 appendLog("对话视图切到：" + (focus.length() == 0 ? "全部" : label));
+                } catch (Throwable t) {
+                }
             }
         });
         return v;
@@ -13528,7 +14195,10 @@ public class MainActivity extends Activity {
         d.setContentView(root);
         d.setOnDismissListener(new DialogInterface.OnDismissListener() {
             public void onDismiss(DialogInterface dd) {
-                crewBox = null;
+                try {
+                    crewBox = null;
+                } catch (Throwable t) {
+                }
             }
         });
         d.show();
@@ -13615,6 +14285,7 @@ public class MainActivity extends Activity {
         Sheet.list(this, name, m.home + "\n" + m.role + " · " + com.tyxy.agent.core.Crew.stText(m.state), items,
                 new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (w == 0) {
                             crewSayDlg(m.name, box);
                         } else if (w == 1) {
@@ -13637,6 +14308,8 @@ public class MainActivity extends Activity {
                             crewJobs.remove(m.name);
                             crewFill(box);
                         }
+                        } catch (Throwable t) {
+                        }
                     }
                 });
     }
@@ -13656,10 +14329,13 @@ public class MainActivity extends Activity {
         Sheet.list(this, "「" + name + "」这一步在干什么", body, new String[]{"复制这份步骤", "关掉"},
                 new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (w == 0) {
                             android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                             cm.setPrimaryClip(android.content.ClipData.newPlainText("crew", crewTrace(name)));
                             Toast.makeText(MainActivity.this, "已复制", Toast.LENGTH_SHORT).show();
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -13716,10 +14392,13 @@ public class MainActivity extends Activity {
                         Sheet.list(MainActivity.this, "「" + name + "」的往来 " + (body.length()) + " 字", body,
                                 new String[]{"复制全部", "关掉"}, new DialogInterface.OnClickListener() {
                                     public void onClick(DialogInterface d, int w) {
+                                        try {
                                         if (w == 0) {
                                             android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                                             cm.setPrimaryClip(android.content.ClipData.newPlainText("crewlog", body));
                                             Toast.makeText(MainActivity.this, "已复制", Toast.LENGTH_SHORT).show();
+                                        }
+                                        } catch (Throwable t) {
                                         }
                                     }
                                 });
@@ -13738,7 +14417,10 @@ public class MainActivity extends Activity {
         Sheet.list(this, name + " 上次回话", body, new String[]{"复制全文", "关掉"},
                 new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (w == 0) {
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -13768,6 +14450,7 @@ public class MainActivity extends Activity {
         b2.addView(e1, Style.lp(-1, -2, 0, 0, 0, dp(12)));
         b2.addView(chip("派过去（会切到它那一站）", new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 String t = e1.getText().toString().trim();
                 if (t.length() == 0) {
                     Toast.makeText(MainActivity.this, "写点内容", Toast.LENGTH_SHORT).show();
@@ -13775,11 +14458,16 @@ public class MainActivity extends Activity {
                 }
                 d.dismiss();
                 crewSay(name, t);
+                } catch (Throwable t) {
+                }
             }
         }), Style.lp(-1, dp(44), 0, 0, 0, dp(8)));
         b2.addView(chip("取消", new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 d.dismiss();
+                } catch (Throwable t) {
+                }
             }
         }), Style.lp(-1, dp(44), 0, 0, 0, 0));
         root.addView(b2, new LinearLayout.LayoutParams(-1, -2));
@@ -13813,9 +14501,12 @@ public class MainActivity extends Activity {
         b2.addView(e1, Style.lp(-1, -2, 0, 0, 0, dp(12)));
         b2.addView(chip("存下来", new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 com.tyxy.agent.core.Crew.setRole(MainActivity.this, name, e1.getText().toString());
                 d.dismiss();
                 crewFill(box);
+                } catch (Throwable t) {
+                }
             }
         }), Style.lp(-1, dp(44), 0, 0, 0, 0));
         root.addView(b2, new LinearLayout.LayoutParams(-1, -2));
@@ -13856,20 +14547,27 @@ public class MainActivity extends Activity {
         b2.addView(tip, new LinearLayout.LayoutParams(-1, -2));
         b2.addView(chip("用当前这一站", new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 e2.setText(Site.home(MainActivity.this));
+                } catch (Throwable t) {
+                }
             }
         }), Style.lp(-1, dp(40), 0, 0, 0, dp(10)));
         b2.addView(chip("从站点清单挑选", new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 pickSite(e2.getText().toString(), new TextCb() {
                     public void on(String home) {
                         e2.setText(home);
                     }
                 });
+                } catch (Throwable t) {
+                }
             }
         }), Style.lp(-1, dp(40), 0, 0, 0, dp(10)));
         b2.addView(chip("加进编队", new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 String home = e2.getText().toString().trim();
                 if (home.length() == 0) {
                     home = Site.home(MainActivity.this);
@@ -13887,6 +14585,8 @@ public class MainActivity extends Activity {
                 if (added) {
                     d.dismiss();
                     crewFill(box);
+                }
+                } catch (Throwable t) {
                 }
             }
         }), Style.lp(-1, dp(44), 0, 0, dp(10), 0));
@@ -14452,11 +15152,14 @@ public class MainActivity extends Activity {
                     public void run() {
                         Sheet.list(MainActivity.this, "点过的元素", "", new String[]{"看记录", "清空记录"}, new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d, int w) {
+                                try {
                                 if (w == 0) {
                                     Sheet.info(MainActivity.this, "点过的元素", HitMem.dump(MainActivity.this).replace("|", "\n"));
                                 } else {
                                     HitMem.clear(MainActivity.this);
                                     toastMsg("清空了");
+                                }
+                                } catch (Throwable t) {
                                 }
                             }
                         });
@@ -14541,11 +15244,14 @@ public class MainActivity extends Activity {
         };
         Sheet.list(this, "更多", "", groups, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
+                try {
                 if (w == 0) {
                     setDlg();
                     return;
                 }
                 groupDlg(w - 1);
+                } catch (Throwable t) {
+                }
             }
         });
     }
@@ -14569,7 +15275,10 @@ public class MainActivity extends Activity {
         }
         Sheet.list(this, titles[g], "", names, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
+                try {
                 settingAct(ids[w]);
+                } catch (Throwable t) {
+                }
             }
         });
     }
@@ -14645,9 +15354,12 @@ public class MainActivity extends Activity {
                         .setView(box)
                         .setPositiveButton("保存", new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d2, int w2) {
+                                try {
                                 String r = Set.apply(MainActivity.this, k, et.getText().toString().trim());
                                 Toast.makeText(MainActivity.this, r.length() > 60 ? r.substring(0, 60) : r, Toast.LENGTH_SHORT).show();
                                 setDlg();
+                                } catch (Throwable t) {
+                                }
                             }
                         })
                         .setNegativeButton("取消", null)
@@ -14709,6 +15421,7 @@ public class MainActivity extends Activity {
         };
         Sheet.list(this, "给 AI 的说明书", note, acts, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
+                try {
                 if (w == 0) {
                     Manual.setFullPrompt(MainActivity.this, false);
                     Manual.clear(MainActivity.this);
@@ -14735,6 +15448,8 @@ public class MainActivity extends Activity {
                 } else if (w == 5) {
                     Manual.resetBad(MainActivity.this);
                     Toast.makeText(MainActivity.this, "计数清零了", Toast.LENGTH_SHORT).show();
+                }
+                } catch (Throwable t) {
                 }
             }
         });
@@ -14804,7 +15519,10 @@ public class MainActivity extends Activity {
                             }
                             wv.evaluateJavascript("try{window.Tyxy&&window.Tyxy.clearInput&&window.Tyxy.clearInput()}catch(e){}", new android.webkit.ValueCallback<String>() {
                                 public void onReceiveValue(String x) {
-                                    Toast.makeText(MainActivity.this, "清完了，框里应该是空的", Toast.LENGTH_SHORT).show();
+                                    try {
+                                        Toast.makeText(MainActivity.this, "清完了，框里应该是空的", Toast.LENGTH_SHORT).show();
+                                    } catch (Throwable t) {
+                                    }
                                 }
                             });
                         } else if (w == 1) {
@@ -14913,6 +15631,7 @@ public class MainActivity extends Activity {
                 .setView(box)
                 .setPositiveButton("保存", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         String nm = en.getText().toString().trim();
                         String ur = eu.getText().toString().trim();
                         String hd = eh.getText().toString().trim();
@@ -14933,6 +15652,8 @@ public class MainActivity extends Activity {
                         appendLog("MCP 已存：" + nm + " " + ur);
                         Toast.makeText(MainActivity.this, "存好了，顺手刷一下工具", Toast.LENGTH_SHORT).show();
                         mcpRefresh();
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -15027,7 +15748,10 @@ public class MainActivity extends Activity {
                                             final String r = Mcp.resourceList(MainActivity.this);
                                             runOnUiThread(new Runnable() {
                                                 public void run() {
+                                                    try {
                                                     sheetDlg("已经拿到的资源（全部服务器）", r);
+                                                    } catch (Throwable t) {
+                                                    }
                                                 }
                                             });
                                         }
@@ -15040,7 +15764,10 @@ public class MainActivity extends Activity {
                                             final String r = Mcp.promptList(MainActivity.this, sn);
                                             runOnUiThread(new Runnable() {
                                                 public void run() {
+                                                    try {
                                                     sheetDlg(sn + " 的提示词模板", r);
+                                                    } catch (Throwable t) {
+                                                    }
                                                 }
                                             });
                                         }
@@ -15071,20 +15798,27 @@ public class MainActivity extends Activity {
             }
             TextView c = chip(label, new View.OnClickListener() {
                 public void onClick(View x) {
+                    try {
                     sendQuick(cmd);
+                    } catch (Throwable t) {
+                    }
                 }
             });
             c.setTag("mine");
             c.setOnLongClickListener(new View.OnLongClickListener() {
                 public boolean onLongClick(View x) {
-                    if (chatInput == null) {
+                    try {
+                        if (chatInput == null) {
+                            return false;
+                        }
+                        chatInput.setText(cmd);
+                        chatInput.setSelection(chatInput.getText().length());
+                        chatInput.requestFocus();
+                        Toast.makeText(MainActivity.this, "已填进输入框，改完点发送", Toast.LENGTH_SHORT).show();
+                        return true;
+                    } catch (Throwable t) {
                         return false;
                     }
-                    chatInput.setText(cmd);
-                    chatInput.setSelection(chatInput.getText().length());
-                    chatInput.requestFocus();
-                    Toast.makeText(MainActivity.this, "已填进输入框，改完点发送", Toast.LENGTH_SHORT).show();
-                    return true;
                 }
             });
             quick.addView(c);
@@ -15092,7 +15826,10 @@ public class MainActivity extends Activity {
         if (l.size() == 0) {
             TextView tip = chip("＋我的", new View.OnClickListener() {
                 public void onClick(View x) {
+                    try {
                     quickDlg();
+                    } catch (Throwable t) {
+                    }
                 }
             });
             tip.setTag("mine");
@@ -15123,7 +15860,10 @@ public class MainActivity extends Activity {
                         final String r = Mcp.call(MainActivity.this, server, tool, a);
                         runOnUiThread(new Runnable() {
                             public void run() {
+                                try {
                                 sheetDlg("试跑 " + tool, r);
+                                } catch (Throwable t) {
+                                }
                             }
                         });
                     }
@@ -15168,16 +15908,22 @@ public class MainActivity extends Activity {
         Style.press(no);
         no.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 d.dismiss();
+                } catch (Throwable t) {
+                }
             }
         });
         row.addView(no, new LinearLayout.LayoutParams(-2, -2));
         TextView ok = Style.button(this, "好", true);
         ok.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 String t = et.getText().toString().trim();
                 d.dismiss();
                 cb.on(t);
+                } catch (Throwable t) {
+                }
             }
         });
         row.addView(ok, new LinearLayout.LayoutParams(-2, -2));
@@ -15337,8 +16083,12 @@ public class MainActivity extends Activity {
             final String tool0 = tn;
             rw.setOnLongClickListener(new View.OnLongClickListener() {
                 public boolean onLongClick(View v) {
-                    mcpTryTool(server0, tool0);
-                    return true;
+                    try {
+                        mcpTryTool(server0, tool0);
+                        return true;
+                    } catch (Throwable t) {
+                        return false;
+                    }
                 }
             });
             card.addView(rw);
@@ -15497,8 +16247,11 @@ public class MainActivity extends Activity {
                     });
                     d2.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(new View.OnClickListener() {
                         public void onClick(View x) {
+                            try {
                             d2.dismiss();
                             settingAct(9);
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                 }
@@ -15633,14 +16386,20 @@ public class MainActivity extends Activity {
         TextView more = sheetBtn("关于与免责");
         more.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 startActivity(new android.content.Intent(MainActivity.this, AboutActivity.class));
+                } catch (Throwable t) {
+                }
             }
         });
         foot.addView(more);
         TextView ok = btn("我已知晓", ACC, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 Care.setNoticeDone(MainActivity.this, true);
                 d.dismiss();
+                } catch (Throwable t) {
+                }
             }
         });
         foot.addView(ok, new LinearLayout.LayoutParams(0, dp(44), 1f));
@@ -15668,6 +16427,7 @@ public class MainActivity extends Activity {
         };
         Sheet.list(this, "启动页与公益卡", "", opts, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (w == 0) {
                             Care.setSplash(MainActivity.this, !Care.splashOn(MainActivity.this));
                             splashCfgDlg();
@@ -15676,6 +16436,8 @@ public class MainActivity extends Activity {
                             splashCfgDlg();
                         } else {
                             startActivity(new android.content.Intent(MainActivity.this, SplashActivity.class));
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -15774,6 +16536,7 @@ public class MainActivity extends Activity {
         final String[] opts = new String[]{"只清屏幕（存档保留，重进会回来）", "连存档一起清掉（不可恢复）"};
         Sheet.list(this, "清空对话", "清屏幕不影响存档；清存档不可恢复", opts, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (msgBox != null) {
                             wipeMsgs();
                         }
@@ -15787,6 +16550,8 @@ public class MainActivity extends Activity {
                             Toast.makeText(MainActivity.this, "存档已清", Toast.LENGTH_SHORT).show();
                         } else {
                             Toast.makeText(MainActivity.this, "屏幕清了，存档还在", Toast.LENGTH_SHORT).show();
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -15855,8 +16620,11 @@ public class MainActivity extends Activity {
                 .setMessage(rep)
                 .setPositiveButton("复制", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         clipSet(rep);
                         Toast.makeText(MainActivity.this, "已复制", Toast.LENGTH_SHORT).show();
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("关", null)
@@ -15901,10 +16669,13 @@ public class MainActivity extends Activity {
             row.addView(t2);
             row.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
+                    try {
                     if (holder[0] != null) {
                         holder[0].dismiss();
                     }
                     sendQuick(tx);
+                    } catch (Throwable t) {
+                    }
                 }
             });
             row.setOnLongClickListener(new View.OnLongClickListener() {
@@ -15913,8 +16684,11 @@ public class MainActivity extends Activity {
                             .setTitle("删掉模板「" + nm + "」？")
                             .setPositiveButton("删", new DialogInterface.OnClickListener() {
                                 public void onClick(DialogInterface d, int w) {
+                                    try {
                                     Tpl.del(MainActivity.this, nm);
                                     tplDlg();
+                                    } catch (Throwable t) {
+                                    }
                                 }
                             })
                             .setNegativeButton("算了", null)
@@ -15932,7 +16706,10 @@ public class MainActivity extends Activity {
                 .setView(sc)
                 .setPositiveButton("存成一个模板", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         saveTplDlg();
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("关", null)
@@ -15952,6 +16729,7 @@ public class MainActivity extends Activity {
                 .setView(et)
                 .setPositiveButton("存", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         String body = chatInput == null ? "" : chatInput.getText().toString().trim();
                         String nm = et.getText().toString().trim();
                         if (body.length() == 0) {
@@ -15963,6 +16741,8 @@ public class MainActivity extends Activity {
                         }
                         Tpl.save(MainActivity.this, nm, body);
                         Toast.makeText(MainActivity.this, "已存「" + nm + "」", Toast.LENGTH_SHORT).show();
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -15982,6 +16762,7 @@ public class MainActivity extends Activity {
                 .setTitle("气泡字号")
                 .setSingleChoiceItems(names, sel, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         cfg.font = opts[w];
                         cfg.save(MainActivity.this);
                         if (chatInput != null) {
@@ -16002,6 +16783,8 @@ public class MainActivity extends Activity {
                         }
                         d.dismiss();
                         Toast.makeText(MainActivity.this, "字号已改为 " + cfg.font + "，下条消息也生效", Toast.LENGTH_SHORT).show();
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -16060,16 +16843,22 @@ public class MainActivity extends Activity {
                 .setView(et)
                 .setPositiveButton("保存", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         Memo.write(MainActivity.this, et.getText().toString());
                         Toast.makeText(MainActivity.this, "已保存", Toast.LENGTH_SHORT).show();
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
                 .setNeutralButton("归档最近对话", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         String r = digestArchive(30);
                         et.setText(Memo.read(MainActivity.this));
                         Toast.makeText(MainActivity.this, r, Toast.LENGTH_SHORT).show();
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .show();
@@ -16079,6 +16868,7 @@ public class MainActivity extends Activity {
         final String[] items = new String[]{"从相册选图片", "选文件（任意类型）", "拍照", "清空已选"};
         Sheet.list(this, "添加附件", "", items, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (w == 0) {
                             pickImage();
                         } else if (w == 1) {
@@ -16088,6 +16878,8 @@ public class MainActivity extends Activity {
                         } else {
                             pending.clear();
                             updateAttachInfo();
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -16111,8 +16903,11 @@ public class MainActivity extends Activity {
                 final String raw = r;
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         featBusy = false;
                         featFill(raw);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -16174,7 +16969,10 @@ public class MainActivity extends Activity {
             String lab = nm + (on == 1 ? " ·开" : "");
             featRow.addView(featChip(lab, on >= 0, new View.OnClickListener() {
                 public void onClick(View x) {
+                    try {
                     featTap(k);
+                    } catch (Throwable t) {
+                    }
                 }
             }));
         }
@@ -16222,6 +17020,7 @@ public class MainActivity extends Activity {
                 final String say = v;
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         if (say.length() == 0) {
                             chatAdd("系统", "点「" + k + "」没回话：页面脚本没响应，点右上「网页」看一眼");
                         } else if (say.startsWith("no")) {
@@ -16231,6 +17030,8 @@ public class MainActivity extends Activity {
                         }
                         featSig = "";
                         featRefresh();
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -16372,10 +17173,13 @@ public class MainActivity extends Activity {
                                 .setTitle("网页忙时最多等多久")
                                 .setItems(nm, new DialogInterface.OnClickListener() {
                                     public void onClick(DialogInterface d, int w) {
+                                        try {
                                         cfg.apiWaitMs = os[w] * 1000;
                                         cfg.save(MainActivity.this);
                                         chatAdd("系统", "已设：网页忙时最多等 " + os[w] + " 秒，还没空出来就直接回原因（不干等）。");
                                         again.run();
+                                        } catch (Throwable t) {
+                                        }
                                     }
                                 })
                                 .show();
@@ -16505,12 +17309,15 @@ public class MainActivity extends Activity {
                 .setView(ed)
                 .setPositiveButton("保存", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         String v = ed.getText().toString().trim();
                         com.tyxy.agent.core.Api.setKey(MainActivity.this, v);
                         chatAdd("系统", v.length() == 0 ? "已取消密码，同一网络谁都能连"
                                 : "已设密码，对方请求要带 Authorization: Bearer " + v);
                         if (after != null) {
                             after.run();
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 })
@@ -16662,6 +17469,7 @@ public class MainActivity extends Activity {
                 },
                 new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (w == 0) {
                             exportChatGo(false, true);
                         } else if (w == 1) {
@@ -16670,6 +17478,8 @@ public class MainActivity extends Activity {
                             exportChainOnly();
                         } else {
                             exportChatGo(true, true);
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -16683,7 +17493,10 @@ public class MainActivity extends Activity {
                 if (md.trim().length() == 0) {
                     runOnUiThread(new Runnable() {
                         public void run() {
+                            try {
                             Toast.makeText(MainActivity.this, "还没有命令记录，先让 AI 干点活", Toast.LENGTH_SHORT).show();
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                     return;
@@ -16692,12 +17505,15 @@ public class MainActivity extends Activity {
                 final String path = Export.save(MainActivity.this, nm, md, true);
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         if (path.length() == 0) {
                             Toast.makeText(MainActivity.this, "写文件失败，检查存储权限", Toast.LENGTH_LONG).show();
                             return;
                         }
                         copy(path);
                         sheetDlg("命令链已导出", "文件：" + path + "\n\n路径已复制，可以直接从文件管理器发出去。\n\n---\n\n" + crop(md, 1500));
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -16742,7 +17558,10 @@ public class MainActivity extends Activity {
                 if (kept == 0) {
                     runOnUiThread(new Runnable() {
                         public void run() {
+                            try {
                             Toast.makeText(MainActivity.this, "这个对话还没有存档", Toast.LENGTH_SHORT).show();
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                     return;
@@ -16762,6 +17581,7 @@ public class MainActivity extends Activity {
                 final int chl = sb.length();
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         if (path.length() == 0) {
                             Toast.makeText(MainActivity.this, "没写进去，检查存储权限", Toast.LENGTH_LONG).show();
                             return;
@@ -16769,6 +17589,8 @@ public class MainActivity extends Activity {
                         copy(path);
                         sheetDlg("已导出 " + kk + " 条", "文件：" + path + "\n共 " + chl + " 字" + (withChain ? "（含命令链）" : "")
                                 + "\n\n路径已复制，可以直接从文件管理器发出去。\n\n---\n\n" + crop(sb.toString(), 1200));
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -16803,6 +17625,7 @@ public class MainActivity extends Activity {
                         };
                         Sheet.list(MainActivity.this, "历史记录", note, items, new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d, int w) {
+                                try {
                                 if (w == 0) {
                                     backupAll();
                                 } else if (w == 1) {
@@ -16830,6 +17653,8 @@ public class MainActivity extends Activity {
                                 } else if (w == 12) {
                                     lanDlg();
                                 }
+                                } catch (Throwable t) {
+                                }
                             }
                         });
                     }
@@ -16845,7 +17670,10 @@ public class MainActivity extends Activity {
                 final String t = ChatIO.siteStatText(MainActivity.this);
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         sheetDlg("按站点看用量", t);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -16859,7 +17687,10 @@ public class MainActivity extends Activity {
                 final String st = ChatIO.statText(MainActivity.this);
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         sheetDlg("存档总览", st);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -16881,7 +17712,10 @@ public class MainActivity extends Activity {
                 }
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         delGo(ks, show);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -16898,10 +17732,13 @@ public class MainActivity extends Activity {
                                 .setMessage("这一份存档删了不可恢复。\n\n要留底就先取消，回去点「备份全部对话」。")
                                 .setPositiveButton("删掉", new DialogInterface.OnClickListener() {
                                     public void onClick(DialogInterface d2, int w2) {
+                                        try {
                                         int r = ChatIO.del(MainActivity.this, k);
                                         chatAdd("系统", r == 1 ? ("对话 " + k + " 的本机存档已删掉")
                                                 : ("没删成（" + r + "），检查存储权限"));
                                         appendLog("删存档 " + k + " → " + r);
+                                        } catch (Throwable t) {
+                                        }
                                     }
                                 })
                                 .setNegativeButton("算了", null)
@@ -16915,6 +17752,7 @@ public class MainActivity extends Activity {
             String[] it = new String[]{"复制地址", "关掉", "换成整个 Download 目录", "换成整个内部存储"};
             Sheet.list(this, "局域网文件柜 · 开着", Lan.info(), it, new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
+                    try {
                     if (w == 0) {
                         copy(Lan.info());
                         Toast.makeText(MainActivity.this, "地址已复制", Toast.LENGTH_SHORT).show();
@@ -16925,6 +17763,8 @@ public class MainActivity extends Activity {
                         lanStart("/sdcard/Download");
                     } else {
                         lanStart("/sdcard");
+                    }
+                    } catch (Throwable t) {
                     }
                 }
             });
@@ -16938,12 +17778,15 @@ public class MainActivity extends Activity {
         Sheet.list(this, "局域网文件柜", "手机当服务器，电脑浏览器直接打开地址就能下载，不经过任何网盘。"
                 + "\n只在同一个 Wi-Fi 下有效，用完记得关。", it, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
+                try {
                 if (w == 0) {
                     lanStart("");
                 } else if (w == 1) {
                     lanStart("/sdcard/Download");
                 } else {
                     lanStart("/sdcard");
+                }
+                } catch (Throwable t) {
                 }
             }
         });
@@ -16956,6 +17799,7 @@ public class MainActivity extends Activity {
                 final String r = Lan.start(MainActivity.this, 8848, dir);
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         if (r.startsWith("error")) {
                             Sheet.info(MainActivity.this, "没开成", r.substring(6));
                             return;
@@ -16967,6 +17811,8 @@ public class MainActivity extends Activity {
                                 + "\n\n想往手机传文件，电脑上执行：\ncurl -T 文件名 \"" + addr + "u?p=文件名\""
                                 + "\n\n不用了回「历史记录 → 局域网文件柜」点关掉，或者让它 <serve do=\"stop\"/>。");
                         appendLog("局域网文件柜开启：" + addr);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -17010,7 +17856,10 @@ public class MainActivity extends Activity {
         Sheet.list(this, "导出哪些", "存到：" + ChatIO.dataDir(this).getAbsolutePath()
                 + "\n文件管理器里能直接看到、能拷到电脑", HIST_N, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
+                try {
                 backupGo(HIST_NV[w]);
+                } catch (Throwable t) {
+                }
             }
         });
     }
@@ -17027,6 +17876,7 @@ public class MainActivity extends Activity {
                 final String path = json.length() == 0 ? "" : writeTextFile(nm, json);
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         if (path.length() == 0) {
                             Sheet.info(MainActivity.this, "没写出去", "检查存储权限，或先点「所有文件访问」。");
                             return;
@@ -17037,6 +17887,8 @@ public class MainActivity extends Activity {
                                 + "\n\n就在 文件管理器 → 内部存储 → Download → 蜥蜴AI数据 里，能直接拷到电脑、也能直接分享。"
                                 + "\n路径已经复制到剪贴板。换手机时用「导入备份」找回来。"
                                 + "\n\n这个 JSON 只给本软件自己读，里面的对话不会自动跑到网页上去。");
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -17057,7 +17909,10 @@ public class MainActivity extends Activity {
         }
         Sheet.list(this, "选一个备份", "导进来只写到本软件的对话存档，不会去动网页", show, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
+                try {
                 importMode(paths[w]);
+                } catch (Throwable t) {
+                }
             }
         });
     }
@@ -17066,7 +17921,10 @@ public class MainActivity extends Activity {
         Sheet.list(this, "导入多少", "备份很大时可以只捞最近的一段，不用把几万条全塞回来",
                 HIST_N, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
+                try {
                 importMode2(path, HIST_NV[w]);
+                } catch (Throwable t) {
+                }
             }
         });
     }
@@ -17092,6 +17950,7 @@ public class MainActivity extends Activity {
                         final int n = ChatIO.importJson(MainActivity.this, body, target, lastN);
                         runOnUiThread(new Runnable() {
                             public void run() {
+                                try {
                                 if (n < 0) {
                                     Sheet.info(MainActivity.this, "导入失败",
                                             "这个文件不是本软件的备份，或者内容被截断了。\n\n"
@@ -17105,6 +17964,8 @@ public class MainActivity extends Activity {
                                         + (fp.length() == 0 ? "" : "\n\n导入前的那份已经单独存成：\n" + fp
                                                 + "\n（万一发现并错了，用这份再导回来）")
                                         + "\n\n要看就点「历史」，或直接导出成 Markdown 翻一遍。");
+                                } catch (Throwable t) {
+                                }
                             }
                         });
                     }
@@ -17122,6 +17983,7 @@ public class MainActivity extends Activity {
                 final String md = ChatIO.toMd(MainActivity.this, a ? null : chatKey(), 0);
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         if (md.trim().length() == 0) {
                             Toast.makeText(MainActivity.this, "没有可复制的记录", Toast.LENGTH_SHORT).show();
                             return;
@@ -17132,6 +17994,8 @@ public class MainActivity extends Activity {
                             Toast.makeText(MainActivity.this, "已复制 " + md.length() + " 字", Toast.LENGTH_SHORT).show();
                         } catch (Throwable t) {
                             Sheet.info(MainActivity.this, "复制失败", String.valueOf(t));
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -17154,7 +18018,10 @@ public class MainActivity extends Activity {
                 "会按段依次打进输入框并发送，像人一段段发一样，中间按你的节奏设置等一等",
                 items, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         pushGo(all, per[w]);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
     }
@@ -17175,7 +18042,10 @@ public class MainActivity extends Activity {
                 if (parts.size() == 0) {
                     runOnUiThread(new Runnable() {
                         public void run() {
+                            try {
                             Toast.makeText(MainActivity.this, "没有可发的记录", Toast.LENGTH_SHORT).show();
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                     return;
@@ -17183,8 +18053,11 @@ public class MainActivity extends Activity {
                 if (parts.size() > 60) {
                     runOnUiThread(new Runnable() {
                         public void run() {
+                            try {
                             Sheet.info(MainActivity.this, "太多了", "要发 " + parts.size()
                                     + " 段，一次发这么多容易被网页限流。建议先「备份全部」存一份，再只发当前对话；或者把段长调大一点。");
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                     return;
@@ -17192,8 +18065,11 @@ public class MainActivity extends Activity {
                 histStop = false;
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         chatAdd("系统", "开始把历史发到网页：共 " + parts.size() + " 段，每段最多 " + per
                                 + " 字。要停就点悬浮球里的「停任务」。");
+                        } catch (Throwable t) {
+                        }
                     }
                 });
                 int okN = 0;
@@ -17208,7 +18084,10 @@ public class MainActivity extends Activity {
                         final int ii = i;
                         runOnUiThread(new Runnable() {
                             public void run() {
+                                try {
                                 chatAdd("系统", "第 " + (ii + 1) + " 段没发出去，先停下。通常是网页在生成回复、或者触发了限流。等一会儿再点一次就行，已经发过的段不会重复发。");
+                                } catch (Throwable t) {
+                                }
                             }
                         });
                         break;
@@ -17218,7 +18097,10 @@ public class MainActivity extends Activity {
                     final int total = parts.size();
                     runOnUiThread(new Runnable() {
                         public void run() {
+                            try {
                             chatAdd("系统", "历史已发 " + k + "/" + total);
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                     int wait = cfg.delayMin;
@@ -17234,8 +18116,11 @@ public class MainActivity extends Activity {
                 final long spent = System.currentTimeMillis() - t0;
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         chatAdd("系统", "发完了 " + done + "/" + parts.size() + " 段，用了 " + (spent / 1000) + " 秒。"
                                 + (done < parts.size() ? "没发完的那几段还在本机存档里，随时可以重发。" : ""));
+                        } catch (Throwable t) {
+                        }
                     }
                 });
                 appendLog("历史发送结束：" + done + "/" + parts.size());
@@ -17292,7 +18177,10 @@ public class MainActivity extends Activity {
                                         + "\n建议先在网页里点「新对话」，再从这里挑一段灌进去，AI 就有上下文了。\n本机存档一直留着，灌多少次都不会删。",
                                 arr, new DialogInterface.OnClickListener() {
                                     public void onClick(DialogInterface d, int w) {
+                                        try {
                                         handoffSize(keys.get(w), cur.equals(keys.get(w)));
+                                        } catch (Throwable t) {
+                                        }
                                     }
                                 });
                     }
@@ -17314,7 +18202,10 @@ public class MainActivity extends Activity {
                         + (same ? "\n注意：这就是当前这个对话，等于再发一遍，一般不用。" : ""),
                 items, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         pushGo(key, nv[w], 2000);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
     }
@@ -17573,7 +18464,10 @@ public class MainActivity extends Activity {
             final String q = b.toString();
             runOnUiThread(new Runnable() {
                 public void run() {
+                    try {
                     quoteMsg(q);
+                    } catch (Throwable t) {
+                    }
                 }
             });
             return "已把最近 " + (rows.size() - from) + " 条 AI 回复引用到输入框";
@@ -17845,9 +18739,12 @@ public class MainActivity extends Activity {
             }
             TextView c = chip(nm + " ×", new View.OnClickListener() {
                 public void onClick(View x) {
+                    try {
                     if (idx < pending.size()) {
                         pending.remove(idx);
                         updateAttachInfo();
+                    }
+                    } catch (Throwable t) {
                     }
                 }
             });
@@ -17947,15 +18844,21 @@ public class MainActivity extends Activity {
         foot.setPadding(dp(8), dp(6), dp(8), dp(10));
         TextView nc = btn("新对话", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 d.dismiss();
                 freshChat();
+                } catch (Throwable t) {
+                }
             }
         });
         foot.addView(nc);
         TextView loc = btn("本机记录", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 d.dismiss();
                 historyDlg();
+                } catch (Throwable t) {
+                }
             }
         });
         foot.addView(loc);
@@ -17982,15 +18885,21 @@ public class MainActivity extends Activity {
             }
 
             public void afterTextChanged(android.text.Editable e) {
-                ckey = e == null ? "" : e.toString().trim();
-                renderChats(box, hint, d);
+                try {
+                    ckey = e == null ? "" : e.toString().trim();
+                    renderChats(box, hint, d);
+                } catch (Throwable t) {
+                }
             }
         });
 
         loadChats(box, hint, d);
         re.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 loadChats(box, hint, d);
+                } catch (Throwable t) {
+                }
             }
         });
         side.setOnClickListener(new View.OnClickListener() {
@@ -18012,7 +18921,10 @@ public class MainActivity extends Activity {
         });
         xb.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 d.dismiss();
+                } catch (Throwable t) {
+                }
             }
         });
     }
@@ -18185,6 +19097,7 @@ public class MainActivity extends Activity {
                 "本机存档一段都没删，点哪段就在这一边显示哪段，不会动网页里的对话。\n第一项是把所有站点的记录按时间混到一起看，方便跨站点接着干。\n要切网页里的对话，去「网页对话」。",
                 items, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface dlg, int w) {
+                        try {
                         if (w == 0) {
                             viewKey = "#mix";
                             if (msgBox != null) {
@@ -18216,6 +19129,8 @@ public class MainActivity extends Activity {
                             toastMsg("这段读不出来，已回到跟随网页");
                         } else {
                             toastMsg("正在看本机存档这一段（" + flow.size() + " 条），网页没动");
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -18433,11 +19348,14 @@ public class MainActivity extends Activity {
                 final String fwh = why;
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         if (fok) {
                             appendLog("这站要过墙，现在通的：" + home);
                         } else {
                             chatAdd("系统", nm + " 这站要过墙，现在连不上（" + fwh + "）。"
                                     + "先把梯子开好，再在「对话站点」点它一次；也可以用 <site do=\"list\"/> 换个不用过墙的站先干着。");
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -18534,10 +19452,13 @@ public class MainActivity extends Activity {
                 "会把记录带过去" + ("cur".equals(scope) ? "（当前这一段）" : "（全部站点最近记录）") + "，到了自动发出去。\n同步过去的只有文字记录，网页里的登录态各站各的。",
                 tt.toArray(new String[0]), new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (w < 0 || w >= nn.size()) {
                             return;
                         }
                         relayTo(nn.get(w), scope, true);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
     }
@@ -18597,7 +19518,10 @@ public class MainActivity extends Activity {
                     final String r = Agent.I == null ? "网页还没起来" : Agent.I.webType(t);
                     runOnUiThread(new Runnable() {
                         public void run() {
+                            try {
                             chatAdd("系统", r);
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                 }
@@ -18609,6 +19533,7 @@ public class MainActivity extends Activity {
                 final boolean ok = pushOne(t, 90000);
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         if (ok) {
                             sendingUser = false;
                             awaitingAt = System.currentTimeMillis();
@@ -18625,6 +19550,8 @@ public class MainActivity extends Activity {
                             pendRelayTry = 0;
                             chatAdd("系统", "接力没发出去。这一站的输入框可能还没好，点「修复网页」或「接力」手动补一次");
                         }
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -18639,7 +19566,10 @@ public class MainActivity extends Activity {
                 final java.util.ArrayList<String[]> allm = ChatIO.mix(MainActivity.this, 60);
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         relayShow(curKey0, cur, allm);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -18686,12 +19616,15 @@ public class MainActivity extends Activity {
                                     final boolean ok = pushOne(text, 60000);
                                     runOnUiThread(new Runnable() {
                                         public void run() {
+                                            try {
                                             if (ok) {
                                                 sendingUser = false;
                                                 awaitingAt = System.currentTimeMillis();
                                             }
                                             chatAdd("系统", ok ? "接力已发出去，等它接着做"
                                                     : "接力没发出去：看输入框里还剩没剩字，或点「修复网页」再试一次");
+                                            } catch (Throwable t) {
+                                            }
                                         }
                                     });
                                 }
@@ -18724,9 +19657,12 @@ public class MainActivity extends Activity {
         final String[] arr = ts.toArray(new String[0]);
         Sheet.list(this, "历史对话 · 共 " + arr.length + " 条", "点一条直接切过去", arr, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (Agent.I != null) {
                             Agent.I.openChat(hs.get(w));
                             chatAdd("系统", "已打开：" + arr[w]);
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -18780,6 +19716,7 @@ public class MainActivity extends Activity {
         final boolean sz = Exec.hasShizuku() || ShizukuDirect.connected();
         runOnUiThread(new Runnable() {
             public void run() {
+                try {
                 if (statusDot == null) {
                     return;
                 }
@@ -18787,6 +19724,8 @@ public class MainActivity extends Activity {
                 String head0 = sending ? "● 发送中…" : (run ? "● 运行中" : "○ 空闲");
                 statusDot.setText(head0 + " · " + (sz ? "SZ" : "—"));
                 statusDot.setTextColor(sending || run ? ACC : SUB);
+                } catch (Throwable t) {
+                }
             }
         });
         if (Agent.I == null || wv == null) {
@@ -18958,6 +19897,7 @@ public class MainActivity extends Activity {
         }
         runOnUiThread(new Runnable() {
             public void run() {
+                try {
                 if (imeUserOn && chatMode && chatInput != null && chatView != null && chatView.getVisibility() == View.VISIBLE) {
                     if (!chatInput.hasFocus()) {
                         chatInput.requestFocus();
@@ -18969,6 +19909,8 @@ public class MainActivity extends Activity {
                         } catch (Throwable t) {
                         }
                     }
+                }
+                } catch (Throwable t) {
                 }
             }
         });
@@ -19015,6 +19957,7 @@ public class MainActivity extends Activity {
         }
         runOnUiThread(new Runnable() {
             public void run() {
+                try {
                 if (msgBox == null) {
                     return;
                 }
@@ -19074,6 +20017,8 @@ public class MainActivity extends Activity {
                 }
                 trimChat();
                 keepFocus();
+                } catch (Throwable t) {
+                }
             }
         });
     }
@@ -19211,7 +20156,10 @@ public class MainActivity extends Activity {
             flowUpBar = flowBar("↑ 更早的 " + flowFrom + " 条 · 点这里或往上滑", true);
             flowUpBar.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
+                    try {
                     flowGoUp();
+                    } catch (Throwable t) {
+                    }
                 }
             });
             msgBox.addView(flowUpBar, new LinearLayout.LayoutParams(-1, -2));
@@ -19271,7 +20219,10 @@ public class MainActivity extends Activity {
             flowDnBar = flowBar("↓ 后面还有 " + rest0 + " 条 · 点这里或往下滑", false);
             flowDnBar.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
+                    try {
                     flowGoDn();
+                    } catch (Throwable t) {
+                    }
                 }
             });
             msgBox.addView(flowDnBar, new LinearLayout.LayoutParams(-1, -2));
@@ -19352,7 +20303,10 @@ public class MainActivity extends Activity {
                 flowUpBar = flowBar("↑ 更早的 " + flowFrom + " 条 · 点这里或往上滑", true);
                 flowUpBar.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
+                        try {
                         flowGoUp();
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -19442,6 +20396,7 @@ public class MainActivity extends Activity {
                 .setView(box)
                 .setPositiveButton("恢复", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         String r = Backup.restore(MainActivity.this, et.getText().toString());
                         if (r.startsWith("error")) {
                             chatAdd("系统", "恢复失败：" + r.substring(6).trim());
@@ -19451,6 +20406,8 @@ public class MainActivity extends Activity {
                         syncCfg();
                         appendLog("从备份恢复：\n" + r);
                         chatAdd("系统", r + "\n有的要重进才生效（启动页、公益卡下次进主界面看）。");
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -19510,6 +20467,7 @@ public class MainActivity extends Activity {
         }
         runOnUiThread(new Runnable() {
             public void run() {
+                try {
                 if (chatInput == null || !chatMode || !imeUserOn) {
                     return;
                 }
@@ -19522,6 +20480,8 @@ public class MainActivity extends Activity {
                         im.showSoftInput(chatInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
                     } catch (Throwable t) {
                     }
+                }
+                } catch (Throwable t) {
                 }
             }
         });
@@ -19585,10 +20545,13 @@ public class MainActivity extends Activity {
         }
         runOnUiThread(new Runnable() {
             public void run() {
+                try {
                 if (pendingAi != null) {
                     String v = pendingAi;
                     pendingAi = null;
                     showAi(v);
+                }
+                } catch (Throwable t) {
                 }
             }
         });
@@ -19598,6 +20561,7 @@ public class MainActivity extends Activity {
             userTextFresh = false;
             runOnUiThread(new Runnable() {
                 public void run() {
+                    try {
                     final String lost = giveBack ? lastUserText : null;
                     if (chatInput != null && lost != null && lost.trim().length() > 0 && lost.trim().length() < 4000
                             && chatInput.getText().toString().trim().length() == 0) {
@@ -19615,6 +20579,8 @@ public class MainActivity extends Activity {
                         updateAttachInfo();
                     }
 
+                    } catch (Throwable t) {
+                    }
                 }
             });
         }
@@ -19629,7 +20595,10 @@ public class MainActivity extends Activity {
             pendingAi = null;
             runOnUiThread(new Runnable() {
                 public void run() {
+                    try {
                     showAi(v);
+                    } catch (Throwable t) {
+                    }
                 }
             });
         }
@@ -19903,6 +20872,7 @@ public class MainActivity extends Activity {
             if (haveN > 0 && msgBox != null) {
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         if (msgBox != null) {
                             wipeMsgs();
                         }
@@ -19913,14 +20883,19 @@ public class MainActivity extends Activity {
                         restoreChat();
                         chatAdd("系统", "网页到了另一个对话（" + Site.nameOfKey(nk)
                                 + "），这一边换成本机在这个对话里留下的记录；别的对话的记录一条都没删，点「历史」能翻回去。");
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             } else {
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         chatAdd("系统", "网页到了另一个对话（" + Site.nameOfKey(nk)
                                 + "），本机这段还没有记录，这一边先接着显示上一段，不清屏；你说的话会记到新对话名下。"
                                 + "想把上一段带过来让它接着干，用「接力给这一站」。");
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -19985,10 +20960,13 @@ public class MainActivity extends Activity {
                 final String res = r;
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         if (res.startsWith("ok")) {
                             chatAdd("系统", "存好了账号空间「" + nm + "」。以后在「账号空间」里点一下就能切回来，网页登录态会一起带回来。");
                         } else {
                             chatAdd("系统", "没存成：" + res.substring(res.indexOf(' ') + 1));
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -20101,17 +21079,23 @@ public class MainActivity extends Activity {
                     Space.setCur(MainActivity.this, nm);
                     runOnUiThread(new Runnable() {
                         public void run() {
+                            try {
                             if (wv != null) {
                                 forgetChatUrl();
                                 wv.loadUrl(Site.home(MainActivity.this));
                             }
                             chatAdd("系统", "已切到账号空间「" + nm + "」，网页登录态换成这一套了。要是还显示没登录，刷新一次或重新登一下，再点「存成空间」覆盖。");
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                 } catch (Throwable t) {
                     runOnUiThread(new Runnable() {
                         public void run() {
+                            try {
                             chatAdd("系统", "切换失败：" + t.getMessage());
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                 }
@@ -20148,7 +21132,10 @@ public class MainActivity extends Activity {
                                     final String r = siteTool("probe", "", "");
                                     runOnUiThread(new Runnable() {
                                         public void run() {
+                                            try {
                                             sheetDlg("站点探测", r);
+                                            } catch (Throwable t) {
+                                            }
                                         }
                                     });
                                 }
@@ -20161,7 +21148,10 @@ public class MainActivity extends Activity {
                                     final String r = siteTool("feats", "", "");
                                     runOnUiThread(new Runnable() {
                                         public void run() {
+                                            try {
                                             sheetDlg("这一页的功能", r);
+                                            } catch (Throwable t) {
+                                            }
                                         }
                                     });
                                 }
@@ -20222,7 +21212,10 @@ public class MainActivity extends Activity {
                 final String r = b.toString();
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         sheetDlg("整站体检", r);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -20308,9 +21301,12 @@ public class MainActivity extends Activity {
                                                 final String r = siteTool("tap", kw, "");
                                                 runOnUiThread(new Runnable() {
                                                     public void run() {
+                                                        try {
                                                         sheetDlg("切「" + nm + "」", r);
                                                         if (r.indexOf("点开了") >= 0) {
                                                             featPickDlg();
+                                                        }
+                                                        } catch (Throwable t) {
                                                         }
                                                     }
                                                 });
@@ -20368,7 +21364,10 @@ public class MainActivity extends Activity {
                                                 final String r = siteTool("tap", nm, "");
                                                 runOnUiThread(new Runnable() {
                                                     public void run() {
+                                                        try {
                                                         sheetDlg("点了「" + nm + "」", r);
+                                                        } catch (Throwable t) {
+                                                        }
                                                     }
                                                 });
                                             }
@@ -20407,7 +21406,10 @@ public class MainActivity extends Activity {
                                     .setView(et)
                                     .setPositiveButton("存", new DialogInterface.OnClickListener() {
                                         public void onClick(DialogInterface dd, int ww) {
+                                            try {
                                             spaceSave(et.getText().toString());
+                                            } catch (Throwable t) {
+                                            }
                                         }
                                     })
                                     .setNegativeButton("取消", null)
@@ -20436,12 +21438,15 @@ public class MainActivity extends Activity {
         Sheet.list(this, "删哪个空间", "删了只是本机这套登录态没了，网页那边的账号还在。", arr,
                 new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         String nm = names.get(w);
                         Space.del(MainActivity.this, nm);
                         if (Space.cur(MainActivity.this).equals(nm)) {
                             Space.setCur(MainActivity.this, "");
                         }
                         Toast.makeText(MainActivity.this, "删了 " + nm, Toast.LENGTH_SHORT).show();
+                        } catch (Throwable t) {
+                        }
                     }
                 });
     }
@@ -20637,17 +21642,24 @@ public class MainActivity extends Activity {
         bodyBox.setVisibility(open ? View.VISIBLE : View.GONE);
         head.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 boolean show = bodyBox.getVisibility() != View.VISIBLE;
                 bodyBox.setVisibility(show ? View.VISIBLE : View.GONE);
                 arrow.setText(show ? "  ▾" : "  ▸");
                 dot.setTextColor(show ? 0xFFE0B84A : 0xFF48E0A8);
                 card.requestLayout();
+                } catch (Throwable t) {
+                }
             }
         });
         head.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View v) {
-                detailDlg(name, body);
-                return true;
+                try {
+                    detailDlg(name, body);
+                    return true;
+                } catch (Throwable t) {
+                    return false;
+                }
             }
         });
         card.setTag(body);
@@ -20707,7 +21719,10 @@ public class MainActivity extends Activity {
         more.setPadding(dp(4), dp(4), dp(4), 0);
         more.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 detailDlg("结果全文", body);
+                } catch (Throwable t) {
+                }
             }
         });
         bodyBox.addView(more);
@@ -20776,7 +21791,10 @@ public class MainActivity extends Activity {
             final String fbBody = body;
             box.postDelayed(renderTick = new Runnable() {
                 public void run() {
-                    renderAi(fb, fbBody);
+                    try {
+                        renderAi(fb, fbBody);
+                    } catch (Throwable t) {
+                    }
                 }
             }, 240);
             return;
@@ -20811,30 +21829,38 @@ public class MainActivity extends Activity {
                 final String part = g.text.trim();
                 tv.setOnLongClickListener(new View.OnLongClickListener() {
                     public boolean onLongClick(View v) {
-                        android.widget.PopupMenu pm = new android.widget.PopupMenu(MainActivity.this, v);
-                        pm.getMenu().add(0, 1, 0, "复制这一段");
-                        pm.getMenu().add(0, 2, 1, "复制这条全文");
-                        pm.getMenu().add(0, 3, 2, "展开看全文");
-                        pm.getMenu().add(0, 4, 3, "让 AI 接着这个说");
-                        pm.setOnMenuItemClickListener(new android.widget.PopupMenu.OnMenuItemClickListener() {
-                            public boolean onMenuItemClick(android.view.MenuItem mi) {
-                                if (mi.getItemId() == 1) {
-                                    clipSet(part);
-                                    Toast.makeText(MainActivity.this, "已复制", Toast.LENGTH_SHORT).show();
-                                } else if (mi.getItemId() == 2) {
-                                    clipSet(whole);
-                                    Toast.makeText(MainActivity.this, "已复制全文", Toast.LENGTH_SHORT).show();
-                                } else if (mi.getItemId() == 3) {
-                                    detailDlg("这一条全文", whole);
-                                } else if (mi.getItemId() == 4) {
-                                    chatInput.setText("接着上面这条继续：\n" + part);
-                                    chatInput.setSelection(chatInput.getText().length());
+                        try {
+                            android.widget.PopupMenu pm = new android.widget.PopupMenu(MainActivity.this, v);
+                            pm.getMenu().add(0, 1, 0, "复制这一段");
+                            pm.getMenu().add(0, 2, 1, "复制这条全文");
+                            pm.getMenu().add(0, 3, 2, "展开看全文");
+                            pm.getMenu().add(0, 4, 3, "让 AI 接着这个说");
+                            pm.setOnMenuItemClickListener(new android.widget.PopupMenu.OnMenuItemClickListener() {
+                                public boolean onMenuItemClick(android.view.MenuItem mi) {
+                                    try {
+                                        if (mi.getItemId() == 1) {
+                                            clipSet(part);
+                                            Toast.makeText(MainActivity.this, "已复制", Toast.LENGTH_SHORT).show();
+                                        } else if (mi.getItemId() == 2) {
+                                            clipSet(whole);
+                                            Toast.makeText(MainActivity.this, "已复制全文", Toast.LENGTH_SHORT).show();
+                                        } else if (mi.getItemId() == 3) {
+                                            detailDlg("这一条全文", whole);
+                                        } else if (mi.getItemId() == 4) {
+                                            chatInput.setText("接着上面这条继续：\n" + part);
+                                            chatInput.setSelection(chatInput.getText().length());
+                                        }
+                                        return true;
+                                    } catch (Throwable t) {
+                                        return true;
+                                    }
                                 }
-                                return true;
-                            }
-                        });
-                        pm.show();
-                        return true;
+                            });
+                            pm.show();
+                            return true;
+                        } catch (Throwable t) {
+                            return false;
+                        }
                     }
                 });
                 tv.setText(md(t));
@@ -21011,21 +22037,31 @@ public class MainActivity extends Activity {
         final String title = desc;
         head.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 boolean show = body.getVisibility() != View.VISIBLE;
                 body.setVisibility(show ? View.VISIBLE : View.GONE);
                 more.setVisibility(show ? View.VISIBLE : View.GONE);
                 arrow.setText(show ? "  ▾" : "  ▸");
+                } catch (Throwable t) {
+                }
             }
         });
         head.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View v) {
-                detailDlg(title, cleanRes(full));
-                return true;
+                try {
+                    detailDlg(title, cleanRes(full));
+                    return true;
+                } catch (Throwable t) {
+                    return false;
+                }
             }
         });
         more.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 detailDlg(title, cleanRes(full));
+                } catch (Throwable t) {
+                }
             }
         });
 
@@ -21137,43 +22173,55 @@ public class MainActivity extends Activity {
             boolean on = false;
 
             public void onClick(View v) {
-                on = !on;
-                tv.setHorizontallyScrolling(on);
-                android.widget.FrameLayout.LayoutParams p = (android.widget.FrameLayout.LayoutParams) tv.getLayoutParams();
-                p.width = on ? android.widget.FrameLayout.LayoutParams.WRAP_CONTENT : android.widget.FrameLayout.LayoutParams.MATCH_PARENT;
-                p.height = android.widget.FrameLayout.LayoutParams.WRAP_CONTENT;
-                tv.setLayoutParams(p);
-                hsv.setHorizontalScrollBarEnabled(on);
-                hsv.scrollTo(0, 0);
-                ((TextView) v).setText(on ? "折行" : "横排");
+                try {
+                    on = !on;
+                    tv.setHorizontallyScrolling(on);
+                    android.widget.FrameLayout.LayoutParams p = (android.widget.FrameLayout.LayoutParams) tv.getLayoutParams();
+                    p.width = on ? android.widget.FrameLayout.LayoutParams.WRAP_CONTENT : android.widget.FrameLayout.LayoutParams.MATCH_PARENT;
+                    p.height = android.widget.FrameLayout.LayoutParams.WRAP_CONTENT;
+                    tv.setLayoutParams(p);
+                    hsv.setHorizontalScrollBarEnabled(on);
+                    hsv.scrollTo(0, 0);
+                    ((TextView) v).setText(on ? "折行" : "横排");
+                } catch (Throwable t) {
+                }
             }
         });
         full.setOnClickListener(new View.OnClickListener() {
             boolean big = false;
 
             public void onClick(View v) {
-                big = !big;
-                android.view.Window w2 = d.getWindow();
-                if (w2 == null) {
-                    return;
+                try {
+                    big = !big;
+                    android.view.Window w2 = d.getWindow();
+                    if (w2 == null) {
+                        return;
+                    }
+                    int hpx = big ? android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                            : (int) (getResources().getDisplayMetrics().heightPixels * 0.55f);
+                    android.widget.LinearLayout.LayoutParams lp = (android.widget.LinearLayout.LayoutParams) sv.getLayoutParams();
+                    lp.height = hpx;
+                    sv.setLayoutParams(lp);
+                    ((TextView) v).setText(big ? "还原" : "全屏");
+                } catch (Throwable t) {
                 }
-                int hpx = big ? android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                        : (int) (getResources().getDisplayMetrics().heightPixels * 0.55f);
-                android.widget.LinearLayout.LayoutParams lp = (android.widget.LinearLayout.LayoutParams) sv.getLayoutParams();
-                lp.height = hpx;
-                sv.setLayoutParams(lp);
-                ((TextView) v).setText(big ? "还原" : "全屏");
             }
         });
         cp.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 clipSet(t);
                 Toast.makeText(MainActivity.this, "已复制", Toast.LENGTH_SHORT).show();
+                } catch (Throwable t) {
+                }
             }
         });
         xb.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 d.dismiss();
+                } catch (Throwable t) {
+                }
             }
         });
         d.show();
@@ -21250,8 +22298,12 @@ public class MainActivity extends Activity {
         }
         tv2.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View x) {
-                bubbleMenu(copy, rowRef, type);
-                return true;
+                try {
+                    bubbleMenu(copy, rowRef, type);
+                    return true;
+                } catch (Throwable t) {
+                    return false;
+                }
             }
         });
         row.addView(tv2, new LinearLayout.LayoutParams(-2, -2));
@@ -21695,11 +22747,14 @@ public class MainActivity extends Activity {
         String[] items = new String[]{"复制这份说明", "清掉计数"};
         Sheet.list(this, "后台异常", b.toString(), items, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
+                try {
                 if (w == 0) {
                     copy(Crash.bgCount(MainActivity.this) + " 次后台异常，" + Crash.path(MainActivity.this));
                 } else {
                     Crash.clearBg(MainActivity.this);
                     Toast.makeText(MainActivity.this, "计数已清零", Toast.LENGTH_SHORT).show();
+                }
+                } catch (Throwable t) {
                 }
             }
         });
@@ -21821,7 +22876,10 @@ public class MainActivity extends Activity {
         lp1.topMargin = dp(10);
         t1.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 szTap(head);
+                } catch (Throwable t) {
+                }
             }
         });
         box.addView(t1, lp1);
@@ -21840,7 +22898,10 @@ public class MainActivity extends Activity {
         lp2.topMargin = dp(8);
         t2.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 dzTap(head);
+                } catch (Throwable t) {
+                }
             }
         });
         box.addView(t2, lp2);
@@ -21860,7 +22921,10 @@ public class MainActivity extends Activity {
         lp3.topMargin = dp(8);
         t3.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 rootTap(head);
+                } catch (Throwable t) {
+                }
             }
         });
         box.addView(t3, lp3);
@@ -21873,7 +22937,10 @@ public class MainActivity extends Activity {
         t4.setPadding(dp(6), dp(12), dp(6), dp(6));
         t4.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 permMoreDlg();
+                } catch (Throwable t) {
+                }
             }
         });
         box.addView(t4);
@@ -22015,6 +23082,7 @@ public class MainActivity extends Activity {
         Sheet.list(this, "Shizuku 授权没弹窗", "Shizuku 只给一次机会：在弹窗里点过拒绝，之后就不再弹，只能去它自己的列表里手动打开。", items,
                 new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         if (w == 0) {
                             openShizukuApp();
                         } else if (w == 1) {
@@ -22026,6 +23094,8 @@ public class MainActivity extends Activity {
                                             + "点「打开 Shizuku / Shevery」就能去列表里看。");
                         } else {
                             probeRun();
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -22052,10 +23122,13 @@ public class MainActivity extends Activity {
                 appendLog("直连请求授权=" + asked[0] + " " + ShizukuDirect.describe() + " err=" + ShizukuDirect.LAST_ERR);
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         if (asked[0]) {
                             toastMsg("已通过直连请求授权，看 Shevery 弹不弹窗");
                         } else {
                             toastMsg("直连请求没发出去：" + ShizukuDirect.LAST_ERR);
+                        }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -22074,9 +23147,12 @@ public class MainActivity extends Activity {
                         }
                         runOnUiThread(new Runnable() {
                             public void run() {
+                                try {
                                 toastMsg("Shizuku 授权成功（直连）");
                                 chatAdd("系统", "Shizuku 授权成功，命令会走 shell 级" + (who[0].length() > 0 ? "\n" + who[0] : ""));
                                 refreshAuthHead(head);
+                                } catch (Throwable t) {
+                                }
                             }
                         });
                         return;
@@ -22131,32 +23207,35 @@ public class MainActivity extends Activity {
         final boolean[] done = new boolean[]{false};
         final rikka.shizuku.Shizuku.OnRequestPermissionResultListener li = new rikka.shizuku.Shizuku.OnRequestPermissionResultListener() {
             public void onRequestPermissionResult(int req, int grant) {
-                if (req != code) {
-                    return;
-                }
-                done[0] = true;
                 try {
-                    rikka.shizuku.Shizuku.removeRequestPermissionResultListener(this);
+                    if (req != code) {
+                        return;
+                    }
+                    done[0] = true;
+                    try {
+                        rikka.shizuku.Shizuku.removeRequestPermissionResultListener(this);
+                    } catch (Throwable t) {
+                    }
+                    Priv.szForget();
+                    boolean g = false;
+                    try {
+                        g = rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                    } catch (Throwable t) {
+                        g = false;
+                    }
+                    if (g) {
+                        toastMsg("Shizuku 授权成功，uid=" + Priv.szUid());
+                        chatAdd("系统", "Shizuku 授权成功，命令会走 shell 级");
+                    } else if (grant == android.content.pm.PackageManager.PERMISSION_DENIED) {
+                        toastMsg("弹窗里点了拒绝：再点一次不会弹了，去 Shizuku 列表里手动打开");
+                        shizukuHelp();
+                    } else {
+                        toastMsg("没拿到授权（结果码 " + grant + "）");
+                    }
+                    appendLog("Shizuku 授权回调：grant=" + grant + " 现在=" + g);
+                    refreshAuthHead(head);
                 } catch (Throwable t) {
                 }
-                Priv.szForget();
-                boolean g = false;
-                try {
-                    g = rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED;
-                } catch (Throwable t) {
-                    g = false;
-                }
-                if (g) {
-                    toastMsg("Shizuku 授权成功，uid=" + Priv.szUid());
-                    chatAdd("系统", "Shizuku 授权成功，命令会走 shell 级");
-                } else if (grant == android.content.pm.PackageManager.PERMISSION_DENIED) {
-                    toastMsg("弹窗里点了拒绝：再点一次不会弹了，去 Shizuku 列表里手动打开");
-                    shizukuHelp();
-                } else {
-                    toastMsg("没拿到授权（结果码 " + grant + "）");
-                }
-                appendLog("Shizuku 授权回调：grant=" + grant + " 现在=" + g);
-                refreshAuthHead(head);
             }
         };
         try {
@@ -22199,6 +23278,7 @@ public class MainActivity extends Activity {
                     final boolean live = Priv.szPing();
                     runOnUiThread(new Runnable() {
                         public void run() {
+                            try {
                             if (!live) {
                                 try {
                                     rikka.shizuku.Shizuku.removeRequestPermissionResultListener(li);
@@ -22217,6 +23297,8 @@ public class MainActivity extends Activity {
                                 toastMsg("请求还是发不出去：" + t.getClass().getSimpleName());
                                 appendLog("重试请求失败：" + t);
                             }
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                 }
@@ -22233,6 +23315,7 @@ public class MainActivity extends Activity {
                 }
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         if (done[0]) {
                             return;
                         }
@@ -22244,6 +23327,8 @@ public class MainActivity extends Activity {
                         toastMsg("15 秒没反应：多半是之前点过拒绝，Shizuku 不再弹");
                         shizukuHelp();
                         refreshAuthHead(head);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -22263,13 +23348,16 @@ public class MainActivity extends Activity {
         try {
             com.rosan.dhizuku.api.Dhizuku.requestPermission(new com.rosan.dhizuku.api.DhizukuRequestPermissionListener() {
                 public void onRequestPermission(int grant) {
-                    got[0] = true;
-                    boolean ok = grant == android.content.pm.PackageManager.PERMISSION_GRANTED;
-                    Priv.DZ_OK = ok ? 1 : 0;
-                    Priv.DZ_KICK = 0;
-                    toastMsg(ok ? "Dhizuku 授权成功" : "Dhizuku 没给权限（码 " + grant + "）");
-                    appendLog("Dhizuku 授权回调：" + grant);
-                    refreshAuthHead(head);
+                    try {
+                        got[0] = true;
+                        boolean ok = grant == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                        Priv.DZ_OK = ok ? 1 : 0;
+                        Priv.DZ_KICK = 0;
+                        toastMsg(ok ? "Dhizuku 授权成功" : "Dhizuku 没给权限（码 " + grant + "）");
+                        appendLog("Dhizuku 授权回调：" + grant);
+                        refreshAuthHead(head);
+                    } catch (Throwable t) {
+                    }
                 }
             });
             toastMsg("已向 Dhizuku 发请求，看它弹出的授权页");
@@ -22301,6 +23389,7 @@ public class MainActivity extends Activity {
                 }
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         if (got[0]) {
                             return;
                         }
@@ -22309,6 +23398,8 @@ public class MainActivity extends Activity {
                         Sheet.info(MainActivity.this, "Dhizuku 没回结果", "请求发出去了，但 15 秒没收到结果。\n\n"
                                 + "去 " + (own.length() == 0 ? "Dhizuku / Shevery" : own) + " 的「设备所有者 → 应用委派」里看本应用有没有被拒绝过；"
                                 + "被拒绝过的不会再弹，只能在列表里手动打开。");
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -22323,8 +23414,11 @@ public class MainActivity extends Activity {
                 final boolean ok = Exec.hasRoot();
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         toastMsg(ok ? "root 可用" : "没有拿到 root（没 root 或你在 su 框里点了拒绝）");
                         refreshAuthHead(head);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -22334,8 +23428,11 @@ public class MainActivity extends Activity {
     void refreshAuthHead(final TextView head) {
         runOnUiThread(new Runnable() {
             public void run() {
+                try {
                 if (head != null) {
                     head.setText(authLines());
+                }
+                } catch (Throwable t) {
                 }
             }
         });
@@ -22453,9 +23550,12 @@ public class MainActivity extends Activity {
                 .setMessage(txt)
                 .setPositiveButton("复制", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                         cm.setPrimaryClip(android.content.ClipData.newPlainText("selfcheck", txt));
                         Toast.makeText(MainActivity.this, "已复制", Toast.LENGTH_SHORT).show();
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("关闭", null)
@@ -22529,8 +23629,11 @@ public class MainActivity extends Activity {
                 b.append("\n可复制后通过关于页的邮箱联系作者反馈。");
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         tv.setText(b.toString());
                         appendLog("Dhizuku 自检：" + b.toString().replace("\n", " | "));
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -22565,9 +23668,12 @@ public class MainActivity extends Activity {
                 final String r = Priv.probe(MainActivity.this);
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         tv.setText(r);
                         appendLog(r.replace("\n", " | "));
                         chatAdd("系统", "全链路实测：\n" + r);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -22614,7 +23720,10 @@ public class MainActivity extends Activity {
                         final String st = "Shizuku 通道已就绪（" + ShizukuDirect.describe() + "）";
                         runOnUiThread(new Runnable() {
                             public void run() {
+                                try {
                                 appendLog(st);
+                                } catch (Throwable t) {
+                                }
                             }
                         });
                         return;
@@ -22631,24 +23740,33 @@ public class MainActivity extends Activity {
                 .setTitle("节奏与限流")
                 .setSingleChoiceItems(names, m, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         Rate.setMode(w);
                         d.dismiss();
                         String st = Rate.status();
                         appendLog(st);
                         chatAdd("系统", st);
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setPositiveButton("看状态", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         String st = Rate.status();
                         appendLog(st);
                         chatAdd("系统", st);
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNeutralButton("清零计数", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         Rate.reset();
                         Toast.makeText(MainActivity.this, "已清零", Toast.LENGTH_SHORT).show();
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("关闭", null)
@@ -22675,12 +23793,15 @@ public class MainActivity extends Activity {
                 .setView(sc)
                 .setPositiveButton("保存", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface di, int w) {
+                        try {
                         Set.apply(MainActivity.this, "delay.min", dmin.getText().toString());
                         Set.apply(MainActivity.this, "delay.max", dmax.getText().toString());
                         Set.apply(MainActivity.this, "steps", st.getText().toString());
                         cfg = Cfg.load(MainActivity.this);
                         syncCfg();
                         toastMsg("已保存");
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("关闭", null)
@@ -22787,11 +23908,14 @@ public class MainActivity extends Activity {
                 }
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         int pinned = 2;
                         if (titles.size() > 2 && titles.get(2).startsWith("★")) {
                             pinned = 3;
                         }
                         appChatListDlg(titles, hrefs, pinned, name, info);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -22870,8 +23994,11 @@ public class MainActivity extends Activity {
                     it.setBackground(bg);
                     it.setOnClickListener(new View.OnClickListener() {
                         public void onClick(View v) {
+                            try {
                             d.dismiss();
                             appPickHref(href, title, info, name);
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
@@ -22897,7 +24024,10 @@ public class MainActivity extends Activity {
             }
 
             public void afterTextChanged(android.text.Editable e) {
-                render.run();
+                try {
+                    render.run();
+                } catch (Throwable t) {
+                }
             }
         });
         render.run();
@@ -22961,7 +24091,10 @@ public class MainActivity extends Activity {
                 if (!okUrl) {
                     runOnUiThread(new Runnable() {
                         public void run() {
+                            try {
                             Toast.makeText(MainActivity.this, "会话没切过去（" + u2 + "），先不发，点一下网页看看再重试", Toast.LENGTH_LONG).show();
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                     return;
@@ -22974,7 +24107,10 @@ public class MainActivity extends Activity {
                 if (!ready) {
                     runOnUiThread(new Runnable() {
                         public void run() {
+                            try {
                             Toast.makeText(MainActivity.this, "网页脚本还没就位，先没发；等页面好了再点一次", Toast.LENGTH_LONG).show();
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                     return;
@@ -22982,8 +24118,11 @@ public class MainActivity extends Activity {
                 final String tt = title;
                 runOnUiThread(new Runnable() {
                     public void run() {
+                        try {
                         chatAdd("系统", "发到：" + tt);
                         appSendNow(info, name);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -23033,6 +24172,7 @@ public class MainActivity extends Activity {
                 .setView(box)
                 .setPositiveButton("发给 AI", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         String cmd = ed.getText().toString().trim();
                         if (cmd.length() == 0) {
                             cmd = "inspect : check version, permissions, running state and what can be done."
@@ -23040,6 +24180,8 @@ public class MainActivity extends Activity {
                         }
                         appPickChat(info, name, false);
                         appPending = cmd;
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -23138,6 +24280,7 @@ public class MainActivity extends Activity {
         };
         Sheet.list(this, "Shizuku 授权", st, items, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
+                try {
                 if (w == 0) {
                     szRequest();
                 } else if (w == 1) {
@@ -23148,6 +24291,8 @@ public class MainActivity extends Activity {
                                     + "前提两步：\n1、手机装 Shizuku，并用 root 或 adb 启动它的服务；\n"
                                     + "2、回到这里点「现在申请」，在系统框里点允许。\n\n"
                                     + "服务没起来，任何应用都申请不了，这是它的设计，不是本软件的 bug。");
+                }
+                } catch (Throwable t) {
                 }
             }
         });
@@ -23171,6 +24316,7 @@ public class MainActivity extends Activity {
             Sheet.list(this, "Dhizuku · 连不上", Priv.dzState(this), items,
                     new DialogInterface.OnClickListener() {
                         public void onClick(DialogInterface d, int w) {
+                            try {
                             if (w == 0) {
                                 openPkg(dzApp(), "打不开 " + dzApp());
                             } else if (w == 1) {
@@ -23182,6 +24328,8 @@ public class MainActivity extends Activity {
                                                 + "2、Dhizuku 服务在运行；\n"
                                                 + "3、本应用出现在 Dhizuku 的授权列表里。\n\n"
                                                 + "三条缺一条都连不上，这跟代码写得好不好无关。");
+                            }
+                            } catch (Throwable t) {
                             }
                         }
                     });
@@ -23221,6 +24369,7 @@ public class MainActivity extends Activity {
         final boolean[] fin = new boolean[]{false};
         h.postDelayed(new Runnable() {
             public void run() {
+                try {
                 if (fin[0] || !d.isShowing()) {
                     return;
                 }
@@ -23232,6 +24381,8 @@ public class MainActivity extends Activity {
                     return;
                 }
                 h.postDelayed(this, 200);
+                } catch (Throwable t) {
+                }
             }
         }, 200);
         lines.setLength(0);
@@ -23313,8 +24464,11 @@ public class MainActivity extends Activity {
         appendLog((isSz ? "Shizuku" : "Dhizuku") + " 授权结果：" + res);
         runOnUiThread(new Runnable() {
             public void run() {
+                try {
                 tv.setText((isSz ? "Shizuku" : "Dhizuku") + " 授权\n\n" + stage[0]);
                 chatAdd("系统", (isSz ? "Shizuku：" : "Dhizuku：") + res);
+                } catch (Throwable t) {
+                }
             }
         });
     }
@@ -23456,6 +24610,7 @@ public class MainActivity extends Activity {
                 "停任务", "重试最后一步", "导出诊断包", "回到右上角", h0 ? "显示悬浮球" : "把球收起来（从 ≡ 里能找回来）"};
         Sheet.list(this, "悬浮球", "长按悬浮球就到这里；拖到边上会自动吸住，位置会记住", items, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
+                try {
                 d.dismiss();
                 if (w == 0) {
                     if (!open) {
@@ -23480,6 +24635,8 @@ public class MainActivity extends Activity {
                 } else {
                     setBallHidden(!h0);
                 }
+                } catch (Throwable t) {
+                }
             }
         });
     }
@@ -23492,6 +24649,7 @@ public class MainActivity extends Activity {
             boolean moved;
 
             public boolean onTouch(View view, MotionEvent e) {
+                try {
                 FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) layer.getLayoutParams();
                 if (e.getAction() == MotionEvent.ACTION_DOWN) {
                     dx = e.getRawX();
@@ -23553,6 +24711,9 @@ public class MainActivity extends Activity {
                     togglePanel();
                     return true;
                 }
+                } catch (Throwable t) {
+                    return false;
+                }
                 return false;
             }
         });
@@ -23596,15 +24757,22 @@ public class MainActivity extends Activity {
         ball.setClickable(true);
         ball.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 appendLog("球的点击通道触发");
                 togglePanel();
+                } catch (Throwable t) {
+                }
             }
         });
         ball.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View v) {
-                appendLog("长按悬浮球，打开快捷菜单");
-                ballMenu();
-                return true;
+                try {
+                    appendLog("长按悬浮球，打开快捷菜单");
+                    ballMenu();
+                    return true;
+                } catch (Throwable t) {
+                    return false;
+                }
             }
         });
         mountStep();
@@ -23632,9 +24800,12 @@ public class MainActivity extends Activity {
         stepPill.setBackground(bg);
         stepPill.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 boolean to = !stepOpen;
                 appendLog(to ? "点了步骤键：展开" : "点了步骤键：收回");
                 setDrawer(to);
+                } catch (Throwable t) {
+                }
             }
         });
         stepLayer = new FrameLayout(this);
@@ -24049,7 +25220,10 @@ public class MainActivity extends Activity {
                 stepScrim.setBackgroundColor(0x59000000);
                 stepScrim.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
+                        try {
                         setDrawer(false);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -24137,17 +25311,23 @@ public class MainActivity extends Activity {
         TextView only = sheetBtn(stepFailOnly ? "看全部 " + list.size() : "只看失败");
         only.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 stepFailOnly = !stepFailOnly;
                 stepMark = "";
                 fillSteps(stepBox);
+                } catch (Throwable t) {
+                }
             }
         });
         tools.addView(only);
         TextView all = sheetBtn("复制全部");
         all.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 clipSet(stepsText());
                 Toast.makeText(MainActivity.this, "已复制本次全部步骤", Toast.LENGTH_SHORT).show();
+                } catch (Throwable t) {
+                }
             }
         });
         tools.addView(all);
@@ -24208,7 +25388,10 @@ public class MainActivity extends Activity {
                 rp.setMargins(dp(6), 0, 0, 0);
                 rt.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
+                        try {
                         confirmRetry(st.n, st.tool, st.desc);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
                 h.addView(rt, rp);
@@ -24224,26 +25407,33 @@ public class MainActivity extends Activity {
             c.addView(ds);
             c.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
+                    try {
                     sheetDlg(st.n + " · " + st.tool, st.detail);
+                    } catch (Throwable t) {
+                    }
                 }
             });
             c.setOnLongClickListener(new View.OnLongClickListener() {
                 public boolean onLongClick(View v) {
-                    if (!st.ok) {
-                        Sheet.confirm(MainActivity.this, "重试第 " + st.n + " 步？",
-                                st.tool + " · " + st.desc + "\n\n原样再跑一次这一步，其它步不动。",
-                                "重试", new Sheet.Go() {
-                                    public void run() {
-                                        if (Agent.I != null) {
-                                            Agent.I.retryStep(st.n);
+                    try {
+                        if (!st.ok) {
+                            Sheet.confirm(MainActivity.this, "重试第 " + st.n + " 步？",
+                                    st.tool + " · " + st.desc + "\n\n原样再跑一次这一步，其它步不动。",
+                                    "重试", new Sheet.Go() {
+                                        public void run() {
+                                            if (Agent.I != null) {
+                                                Agent.I.retryStep(st.n);
+                                            }
                                         }
-                                    }
-                                });
+                                    });
+                            return true;
+                        }
+                        clipSet(st.detail);
+                        Toast.makeText(MainActivity.this, "已复制这一步", Toast.LENGTH_SHORT).show();
                         return true;
+                    } catch (Throwable t) {
+                        return false;
                     }
-                    clipSet(st.detail);
-                    Toast.makeText(MainActivity.this, "已复制这一步", Toast.LENGTH_SHORT).show();
-                    return true;
                 }
             });
             LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(-1, -2);
@@ -24363,7 +25553,10 @@ public class MainActivity extends Activity {
                             .setPositiveButton("关闭", null)
                             .setNeutralButton("复制", new DialogInterface.OnClickListener() {
                                 public void onClick(DialogInterface d, int w) {
+                                    try {
                                     copy(s.detail);
+                                    } catch (Throwable t) {
+                                    }
                                 }
                             })
                             .show();
@@ -24387,8 +25580,11 @@ public class MainActivity extends Activity {
                 .setView(sc)
                 .setPositiveButton("复制全部", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         clipSet(expS);
                         Toast.makeText(MainActivity.this, "已复制", Toast.LENGTH_SHORT).show();
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("关闭", null)
@@ -24425,14 +25621,20 @@ public class MainActivity extends Activity {
                 .setView(sc)
                 .setPositiveButton("保存", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         Memo.write(MainActivity.this, et.getText().toString());
                         appendLog("记忆已保存 " + et.getText().length() + " 字");
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNeutralButton("清空", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
+                        try {
                         Memo.clear(MainActivity.this);
                         appendLog("记忆已清空");
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -24483,6 +25685,7 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "系统框已经弹出来了，点「允许」", Toast.LENGTH_LONG).show();
             ui.postDelayed(new Runnable() {
                 public void run() {
+                    try {
                     boolean ok = false;
                     try {
                         android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
@@ -24492,6 +25695,8 @@ public class MainActivity extends Activity {
                     appendLog("电池白名单复查：" + (ok ? "已放行" : "还没放行（弹框被系统拦了，或你还没点）"));
                     if (ok) {
                         chatAdd("系统", "电池白名单已放行，后台会稳一些。");
+                    }
+                    } catch (Throwable t) {
                     }
                 }
             }, 4000L);
@@ -24531,17 +25736,26 @@ public class MainActivity extends Activity {
                         tv.setText(r);
                         dlg.setButton(DialogInterface.BUTTON_POSITIVE, "关闭", new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d, int w) {
+                                try {
                                 d.dismiss();
+                                } catch (Throwable t) {
+                                }
                             }
                         });
                         dlg.setButton(DialogInterface.BUTTON_NEUTRAL, "复制", new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d, int w) {
+                                try {
                                 copy(r);
+                                } catch (Throwable t) {
+                                }
                             }
                         });
                         dlg.setButton(DialogInterface.BUTTON_NEGATIVE, "存文件", new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d, int w) {
+                                try {
                                 saveText("webcheck", r);
+                                } catch (Throwable t) {
+                                }
                             }
                         });
                     }
@@ -24641,12 +25855,18 @@ public class MainActivity extends Activity {
                         tv.setText(report);
                         dlg.setButton(DialogInterface.BUTTON_NEUTRAL, "复制", new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d, int w) {
+                                try {
                                 copy(report);
+                                } catch (Throwable t) {
+                                }
                             }
                         });
                         dlg.setButton(DialogInterface.BUTTON_NEGATIVE, "存文件", new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d, int w) {
+                                try {
                                 saveText("diag", report);
+                                } catch (Throwable t) {
+                                }
                             }
                         });
                     }
@@ -24773,14 +25993,17 @@ public class MainActivity extends Activity {
     final android.content.ClipboardManager.OnPrimaryClipChangedListener clipLis =
             new android.content.ClipboardManager.OnPrimaryClipChangedListener() {
                 public void onPrimaryClipChanged() {
-                    com.tyxy.agent.core.Pool.bg(new Runnable() {
-                        public void run() {
-                            try {
-                                Clips.keep(MainActivity.this);
-                            } catch (Throwable t) {
+                    try {
+                        com.tyxy.agent.core.Pool.bg(new Runnable() {
+                            public void run() {
+                                try {
+                                    Clips.keep(MainActivity.this);
+                                } catch (Throwable t) {
+                                }
                             }
-                        }
-                    }, "tyxy-clip");
+                        }, "tyxy-clip");
+                    } catch (Throwable t) {
+                    }
                 }
             };
 
@@ -25024,8 +26247,11 @@ public class MainActivity extends Activity {
                             .setView(root)
                             .setOnCancelListener(new DialogInterface.OnCancelListener() {
                                 public void onCancel(DialogInterface d) {
-                                    replied[0] = true;
-                                    l.countDown();
+                                    try {
+                                        replied[0] = true;
+                                        l.countDown();
+                                    } catch (Throwable t) {
+                                    }
                                 }
                             })
                             .show();
@@ -25067,18 +26293,27 @@ public class MainActivity extends Activity {
                         .setMessage(msg + "\n\n要让 AI 执行这条吗？")
                         .setPositiveButton("允许", new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d, int w) {
+                                try {
                                 ok[0] = true;
                                 l.countDown();
+                                } catch (Throwable t) {
+                                }
                             }
                         })
                         .setNegativeButton("拒绝", new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d, int w) {
+                                try {
                                 l.countDown();
+                                } catch (Throwable t) {
+                                }
                             }
                         })
                         .setOnCancelListener(new DialogInterface.OnCancelListener() {
                             public void onCancel(DialogInterface d) {
-                                l.countDown();
+                                try {
+                                    l.countDown();
+                                } catch (Throwable t) {
+                                }
                             }
                         })
                         .show();
@@ -25106,7 +26341,10 @@ public class MainActivity extends Activity {
         try {
             runOnUiThread(new Runnable() {
                 public void run() {
+                    try {
                     showToast(t);
+                    } catch (Throwable t) {
+                    }
                 }
             });
         } catch (Throwable x) {
@@ -25163,40 +26401,61 @@ public class MainActivity extends Activity {
         l.addView(keep);
         l.addView(btn("点过的记录（看看哪些点了没反应）", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 Sheet.info(MainActivity.this, "点过的元素",
                         HitMem.dump(MainActivity.this).replace("|", "\n"));
+                } catch (Throwable t) {
+                }
             }
         }));
         l.addView(btn("清空点过的记录", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 HitMem.clear(MainActivity.this);
                 toastMsg("清空了");
+                } catch (Throwable t) {
+                }
             }
         }));
         l.addView(btn("恢复默认 UA", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 ua.setText(Cfg.UA_DEFAULT);
+                } catch (Throwable t) {
+                }
             }
         }));
         l.addView(btn("跟随 WebView 内核（推荐旧手机）", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 ua.setText(Cfg.UA_AUTO);
                 appendLog("已选内核 UA，保存后重载生效：" + desktopify(android.webkit.WebSettings.getDefaultUserAgent(MainActivity.this)));
+                } catch (Throwable t) {
+                }
             }
         }));
         l.addView(btn("切换 Mac UA", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 ua.setText(Cfg.UA_MAC);
+                } catch (Throwable t) {
+                }
             }
         }));
         l.addView(btn("编辑长期记忆（memory.md）", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 memoryDlg();
+                } catch (Throwable t) {
+                }
             }
         }));
         l.addView(btn("加入电池白名单（后台更稳）", SUB, new View.OnClickListener() {
             public void onClick(View v) {
+                try {
                 askBattery();
+                } catch (Throwable t) {
+                }
             }
         }));
         ScrollView sc = new ScrollView(this);
@@ -25206,6 +26465,7 @@ public class MainActivity extends Activity {
                 .setView(sc)
                 .setPositiveButton("保存", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface di, int w) {
+                        try {
                         cfg.delayMin = (int) toL(dmin.getText().toString(), 3000);
                         cfg.delayMax = (int) toL(dmax.getText().toString(), 7000);
                         if (cfg.delayMax < cfg.delayMin) {
@@ -25223,6 +26483,8 @@ public class MainActivity extends Activity {
                         cfg.save(MainActivity.this);
                         wv.getSettings().setUserAgentString(cfg.ua);
                         appendLog("设置已保存；当前 UA=" + resolveUa() + "，改动要「重载」才生效");
+                        } catch (Throwable t) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)

@@ -87,6 +87,9 @@ public class FileManActivity extends Activity {
                 || Intent.ACTION_PICK.equals(act)) {
             if (pick.length() == 0) pick = "file";
         }
+        if (Intent.ACTION_OPEN_DOCUMENT_TREE.equals(act)) {
+            if (pick.length() == 0) pick = "dir";
+        }
 
         if (!Perm.allFiles(this)) {
             storedDenied = true;
@@ -661,19 +664,25 @@ public class FileManActivity extends Activity {
             .show();
     }
 
+    List<Item> collect(boolean byKey) {
+        File dir = new File(cur);
+        List<Item> items = new ArrayList<Item>();
+        File[] all = dir.isDirectory() ? dir.listFiles() : null;
+        if (all == null) return items;
+        String k = key == null ? "" : key.toLowerCase(Locale.ROOT);
+        for (File f : all) {
+            if (f == null) continue;
+            boolean isDir = f.isDirectory();
+            if (!isDir && pickFilter.length() > 0 && !extOk(f.getName(), pickFilter)) continue;
+            if (byKey && k.length() > 0 && !f.getName().toLowerCase(Locale.ROOT).contains(k)) continue;
+            items.add(new Item(f, isDir));
+        }
+        return items;
+    }
+
     void load() {
         if (title != null) title.setText("文件管理");
-    File dir = new File(cur);
-    File[] all = dir.isDirectory() ? dir.listFiles() : null;
-    List<Item> items = new ArrayList<Item>();
-    if (all != null) {
-        for (File f : all) {
-            String nm = f.getName().toLowerCase(Locale.ROOT);
-            if (key.length() > 0 && !nm.contains(key.toLowerCase(Locale.ROOT))) continue;
-            if (f.isFile() && pickFilter.length() > 0 && !extOk(f.getName(), pickFilter)) continue;
-            items.add(new Item(f, f.isDirectory()));
-        }
-    }
+    List<Item> items = collect(true);
     Collections.sort(items, new Comparator<Item>() {
         public int compare(Item a, Item b) {
             if (a.dir != b.dir) return a.dir ? -1 : 1;
@@ -717,8 +726,16 @@ public class FileManActivity extends Activity {
         list.addView(tip, Style.lp(-1, -2, 0, 0, 0, 0));
     }
     if (items.isEmpty()) {
-        TextView e = Style.label(this, "这里是空的", 13f, Style.SUB);
+        boolean denied = !Perm.allFiles(this);
+        TextView e = Style.label(this, denied ? "未授予全部存储权限，目录与文件可能读不到，点此去授权" : "这里是空的", 13f, Style.SUB);
         e.setPadding(Style.dp(this, 16), Style.dp(this, 24), 0, 0);
+        if (denied) {
+            e.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View x) {
+                    try { Perm.ask(FileManActivity.this); } catch (Throwable t) {}
+                }
+            });
+        }
         list.addView(e, Style.lp(-1, -2, 0, 0, 0, 0));
         return;
     }
@@ -826,7 +843,9 @@ public class FileManActivity extends Activity {
             toggle(it.f.getAbsolutePath());
             return;
         }
+        if (it.f == null || !it.f.exists()) { toast("该项已不存在"); return; }
         if (it.dir) {
+            if (!it.f.isDirectory()) { toast("不是目录：" + it.f.getName()); return; }
             if (pick.equals("dir")) {
                 askPickDir(it.f);
                 return;
@@ -1106,6 +1125,7 @@ public class FileManActivity extends Activity {
     }
 
     void deliverFile(File f) {
+        if (f == null || !f.exists() || !f.canRead()) { toast("文件不可读：" + (f == null ? "" : f.getName())); return; }
         android.net.Uri u = FileProv.uriOf(f.getAbsolutePath());
         Intent data = new Intent();
         data.setData(u);
@@ -1117,6 +1137,7 @@ public class FileManActivity extends Activity {
     }
 
     void deliverDir(File d) {
+        if (d == null || !d.exists() || !d.isDirectory()) { toast("目录不可用"); return; }
         android.net.Uri u = FileProv.uriOf(d.getAbsolutePath());
         Intent data = new Intent();
         data.setData(u);
@@ -1143,11 +1164,7 @@ public class FileManActivity extends Activity {
     }
 
     List<Item> currentItems() {
-        File dir = new File(cur);
-        File[] all = dir.isDirectory() ? dir.listFiles() : null;
-        List<Item> out = new ArrayList<Item>();
-        if (all != null) for (File f : all) out.add(new Item(f, f.isDirectory()));
-        return out;
+        return collect(false);
     }
 
     void pasteHere() {
@@ -1379,20 +1396,23 @@ public class FileManActivity extends Activity {
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
-        super.onActivityResult(req, res, data);
-        if (req == REQ_INSTALL_AUTH) {
-            File f = pendingInstall;
-            pendingInstall = null;
-            if (f == null) return;
-            if (Installer.canInstall(this)) {
-                launchInstaller(f);
-            } else {
-                toast("仍未授权，安装已取消");
+        try {
+            super.onActivityResult(req, res, data);
+            if (req == REQ_INSTALL_AUTH) {
+                File f = pendingInstall;
+                pendingInstall = null;
+                if (f == null) return;
+                if (Installer.canInstall(this)) {
+                    launchInstaller(f);
+                } else {
+                    toast("仍未授权，安装已取消");
+                }
+                return;
             }
-            return;
+            if (res != RESULT_OK) return;
+            if (req == REQ_SAF) { onSafResult(data, true); return; }
+            if (req == REQ_SAF_DOC) { onSafResult(data, false); }
+        } catch (Throwable t) {
         }
-        if (res != RESULT_OK) return;
-        if (req == REQ_SAF) { onSafResult(data, true); return; }
-        if (req == REQ_SAF_DOC) { onSafResult(data, false); }
     }
 }
