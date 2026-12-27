@@ -454,4 +454,36 @@ public class Files {
             return "删行失败：" + t;
         }
     }
+
+    public static String verifyWritten(String path, String expected, boolean append) {
+        try {
+            File f = new File(path);
+            if (!f.exists() || f.isDirectory()) {
+                return "产物未落地：写后回读文件不存在，需重写";
+            }
+            long size = f.length();
+            String back = readJava(path, 0, 65536);
+            if (back.startsWith("读文件失败") || back.startsWith("文件不存在")) {
+                return "回读校验未能完成（" + size + " 字节），不影响已写入内容";
+            }
+            int k = back.indexOf("---- 内容 ----");
+            String body = k >= 0 ? back.substring(k + "---- 内容 ----".length()) : back;
+            int state = com.tyxy.agent.core.ArtifactCheck.compare(body, expected, append);
+            return com.tyxy.agent.core.ArtifactCheck.describe(state, size);
+        } catch (Throwable t) {
+            return "回读校验未能完成，不影响已写入内容";
+        }
+    }
+
+    public static String verifyArtifact(String path) {
+        try {
+            File f = new File(path);
+            if (!f.exists() || f.isDirectory()) {
+                return "产物未落地：打包后回读文件不存在，需重打包";
+            }
+            return "已回读：产物存在，" + f.length() + " 字节";
+        } catch (Throwable t) {
+            return "回读校验未能完成，不影响已生成产物";
+        }
+    }
 }

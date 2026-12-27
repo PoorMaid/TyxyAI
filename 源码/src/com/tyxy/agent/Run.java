@@ -17,6 +17,8 @@ public class Run {
     public static volatile long t0 = 0;
     public static volatile long tEnd = 0;
     public static volatile String why = "";
+    public static volatile String intent = "";
+    public static volatile String goal = "";
 
     public static void begin() {
         phase = THINK;
@@ -26,6 +28,7 @@ public class Run {
         t0 = System.currentTimeMillis();
         tEnd = 0;
         why = "";
+        intent = "";
     }
 
     public static void beginIfIdle() {
@@ -103,12 +106,30 @@ public class Run {
         return "已停止";
     }
 
+    public static String goalShort() {
+        if (goal == null) {
+            return "";
+        }
+        String g = goal.replace('\n', ' ').replace('\t', ' ').trim();
+        if (g.length() == 0) {
+            return "";
+        }
+        return g.length() > 24 ? g.substring(0, 24) + "…" : g;
+    }
+
     public static String text() {
         if (phase == IDLE) {
             return "● 空闲 · 随时可以交代任务";
         }
         StringBuilder b = new StringBuilder();
         b.append(phase == DONE ? "● " : "● ").append(name());
+        String gs = goalShort();
+        if (gs.length() > 0) {
+            b.append(" · ").append(gs);
+        }
+        if (intent != null && intent.length() > 0 && phase != IDLE) {
+            b.append(" · ").append(intent);
+        }
         if (steps > 0) {
             b.append(" · 第 ").append(lastStep > 0 ? lastStep : steps).append(" 步");
             if (fails > 0) {

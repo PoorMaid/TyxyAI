@@ -709,7 +709,6 @@ public class Screen {
             android.hardware.display.VirtualDisplay vd = null;
             try {
                 reader = android.media.ImageReader.newInstance(w, h, android.graphics.PixelFormat.RGBA_8888, 2);
-                android.hardware.display.DisplayManager dmr = (android.hardware.display.DisplayManager) c.getSystemService(android.content.Context.DISPLAY_SERVICE);
                 vd = PROJ.createVirtualDisplay("tyxy-cap", w, h, dm.densityDpi,
                         android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, null);
                 long t0 = System.currentTimeMillis();

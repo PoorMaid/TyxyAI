@@ -396,7 +396,6 @@ public class ChatIO {
                     .append(fmtK(ch)).append(" 字 / 最近 ").append(when).append('\n');
         }
         b.append("\n合计 ").append(allN).append(" 条，").append(fmtK(allC)).append(" 字。\n");
-        String ck = "";
         try {
             ArrayList<String[]> ms = msgs(c, "");
             if (ms.size() == 0) {

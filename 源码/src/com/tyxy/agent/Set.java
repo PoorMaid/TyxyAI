@@ -206,7 +206,6 @@ public class Set {
     }
 
     public static String all(Context c) {
-        Cfg f = Cfg.load(c);
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < KEYS.length; i++) {
             String k = KEYS[i];

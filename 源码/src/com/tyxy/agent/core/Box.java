@@ -542,7 +542,6 @@ public final class Box {
         b.append("独立空间（每个空间 cookie / 缓存 / 本地存储 / 设备指纹 互相独立）：\n");
         for (int i = 0; i < ns.size(); i++) {
             String one = ns.get(i);
-            String fp = fpOf(c, one);
             long at = 0;
             try {
                 at = sp(c).getLong("box." + one + ".at", 0L);

@@ -7,14 +7,11 @@ import android.graphics.Matrix;
 import android.os.Environment;
 import android.os.StatFs;
 
-import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLDecoder;
@@ -435,16 +432,7 @@ public class Gadgets {
     }
 
     static String size(long b) {
-        if (b >= 1073741824L) {
-            return String.format(Locale.US, "%.2f GB", b / 1073741824.0);
-        }
-        if (b >= 1048576L) {
-            return String.format(Locale.US, "%.1f MB", b / 1048576.0);
-        }
-        if (b >= 1024L) {
-            return (b / 1024L) + " KB";
-        }
-        return b + " B";
+        return com.tyxy.agent.core.Size.human(b);
     }
 
     public static String mem(Context c) {

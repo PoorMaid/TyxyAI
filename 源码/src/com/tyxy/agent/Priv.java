@@ -2,18 +2,14 @@ package com.tyxy.agent;
 
 import com.tyxy.agent.core.Pool;
 
-import android.app.Activity;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.ParcelFileDescriptor;
 
 import com.rosan.dhizuku.api.Dhizuku;
 import com.rosan.dhizuku.api.DhizukuRequestPermissionListener;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
 
 import rikka.shizuku.Shizuku;
 import rikka.shizuku.ShizukuProvider;
@@ -631,8 +627,11 @@ public class Priv {
                 final String fm = r;
                 new Handler(Looper.getMainLooper()).post(new Runnable() {
                     public void run() {
-                        if (cb != null) {
-                            cb.done(fok, fm);
+                        try {
+                            if (cb != null) {
+                                cb.done(fok, fm);
+                            }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -766,13 +765,18 @@ public class Priv {
 
     static java.util.concurrent.ExecutorService privPool() {
         final java.util.concurrent.atomic.AtomicInteger seq = new java.util.concurrent.atomic.AtomicInteger();
-        return java.util.concurrent.Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory() {
+        java.util.concurrent.ThreadFactory tf = new java.util.concurrent.ThreadFactory() {
             public Thread newThread(Runnable r) {
                 Thread t = new Thread(r, "tyxy-priv-" + seq.incrementAndGet());
                 t.setDaemon(true);
                 return t;
             }
-        });
+        };
+        return new java.util.concurrent.ThreadPoolExecutor(
+                1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+                new java.util.concurrent.LinkedBlockingQueue<Runnable>(64),
+                tf,
+                new java.util.concurrent.ThreadPoolExecutor.CallerRunsPolicy());
     }
 
     public static void szAttachAsync(final Context c) {
@@ -1015,8 +1019,11 @@ public class Priv {
                 final String fm = r;
                 new Handler(Looper.getMainLooper()).post(new Runnable() {
                     public void run() {
-                        if (cb != null) {
-                            cb.done(fok, fm);
+                        try {
+                            if (cb != null) {
+                                cb.done(fok, fm);
+                            }
+                        } catch (Throwable t) {
                         }
                     }
                 });

@@ -603,8 +603,20 @@ public class Flow {
             Thread t = new Thread(new Runnable() {
                 public void run() {
                     for (int i = from; i < to; i++) {
-                        if (i >= 0 && i < gg.length) {
-                            runOne(u2, gg[i], res, byId, log);
+                        if (i < 0 || i >= gg.length) {
+                            continue;
+                        }
+                        Node n = gg[i];
+                        try {
+                            runOne(u2, n, res, byId, log);
+                        } catch (Throwable t2) {
+                            Res last = new Res();
+                            last.ok = false;
+                            last.out = "节点执行异常：" + t2.getClass().getSimpleName();
+                            res.put(n.id, last);
+                            synchronized (log) {
+                                log.add("[" + n.id + "] 异常：" + t2.getClass().getSimpleName());
+                            }
                         }
                     }
                 }

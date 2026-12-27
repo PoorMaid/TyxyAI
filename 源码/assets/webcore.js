@@ -1292,5 +1292,49 @@
         }
     };
 
+    (function () {
+        if (window.__tyxyAd === 0) {
+            return;
+        }
+        var AD = /ads?|advert|sponsor|promo|popup|pop-?up|modal|banner|float(ing)?|backdrop|ad-|ad_|推广|广告/i;
+        function adFixed(el) {
+            try {
+                var st = gcs(el);
+                if (st && (st.position === 'fixed' || st.position === 'absolute')) {
+                    var z = parseInt(st.zIndex, 10);
+                    if (!isNaN(z) && z >= 5) {
+                        return true;
+                    }
+                }
+            } catch (e) {
+            }
+            return false;
+        }
+        function sweep() {
+            try {
+                var all = document.querySelectorAll('div,section,aside,iframe,ins,svg');
+                for (var i = 0; i < all.length; i++) {
+                    var el = all[i];
+                    var cls = String(el.className || '') + ' ' + String(el.id || '') + ' '
+                            + String(el.getAttribute && el.getAttribute('data-ad') || '') + ' '
+                            + String(el.getAttribute && el.getAttribute('aria-label') || '');
+                    if (!AD.test(cls) || !adFixed(el)) {
+                        continue;
+                    }
+                    el.style.display = 'none';
+                }
+            } catch (e) {
+            }
+        }
+        try {
+            window.open = function () {
+                return null;
+            };
+        } catch (e0) {
+        }
+        sweep();
+        setInterval(sweep, 2500);
+    })();
+
     return 'webcore:ok';
 })();

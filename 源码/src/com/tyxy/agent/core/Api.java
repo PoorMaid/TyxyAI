@@ -193,7 +193,10 @@ public final class Api {
         savePort(c, real);
         th = new Thread(new Runnable() {
             public void run() {
-                loop();
+                try {
+                    loop();
+                } catch (Throwable t) {
+                }
             }
         }, "tyxy-api");
         th.setDaemon(true);
@@ -1157,7 +1160,6 @@ public final class Api {
             query = path.substring(qi + 1);
             path = path.substring(0, qi);
         }
-        String ctype = "";
         int clen = -1;
         boolean chunked = false;
         String auth = "";
@@ -1169,9 +1171,6 @@ public final class Api {
             }
             String k = ln.substring(0, ci).trim().toLowerCase();
             String v = ln.substring(ci + 1).trim();
-            if (k.equals("content-type")) {
-                ctype = v;
-            }
             if (k.equals("content-length")) {
                 try {
                     clen = Integer.parseInt(v);

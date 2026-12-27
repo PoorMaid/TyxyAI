@@ -290,13 +290,49 @@ public final class Crew {
         return b.toString();
     }
 
+    public static String summarize(ArrayList<M> l) {
+        int done = 0;
+        int fail = 0;
+        int working = 0;
+        int idle = 0;
+        java.util.ArrayList<M> fails = new java.util.ArrayList<M>();
+        for (int i = 0; i < l.size(); i++) {
+            M m = l.get(i);
+            if ("done".equals(m.state)) {
+                done++;
+            } else if ("fail".equals(m.state)) {
+                fail++;
+                fails.add(m);
+            } else if ("working".equals(m.state)) {
+                working++;
+            } else {
+                idle++;
+            }
+        }
+        StringBuilder b = new StringBuilder();
+        b.append("编队汇总（").append(l.size()).append(" 人）：已回话 ").append(done)
+                .append(" 人，卡点 ").append(fail).append(" 人，干活中 ").append(working)
+                .append(" 人，待命 ").append(idle).append(" 人。");
+        if (fail > 0) {
+            b.append("\n卡点成员：");
+            for (int i = 0; i < fails.size(); i++) {
+                if (i > 0) {
+                    b.append("、");
+                }
+                b.append(fails.get(i).name);
+            }
+            b.append("；这些成员未回上话，汇总结论不得把它们那份当成已完成，需重派或换成员。");
+        }
+        return b.toString();
+    }
+
     public static String digest(Context c) {
         ArrayList<M> l = list(c);
         if (l.size() == 0) {
             return "编队是空的，没有可汇总的。";
         }
         StringBuilder b = new StringBuilder();
-        b.append("编队汇总（").append(l.size()).append(" 人）\n");
+        b.append(summarize(l)).append("\n");
         for (int i = 0; i < l.size(); i++) {
             M m = l.get(i);
             b.append("\n[").append(m.name).append(" / ").append(m.role).append(" / ").append(stText(m.state)).append("]\n");
@@ -307,6 +343,9 @@ public final class Crew {
                 b.append("它回的：").append(one(m.last, 700)).append("\n");
             } else {
                 b.append("它回的：（还没有）\n");
+            }
+            if ("fail".equals(m.state)) {
+                b.append("卡点提示：没回上话，这份结论先不算它的，需要重派或换成员。\n");
             }
         }
         return b.toString();

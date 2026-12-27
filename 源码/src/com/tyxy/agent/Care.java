@@ -2,7 +2,6 @@ package com.tyxy.agent;
 
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.net.Uri;
 
 public class Care {

@@ -38,7 +38,6 @@ import android.widget.CheckBox;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -535,6 +534,7 @@ public class MainActivity extends Activity {
     String webUrlNow = "";
     TextView webBackBtn;
     TextView webFwdBtn;
+    TextView webGoBtn;
     LinearLayout webAi;
     EditText webAsk;
     TextView webAns;
@@ -861,6 +861,10 @@ public class MainActivity extends Activity {
     }
 
     WebView tabNew(String url, boolean show) {
+        if (tabViews.size() >= 8) {
+            toastMsg("已经 8 个窗口了，先关掉几个再开");
+            return bw;
+        }
         if (webLayer == null) {
             buildWebLayer();
         }
@@ -946,9 +950,9 @@ public class MainActivity extends Activity {
                     public void onClick(DialogInterface d, int w) {
                         d.dismiss();
                         if (w >= 0 && w < n) {
-                            tabShow(w);
+                            webTabItemMenu(w);
                         } else if (w == n) {
-                            tabNew("https://www.bing.com/", true);
+                            tabNew(com.tyxy.agent.core.BrowserPref.home(MainActivity.this), true);
                         } else if (w == n + 1) {
                             tabClose(tabCur);
                         } else if (w == n + 2) {
@@ -962,6 +966,341 @@ public class MainActivity extends Activity {
                         }
                     }
                 });
+    }
+
+    void webHome() {
+        if (bw == null) {
+            return;
+        }
+        try {
+            bw.loadUrl(com.tyxy.agent.core.BrowserPref.home(this));
+        } catch (Throwable t) {
+        }
+    }
+
+    void webHomeEdit() {
+        askText("设为主页", com.tyxy.agent.core.BrowserPref.home(this), new TextCb() {
+            public void on(String s) {
+                String u = s == null ? "" : s.trim();
+                if (u.length() == 0) {
+                    toastMsg("主页没改");
+                    return;
+                }
+                if (u.indexOf("://") < 0) {
+                    u = "https://" + u;
+                }
+                com.tyxy.agent.core.BrowserPref.setHome(MainActivity.this, u);
+                toastMsg("主页已设为 " + shortUrl(u));
+            }
+        });
+    }
+
+    void webEngineDlg() {
+        final String[][] es = com.tyxy.agent.core.BrowserPref.engines();
+        String cur = com.tyxy.agent.core.BrowserPref.engineKey(this);
+        String[] items = new String[es.length];
+        int curIdx = 0;
+        for (int i = 0; i < es.length; i++) {
+            items[i] = es[i][1];
+            if (es[i][0].equals(cur)) {
+                curIdx = i;
+            }
+        }
+        Sheet.list(this, "搜索引擎", "地址栏打关键词时用所选引擎搜索", items, curIdx, new Sheet.Cb() {
+            public void on(int i) {
+                com.tyxy.agent.core.BrowserPref.setEngine(MainActivity.this, es[i][0]);
+                toastMsg("搜索引擎：" + es[i][1]);
+            }
+        });
+    }
+
+    void webReadAloud() {
+        if (bw == null) {
+            return;
+        }
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
+            public void run() {
+                final String t = Agent.unquote(readJsFrom(bw,
+                        "(function(){try{return Tyxy.pageText(4000)}catch(e){return 'err:'+e}})()", 9000));
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (t == null || t.length() == 0 || t.startsWith("err:")) {
+                            toastMsg("读不到这一页的正文");
+                            return;
+                        }
+                        toastMsg(Sys.say(t));
+                    }
+                });
+            }
+        }, "tyxy-aloud");
+    }
+
+    void webStopAloud() {
+        toastMsg(Sys.shutup());
+    }
+
+    void webAddrDlg() {
+        final ArrayList<String[]> rows = new ArrayList<String[]>();
+        java.util.HashSet<String> seen = new java.util.HashSet<String>();
+        String raw = Cfg.webHis(this);
+        if (raw != null) {
+            String[] ln = raw.split("\n");
+            for (int i = 0; i < ln.length; i++) {
+                String s = ln[i];
+                if (s == null) {
+                    continue;
+                }
+                int p = s.indexOf('|');
+                if (p < 0) {
+                    continue;
+                }
+                String url = s.substring(p + 1).trim();
+                if (url.length() < 8 || seen.contains(url)) {
+                    continue;
+                }
+                seen.add(url);
+                rows.add(new String[]{shortUrl(url), url, "历史"});
+            }
+        }
+        ArrayList<String[]> bs = com.tyxy.agent.core.BrowserPref.books(this);
+        for (int i = 0; i < bs.size(); i++) {
+            String[] b = bs.get(i);
+            if (!seen.contains(b[2])) {
+                seen.add(b[2]);
+                rows.add(new String[]{b[1], b[2], "书签"});
+            }
+        }
+        if (rows.size() == 0) {
+            toastMsg("还没有历史或书签");
+            return;
+        }
+        java.util.ArrayList<String> show = new java.util.ArrayList<String>();
+        for (int i = 0; i < rows.size(); i++) {
+            String[] r = rows.get(i);
+            show.add(r[0] + " · " + r[2] + "\n" + shortUrl(r[1]));
+        }
+        Sheet.list(this, "地址栏候选", "历史与书签，点一条直达", show.toArray(new String[0]),
+                new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        if (w < 0 || w >= rows.size()) {
+                            return;
+                        }
+                        webNav(rows.get(w)[1]);
+                    }
+                });
+    }
+
+    static String dlStatus(int s) {
+        if (s == 8) {
+            return "已完成";
+        }
+        if (s == 16) {
+            return "失败";
+        }
+        if (s == 4) {
+            return "等待中";
+        }
+        if (s == 2) {
+            return "下载中";
+        }
+        return "状态 " + s;
+    }
+
+    void webDlDlg() {
+        final ArrayList<String[]> rows = new ArrayList<String[]>();
+        try {
+            DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+            android.database.Cursor c = dm.query(new DownloadManager.Query());
+            if (c != null) {
+                int iTitle = c.getColumnIndex(DownloadManager.COLUMN_TITLE);
+                int iUri = c.getColumnIndex(DownloadManager.COLUMN_URI);
+                int iFile = c.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI);
+                int iSt = c.getColumnIndex(DownloadManager.COLUMN_STATUS);
+                int iMime = c.getColumnIndex(DownloadManager.COLUMN_MEDIA_TYPE);
+                while (c.moveToNext()) {
+                    String title = iTitle >= 0 ? c.getString(iTitle) : "";
+                    String src = iUri >= 0 ? c.getString(iUri) : "";
+                    String file = iFile >= 0 ? c.getString(iFile) : "";
+                    int st = iSt >= 0 ? c.getInt(iSt) : 0;
+                    String mime = iMime >= 0 ? c.getString(iMime) : "";
+                    rows.add(new String[]{title == null ? "" : title, src == null ? "" : src,
+                            file == null ? "" : file, mime == null ? "" : mime, String.valueOf(st)});
+                }
+                c.close();
+            }
+        } catch (Throwable t) {
+            appendLog("读下载列表失败：" + t);
+        }
+        if (rows.size() == 0) {
+            toastMsg("还没有下载记录");
+            return;
+        }
+        java.util.ArrayList<String> show = new java.util.ArrayList<String>();
+        for (int i = 0; i < rows.size(); i++) {
+            String[] r = rows.get(i);
+            String loc = r[2].length() > 0 ? r[2] : r[1];
+            show.add(r[0] + "\n" + dlStatus(Integer.parseInt(r[4])) + " · " + shortUrl(loc));
+        }
+        Sheet.list(this, "下载管理", "点一条打开操作", show.toArray(new String[0]),
+                new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        if (w < 0 || w >= rows.size()) {
+                            return;
+                        }
+                        webDlItemMenu(rows.get(w));
+                    }
+                });
+    }
+
+    void webDlItemMenu(final String[] r) {
+        final String title = r[0];
+        final String src = r[1];
+        final String file = r[2];
+        final String mime = r[3];
+        ArrayList<Sheet.Card> cs = new ArrayList<Sheet.Card>();
+        cs.add(mkCard("打开文件", "用系统应用打开已下载的文件", new Runnable() {
+            public void run() {
+                openDownloadedFile(file, mime);
+            }
+        }));
+        cs.add(mkCard("重新下载", "按原始地址再下一次", new Runnable() {
+            public void run() {
+                webEnqueueDownload(src, title, mime);
+            }
+        }));
+        cs.add(mkCard("复制地址", "复制下载来源网址", new Runnable() {
+            public void run() {
+                copy(src);
+                toastMsg("地址已复制");
+            }
+        }));
+        cs.add(mkCard("打开下载目录", "跳到系统 Download 文件夹", new Runnable() {
+            public void run() {
+                openDownloadDir();
+            }
+        }));
+        Sheet.cards(this, title.length() > 0 ? title : "下载项", shortUrl(file.length() > 0 ? file : src), cs);
+    }
+
+    void openDownloadedFile(String file, String mime) {
+        if (file == null || file.length() == 0) {
+            toastMsg("文件还没落盘，先等下载完成");
+            return;
+        }
+        try {
+            android.net.Uri u = android.net.Uri.parse(file);
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(u, mime == null || mime.length() == 0 ? "*/*" : mime);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable t) {
+            appendLog("打开下载文件失败：" + t);
+            toastMsg("没有能打开这个文件的应用");
+        }
+    }
+
+    void openDownloadDir() {
+        try {
+            android.net.Uri u = android.net.Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload");
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(u, "vnd.android.document/directory");
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(i);
+        } catch (Throwable t) {
+            toastMsg("打不开下载目录，可到文件管理器 Download 里找");
+        }
+    }
+
+    void webEnqueueDownload(String url, String cd, String mime) {
+        if (url == null || url.trim().length() == 0) {
+            toastMsg("没有下载地址");
+            return;
+        }
+        final String u = url.trim();
+        if (u.startsWith("blob:") || u.startsWith("data:")) {
+            toastMsg("页面生成的链接，没法直接重下");
+            return;
+        }
+        try {
+            DownloadManager.Request r = new DownloadManager.Request(android.net.Uri.parse(u));
+            String ck = CookieManager.getInstance().getCookie(u);
+            if (ck != null && ck.length() > 0) {
+                r.addRequestHeader("Cookie", ck);
+            }
+            String name = android.webkit.URLUtil.guessFileName(u, cd, mime);
+            r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
+            r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            r.addRequestHeader("User-Agent", webUaStr());
+            if (mime != null && mime.length() > 0) {
+                r.setMimeType(mime);
+            }
+            ((DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE)).enqueue(r);
+            toastMsg("开始下载：" + name);
+            appendLog("开始下载：" + name);
+        } catch (Throwable t) {
+            appendLog("下载失败：" + t);
+            toastMsg("下载失败：" + t);
+        }
+    }
+
+    void webTabItemMenu(final int i) {
+        if (i < 0 || i >= tabViews.size()) {
+            return;
+        }
+        final String title = tabMeta(i, true);
+        final String url = tabMeta(i, false);
+        ArrayList<Sheet.Card> cs = new ArrayList<Sheet.Card>();
+        cs.add(mkCard("切到这一站", "打开这个窗口", new Runnable() {
+            public void run() {
+                tabShow(i);
+            }
+        }));
+        cs.add(mkCard("复制地址", "复制这个窗口的网址", new Runnable() {
+            public void run() {
+                copy(url);
+                toastMsg("地址已复制");
+            }
+        }));
+        cs.add(mkCard("在新标签打开", "用这个网址另开一个窗口", new Runnable() {
+            public void run() {
+                tabNew(url, true);
+            }
+        }));
+        cs.add(mkCard("关掉其它窗口", "只留这一个", new Runnable() {
+            public void run() {
+                WebView keep = tabAt(i);
+                for (int k = tabViews.size() - 1; k >= 0; k--) {
+                    if (tabViews.get(k) != keep) {
+                        tabClose(k);
+                    }
+                }
+                if (keep != null) {
+                    tabShow(tabViews.indexOf(keep));
+                }
+            }
+        }));
+        cs.add(mkCard("重命名", "改这个窗口的显示名", new Runnable() {
+            public void run() {
+                askText("重命名窗口", title, new TextCb() {
+                    public void on(String s) {
+                        if (s == null || s.trim().length() == 0) {
+                            toastMsg("名字没改");
+                            return;
+                        }
+                        tabMetaSet(i, s.trim(), true);
+                        toastMsg("已改名");
+                    }
+                });
+            }
+        }));
+        cs.add(mkCard("关闭这一站", "关掉当前窗口", new Runnable() {
+            public void run() {
+                tabClose(i);
+            }
+        }));
+        Sheet.cards(this, title.length() > 0 ? title : shortUrl(url), shortUrl(url), cs);
     }
 
     String readJsFrom(final WebView v, String code, int waitMs) {
@@ -1024,11 +1363,18 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setSupportMultipleWindows(false);
+        s.setTextZoom(com.tyxy.agent.core.BrowserPref.zoomPct(this));
+        s.setBlockNetworkImage(com.tyxy.agent.core.BrowserPref.blockImage(this));
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
-        cm.setAcceptThirdPartyCookies(v, true);
+        cm.setAcceptThirdPartyCookies(v, com.tyxy.agent.core.BrowserPref.thirdPartyCookie(this));
         v.addJavascriptInterface(new Bridge("web"), "TyxyAgent");
         hookDownload(v);
+        v.setOnLongClickListener(new View.OnLongClickListener() {
+            public boolean onLongClick(View x) {
+                return webLongClick(v);
+            }
+        });
         v.setWebViewClient(new WebViewClient() {
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return false;
@@ -1071,6 +1417,7 @@ public class MainActivity extends Activity {
                     webHisPush(url);
                 }
                 injectWebJs(view);
+                applyNight(view);
             }
 
             public void onReceivedError(WebView view, android.webkit.WebResourceRequest request, android.webkit.WebResourceError error) {
@@ -1121,6 +1468,49 @@ public class MainActivity extends Activity {
             public void onProgressChanged(WebView view, int p) {
                 if (webInfo != null && p < 100) {
                     webInfo.setText("加载中…" + p + "%");
+                }
+            }
+
+            public boolean onJsAlert(WebView view, String url, String msg, JsResult r) {
+                appendLog("网页弹窗：" + msg);
+                r.confirm();
+                return true;
+            }
+
+            public boolean onJsConfirm(WebView view, String url, String msg, JsResult r) {
+                appendLog("网页确认框（自动取消）：" + msg);
+                r.cancel();
+                return true;
+            }
+
+            public boolean onJsPrompt(WebView view, String url, String msg, String def, JsPromptResult r) {
+                appendLog("网页输入框（自动跳过）：" + msg);
+                r.cancel();
+                return true;
+            }
+
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (chooser != null) {
+                    chooser.onReceiveValue(null);
+                }
+                chooser = cb;
+                try {
+                    Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    startActivityForResult(Intent.createChooser(i, "选文件"), REQ_FILE);
+                } catch (Throwable t) {
+                    chooser = null;
+                    appendLog("打不开文件选择器：" + t);
+                    return false;
+                }
+                return true;
+            }
+
+            public void onPermissionRequest(android.webkit.PermissionRequest request) {
+                try {
+                    request.deny();
+                } catch (Throwable t) {
                 }
             }
         });
@@ -1218,6 +1608,10 @@ public class MainActivity extends Activity {
         return t.length() > 40 ? t.substring(0, 40) : t;
     }
 
+    String onOffC(boolean v) {
+        return v ? "开" : "关";
+    }
+
     void buildWebLayer() {
         if (webLayer != null) {
             return;
@@ -1228,7 +1622,10 @@ public class MainActivity extends Activity {
         webLayer.setElevation(dp(12));
         webBar = new LinearLayout(this);
         webBar.setOrientation(LinearLayout.VERTICAL);
-        webBar.setBackgroundColor(0xFF121A20);
+        GradientDrawable barBg = new GradientDrawable();
+        barBg.setColor(0xCC121A20);
+        barBg.setCornerRadius(dp(16));
+        webBar.setBackground(barBg);
         webBar.setPadding(dp(6), dp(6), dp(6), dp(4));
 
         LinearLayout row = new LinearLayout(this);
@@ -1279,7 +1676,10 @@ public class MainActivity extends Activity {
         webAddr.setTextColor(0xFFE6F2EC);
         webAddr.setHintTextColor(0xFF6F8794);
         webAddr.setHint("输入网址，或直接打关键词搜索");
-        webAddr.setBackgroundColor(0xFF0A1218);
+        GradientDrawable addrBg = new GradientDrawable();
+        addrBg.setColor(0xCC0A1218);
+        addrBg.setCornerRadius(dp(12));
+        webAddr.setBackground(addrBg);
         webAddr.setPadding(dp(8), dp(4), dp(8), dp(4));
         webAddr.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
         webAddr.setOnEditorActionListener(new TextView.OnEditorActionListener() {
@@ -1313,8 +1713,8 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        TextView go = webBtn("⟳", 30);
-        go.setOnClickListener(new View.OnClickListener() {
+        webGoBtn = webBtn("⟳", 30);
+        webGoBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 try {
                     if (bw != null) {
@@ -1324,7 +1724,7 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        go.setOnLongClickListener(new View.OnLongClickListener() {
+        webGoBtn.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View v) {
                 try {
                     if (bw != null) {
@@ -1349,7 +1749,7 @@ public class MainActivity extends Activity {
         row.addView(webBackBtn, new LinearLayout.LayoutParams(dp(30), dp(38)));
         row.addView(webFwdBtn, new LinearLayout.LayoutParams(dp(30), dp(38)));
         row.addView(webAddr, mlp);
-        row.addView(go, new LinearLayout.LayoutParams(dp(30), dp(38)));
+        row.addView(webGoBtn, new LinearLayout.LayoutParams(dp(30), dp(38)));
         row.addView(more, new LinearLayout.LayoutParams(dp(30), dp(38)));
 
         webInfo = new TextView(this);
@@ -1369,11 +1769,12 @@ public class MainActivity extends Activity {
         });
         webTabsBtn.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View v) {
-                tabNew("https://www.bing.com/", true);
+                tabNew(com.tyxy.agent.core.BrowserPref.home(MainActivity.this), true);
                 return true;
             }
         });
         row.addView(webTabsBtn, new LinearLayout.LayoutParams(dp(30), dp(38)));
+        applyBtnVis();
 
         webInfo.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -1406,7 +1807,10 @@ public class MainActivity extends Activity {
         webAi = new LinearLayout(this);
         webAi.setOrientation(LinearLayout.HORIZONTAL);
         webAi.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        webAi.setBackgroundColor(0xFF0D161C);
+        GradientDrawable aiBg = new GradientDrawable();
+        aiBg.setColor(0xCC0D161C);
+        aiBg.setCornerRadius(dp(16));
+        webAi.setBackground(aiBg);
         webAi.setPadding(dp(6), dp(4), dp(6), dp(4));
         webAiTag = webBtn("AI", 32);
         webAiTag.setTextSize(13);
@@ -1426,7 +1830,10 @@ public class MainActivity extends Activity {
         webAsk.setTextColor(0xFFE6F2EC);
         webAsk.setHintTextColor(0xFF6F8794);
         webAsk.setHint("让 AI 看这一页：总结 / 翻译 / 找入口 / 帮我点");
-        webAsk.setBackgroundColor(0xFF0A1218);
+        GradientDrawable askBg = new GradientDrawable();
+        askBg.setColor(0xCC0A1218);
+        askBg.setCornerRadius(dp(12));
+        webAsk.setBackground(askBg);
         webAsk.setPadding(dp(8), dp(4), dp(8), dp(4));
         webAsk.setTextSize(12.5f);
         webAsk.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND);
@@ -1703,7 +2110,7 @@ public class MainActivity extends Activity {
         }
         if (q.indexOf("://") < 0) {
             boolean likeUrl = q.indexOf('.') > 0 && q.indexOf(' ') < 0;
-            q = likeUrl ? ("https://" + q) : ("https://www.bing.com/search?q=" + android.net.Uri.encode(q));
+            q = likeUrl ? ("https://" + q) : com.tyxy.agent.core.BrowserPref.engineUrl(this, q);
         }
         try {
             bw.loadUrl(q);
@@ -1730,7 +2137,7 @@ public class MainActivity extends Activity {
                         }
                         if (q.indexOf("://") < 0) {
                             boolean likeUrl = q.indexOf('.') > 0 && q.indexOf(' ') < 0;
-                            q = likeUrl ? ("https://" + q) : ("https://www.bing.com/search?q=" + android.net.Uri.encode(q));
+                            q = likeUrl ? ("https://" + q) : com.tyxy.agent.core.BrowserPref.engineUrl(MainActivity.this, q);
                         }
                         openBrowser(q, true);
                     }
@@ -1848,6 +2255,494 @@ public class MainActivity extends Activity {
                         webNav(u);
                     }
                 });
+    }
+
+    void webCycleZoom() {
+        if (bw == null) {
+            return;
+        }
+        com.tyxy.agent.core.BrowserPref.cycleZoom(this);
+        try {
+            bw.getSettings().setTextZoom(com.tyxy.agent.core.BrowserPref.zoomPct(this));
+        } catch (Throwable t) {
+        }
+        toastMsg("字号：" + com.tyxy.agent.core.BrowserPref.zoomLabel(this));
+    }
+
+    void webToggleImage() {
+        if (bw == null) {
+            return;
+        }
+        boolean v = !com.tyxy.agent.core.BrowserPref.blockImage(this);
+        com.tyxy.agent.core.BrowserPref.setBlockImage(this, v);
+        try {
+            bw.getSettings().setBlockNetworkImage(v);
+        } catch (Throwable t) {
+        }
+        toastMsg(v ? "已关闭图片，刷新后生效" : "已开启图片");
+        try {
+            bw.reload();
+        } catch (Throwable t) {
+        }
+    }
+
+    void webToggleNight() {
+        if (bw == null) {
+            return;
+        }
+        boolean v = !com.tyxy.agent.core.BrowserPref.night(this);
+        com.tyxy.agent.core.BrowserPref.setNight(this, v);
+        applyNight(bw);
+        toastMsg(v ? "夜间模式已开" : "夜间模式已关");
+    }
+
+    void webToggleC3() {
+        if (bw == null) {
+            return;
+        }
+        boolean v = !com.tyxy.agent.core.BrowserPref.thirdPartyCookie(this);
+        com.tyxy.agent.core.BrowserPref.setThirdPartyCookie(this, v);
+        try {
+            CookieManager.getInstance().setAcceptThirdPartyCookies(bw, v);
+        } catch (Throwable t) {
+        }
+        toastMsg(v ? "已允许第三方 Cookie" : "已拦截第三方 Cookie，刷新后生效");
+        try {
+            bw.reload();
+        } catch (Throwable t) {
+        }
+    }
+
+    void webToggleAd() {
+        if (bw == null) {
+            return;
+        }
+        boolean v = !com.tyxy.agent.core.BrowserPref.blockAd(this);
+        com.tyxy.agent.core.BrowserPref.setBlockAd(this, v);
+        toastMsg(v ? "已开启广告 / 弹窗拦截" : "已关闭广告 / 弹窗拦截，刷新后生效");
+        try {
+            bw.reload();
+        } catch (Throwable t) {
+        }
+    }
+
+    void applyBtnVis() {
+        if (webBackBtn != null) {
+            webBackBtn.setVisibility(com.tyxy.agent.core.BrowserPref.btnBack(this) ? View.VISIBLE : View.GONE);
+        }
+        if (webFwdBtn != null) {
+            webFwdBtn.setVisibility(com.tyxy.agent.core.BrowserPref.btnFwd(this) ? View.VISIBLE : View.GONE);
+        }
+        if (webGoBtn != null) {
+            webGoBtn.setVisibility(com.tyxy.agent.core.BrowserPref.btnGo(this) ? View.VISIBLE : View.GONE);
+        }
+        if (webTabsBtn != null) {
+            webTabsBtn.setVisibility(com.tyxy.agent.core.BrowserPref.btnTabs(this) ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    void webBtnDlg() {
+        final String[] items = {"返回", "前进", "刷新", "标签页"};
+        final boolean[] state = {
+                com.tyxy.agent.core.BrowserPref.btnBack(this),
+                com.tyxy.agent.core.BrowserPref.btnFwd(this),
+                com.tyxy.agent.core.BrowserPref.btnGo(this),
+                com.tyxy.agent.core.BrowserPref.btnTabs(this)
+        };
+        Sheet.multi(this, "顶栏按钮", "勾选要显示的按钮，地址栏和菜单固定保留", items, null, state,
+                new Runnable() {
+                    public void run() {
+                        com.tyxy.agent.core.BrowserPref.setBtnBack(MainActivity.this, state[0]);
+                        com.tyxy.agent.core.BrowserPref.setBtnFwd(MainActivity.this, state[1]);
+                        com.tyxy.agent.core.BrowserPref.setBtnGo(MainActivity.this, state[2]);
+                        com.tyxy.agent.core.BrowserPref.setBtnTabs(MainActivity.this, state[3]);
+                        applyBtnVis();
+                    }
+                }, null, null, null);
+    }
+
+    String webPageTitle() {
+        String t = "";
+        try {
+            t = bw == null ? "" : String.valueOf(bw.getTitle());
+        } catch (Throwable t1) {
+        }
+        if (t == null || t.length() == 0 || "null".equals(t)) {
+            try {
+                t = webInfo == null ? "" : String.valueOf(webInfo.getText());
+            } catch (Throwable t2) {
+            }
+        }
+        return t == null ? "" : t.trim();
+    }
+
+    void webBookmarkAdd() {
+        String u = webUrlNow == null ? "" : webUrlNow.trim();
+        if (u.length() < 8) {
+            toastMsg("当前还没有可收藏的页面");
+            return;
+        }
+        if (com.tyxy.agent.core.BrowserPref.hasBook(this, u)) {
+            toastMsg("这一页已经在书签里了");
+            return;
+        }
+        boolean ok = com.tyxy.agent.core.BrowserPref.addBook(this, null, webPageTitle(), u);
+        toastMsg(ok ? "已加入书签" : "收藏失败");
+    }
+
+    void webBookmarkDlg() {
+        final java.util.ArrayList<String[]> bs = com.tyxy.agent.core.BrowserPref.books(this);
+        if (bs.size() == 0) {
+            toastMsg("书签还空着，在菜单里收藏当前页");
+            return;
+        }
+        java.util.LinkedHashMap<String, java.util.ArrayList<String[]>> by = new java.util.LinkedHashMap<String, java.util.ArrayList<String[]>>();
+        for (int i = 0; i < bs.size(); i++) {
+            String[] one = bs.get(i);
+            if (!by.containsKey(one[0])) {
+                by.put(one[0], new java.util.ArrayList<String[]>());
+            }
+            by.get(one[0]).add(one);
+        }
+        final java.util.ArrayList<String[]> ordered = new java.util.ArrayList<String[]>();
+        final java.util.ArrayList<String> show = new java.util.ArrayList<String>();
+        for (java.util.Map.Entry<String, java.util.ArrayList<String[]>> e : by.entrySet()) {
+            for (int i = 0; i < e.getValue().size(); i++) {
+                String[] one = e.getValue().get(i);
+                ordered.add(one);
+                show.add(one[1] + " · " + one[0] + "\n" + shortUrl(one[2]));
+            }
+        }
+        Sheet.list(this, "书签", "按分组归类，点一条进入操作", show.toArray(new String[0]),
+                new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        if (w < 0 || w >= ordered.size()) {
+                            return;
+                        }
+                        webBookmarkItemMenu(ordered.get(w)[0], ordered.get(w)[1], ordered.get(w)[2]);
+                    }
+                });
+    }
+
+    void webBookmarkItemMenu(final String group, final String title, final String url) {
+        ArrayList<Sheet.Card> cs = new ArrayList<Sheet.Card>();
+        cs.add(mkCard("打开", "在浏览器打开这条书签", new Runnable() {
+            public void run() {
+                webNav(url);
+            }
+        }));
+        cs.add(mkCard("复制地址", "复制这条书签的网址", new Runnable() {
+            public void run() {
+                copy(url);
+                toastMsg("地址已复制");
+            }
+        }));
+        cs.add(mkCard("重命名", "改这条书签的显示名", new Runnable() {
+            public void run() {
+                askText("重命名书签", title, new TextCb() {
+                    public void on(String s) {
+                        if (s == null || s.trim().length() == 0) {
+                            toastMsg("名字没改");
+                            return;
+                        }
+                        com.tyxy.agent.core.BrowserPref.renameBook(MainActivity.this, url, s);
+                        toastMsg("已改名");
+                    }
+                });
+            }
+        }));
+        cs.add(mkCard("移动到分组", "当前分组：" + group, new Runnable() {
+            public void run() {
+                bookGroupDlg(url);
+            }
+        }));
+        cs.add(mkCard("删除书签", "从书签列表移除这一条", new Runnable() {
+            public void run() {
+                com.tyxy.agent.core.BrowserPref.delBook(MainActivity.this, url);
+                toastMsg("已删除书签");
+            }
+        }));
+        Sheet.cards(this, title, shortUrl(url), cs);
+    }
+
+    void bookGroupDlg(final String url) {
+        java.util.LinkedHashSet<String> gs = new java.util.LinkedHashSet<String>();
+        java.util.ArrayList<String[]> bs = com.tyxy.agent.core.BrowserPref.books(this);
+        for (int i = 0; i < bs.size(); i++) {
+            gs.add(bs.get(i)[0]);
+        }
+        gs.add(com.tyxy.agent.core.BrowserPref.GROUP_RAW);
+        final java.util.ArrayList<String> groups = new java.util.ArrayList<String>(gs);
+        groups.add("新建分组…");
+        Sheet.list(this, "移动到分组", "选已有分组，或选最后一项新建", groups.toArray(new String[0]),
+                new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        if (w < 0 || w >= groups.size()) {
+                            return;
+                        }
+                        final String g = groups.get(w);
+                        if ("新建分组…".equals(g)) {
+                            askText("新分组名", "", new TextCb() {
+                                public void on(String s) {
+                                    if (s == null || s.trim().length() == 0) {
+                                        toastMsg("分组名没写");
+                                        return;
+                                    }
+                                    com.tyxy.agent.core.BrowserPref.setBookGroup(MainActivity.this, url, s.trim());
+                                    toastMsg("已移入新分组");
+                                }
+                            });
+                        } else {
+                            com.tyxy.agent.core.BrowserPref.setBookGroup(MainActivity.this, url, g);
+                            toastMsg("已移入「" + g + "」");
+                        }
+                    }
+                });
+    }
+
+    void webClearBrowserCache() {
+        Sheet.confirm(this, "清空浏览器缓存？", "只清浏览器的临时缓存和图片，登录状态、书签都不动。", "清掉", new Sheet.Go() {
+            public void run() {
+                try {
+                    if (bw != null) {
+                        bw.clearCache(true);
+                    }
+                } catch (Throwable t) {
+                }
+                appendLog("已清浏览器缓存");
+                toastMsg("浏览器缓存已清");
+            }
+        });
+    }
+
+    void webClearBrowserData() {
+        Sheet.confirm(this, "清空浏览器站点数据？", "会清掉浏览器里的本地存储、表单、历史和 Cookie。Cookie 是全局共享的，对话站登录也会一起退出，需要重新登录；书签和本机对话气泡不动。", "我明白，继续", new Sheet.Go() {
+            public void run() {
+                webClearBrowserData2();
+            }
+        });
+    }
+
+    void webClearBrowserData2() {
+        Sheet.confirm(this, "最后确认一次", "清完浏览器里的网页都要重新登录，确定要清？", "确定清空", new Sheet.Go() {
+            public void run() {
+                try {
+                    android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+                    cm.removeAllCookies(null);
+                    cm.flush();
+                } catch (Throwable t) {
+                }
+                try {
+                    android.webkit.WebStorage.getInstance().deleteAllData();
+                } catch (Throwable t) {
+                }
+                try {
+                    if (bw != null) {
+                        bw.clearCache(true);
+                        bw.clearFormData();
+                        bw.clearHistory();
+                        bw.clearSslPreferences();
+                    }
+                } catch (Throwable t) {
+                }
+                appendLog("已清浏览器站点数据");
+                toastMsg("浏览器站点数据已清");
+            }
+        });
+    }
+
+    boolean webLongClick(WebView v) {
+        try {
+            WebView.HitTestResult hr = v.getHitTestResult();
+            int type = hr == null ? WebView.HitTestResult.UNKNOWN_TYPE : hr.getType();
+            Object ex = hr == null ? null : hr.getExtra();
+            String extra = ex == null ? "" : String.valueOf(ex);
+            if (type == WebView.HitTestResult.SRC_ANCHOR_TYPE
+                    || type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
+                linkLongMenu(extra);
+                return true;
+            }
+            if (type == WebView.HitTestResult.IMAGE_TYPE) {
+                imageLongMenu(extra);
+                return true;
+            }
+        } catch (Throwable t) {
+        }
+        return false;
+    }
+
+    void linkLongMenu(final String url) {
+        if (url == null || url.trim().length() == 0) {
+            return;
+        }
+        final String u = url.trim();
+        ArrayList<Sheet.Card> cs = new ArrayList<Sheet.Card>();
+        cs.add(mkCard("打开链接", "在浏览器打开这个链接", new Runnable() {
+            public void run() {
+                webNav(u);
+            }
+        }));
+        cs.add(mkCard("复制地址", "复制链接网址", new Runnable() {
+            public void run() {
+                copy(u);
+                toastMsg("链接已复制");
+            }
+        }));
+        cs.add(mkCard("收藏到书签", "把这个链接存进书签", new Runnable() {
+            public void run() {
+                boolean ok = com.tyxy.agent.core.BrowserPref.addBook(MainActivity.this, null, shortUrl(u), u);
+                toastMsg(ok ? "已加入书签" : "这条链接已在书签里");
+            }
+        }));
+        Sheet.cards(this, "链接", shortUrl(u), cs);
+    }
+
+    void imageLongMenu(final String url) {
+        if (url == null || url.trim().length() == 0) {
+            return;
+        }
+        final String u = url.trim();
+        ArrayList<Sheet.Card> cs = new ArrayList<Sheet.Card>();
+        cs.add(mkCard("保存图片", "存到 Download 目录", new Runnable() {
+            public void run() {
+                webSaveImage(u);
+            }
+        }));
+        cs.add(mkCard("复制图片地址", "复制图片网址", new Runnable() {
+            public void run() {
+                copy(u);
+                toastMsg("图片地址已复制");
+            }
+        }));
+        Sheet.cards(this, "图片", shortUrl(u), cs);
+    }
+
+    void webMediaDlg() {
+        if (bw == null) {
+            toastMsg("浏览页还没建起来");
+            return;
+        }
+        webAnsShow("正在扫描页面媒体…");
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
+            public void run() {
+                String probe = "(function(){var out=[];var seen={};function push(tag,src){if(!src)return;if(/^blob:|^data:/.test(src))return;var u;try{u=new URL(src,location.href).href;}catch(e){u=src;}if(seen[u])return;seen[u]=1;out.push({t:tag,u:u});}var v=document.querySelectorAll('video,audio,source,embed,object');for(var i=0;i<v.length;i++){var el=v[i];push(el.tagName.toLowerCase(),el.getAttribute('src')||el.getAttribute('data-src'));}return JSON.stringify(out);})()";
+                String raw = Agent.unquote(readJsFrom(bw, probe, 8000));
+                final ArrayList<String[]> rows = new ArrayList<String[]>();
+                try {
+                    org.json.JSONArray arr = new org.json.JSONArray(raw);
+                    java.util.HashSet<String> seen = new java.util.HashSet<String>();
+                    for (int i = 0; i < arr.length(); i++) {
+                        org.json.JSONObject o = arr.getJSONObject(i);
+                        String u = o.optString("u");
+                        String t = o.optString("t", "media");
+                        if (u.length() == 0 || seen.contains(u)) {
+                            continue;
+                        }
+                        seen.add(u);
+                        rows.add(new String[]{t, u});
+                    }
+                } catch (Throwable t) {
+                }
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (rows.size() == 0) {
+                            webAnsShow("这一页没读到可下载的媒体");
+                            toastMsg("没找到视频 / 音频地址");
+                            return;
+                        }
+                        final String[] items = new String[rows.size()];
+                        for (int i = 0; i < rows.size(); i++) {
+                            items[i] = rows.get(i)[0] + " · " + shortUrl(rows.get(i)[1]);
+                        }
+                        Sheet.list(MainActivity.this, "页面媒体", "点一条下载或复制地址，受防盗链限制可能取不到", items,
+                                new DialogInterface.OnClickListener() {
+                                    public void onClick(DialogInterface d, int w) {
+                                        if (w < 0 || w >= rows.size()) {
+                                            return;
+                                        }
+                                        mediaItemMenu(rows.get(w)[0], rows.get(w)[1]);
+                                    }
+                                });
+                    }
+                });
+            }
+        });
+    }
+
+    void mediaItemMenu(String tag, String url) {
+        final String u = url == null ? "" : url.trim();
+        final String mime = mediaMime(u);
+        ArrayList<Sheet.Card> cs = new ArrayList<Sheet.Card>();
+        cs.add(mkCard("下载媒体", "存到 Download 目录", new Runnable() {
+            public void run() {
+                webEnqueueDownload(u, null, mime);
+            }
+        }));
+        cs.add(mkCard("复制地址", "复制媒体网址", new Runnable() {
+            public void run() {
+                copy(u);
+                toastMsg("媒体地址已复制");
+            }
+        }));
+        Sheet.cards(this, "媒体", shortUrl(u), cs);
+    }
+
+    static String mediaMime(String u) {
+        String l = u == null ? "" : u.toLowerCase(java.util.Locale.US);
+        if (l.endsWith(".mp4")) {
+            return "video/mp4";
+        }
+        if (l.endsWith(".webm")) {
+            return "video/webm";
+        }
+        if (l.endsWith(".mkv")) {
+            return "video/x-matroska";
+        }
+        if (l.endsWith(".mp3")) {
+            return "audio/mpeg";
+        }
+        if (l.endsWith(".m4a") || l.endsWith(".aac")) {
+            return "audio/mp4";
+        }
+        if (l.endsWith(".wav")) {
+            return "audio/wav";
+        }
+        if (l.endsWith(".m3u8")) {
+            return "application/x-mpegURL";
+        }
+        if (l.endsWith(".mpd")) {
+            return "application/dash+xml";
+        }
+        return null;
+    }
+
+    void webSaveImage(String url) {
+        if (url == null || url.trim().length() == 0) {
+            toastMsg("读不到图片地址");
+            return;
+        }
+        final String u = url.trim();
+        if (u.startsWith("blob:") || u.startsWith("data:")) {
+            toastMsg("这张图是页面自己生成的，没法直接保存");
+            return;
+        }
+        try {
+            DownloadManager.Request r = new DownloadManager.Request(Uri.parse(u));
+            String ck = CookieManager.getInstance().getCookie(u);
+            if (ck != null && ck.length() > 0) {
+                r.addRequestHeader("Cookie", ck);
+            }
+            String name = android.webkit.URLUtil.guessFileName(u, null, "image/*");
+            r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
+            r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            r.setMimeType("image/*");
+            ((DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE)).enqueue(r);
+            appendLog("开始保存图片：" + name);
+            toastMsg("开始保存图片：" + name);
+        } catch (Throwable t) {
+            appendLog("保存图片失败：" + t);
+            toastMsg("保存失败：" + t);
+        }
     }
 
     void webDiagDlg() {
@@ -2217,18 +3112,27 @@ public class MainActivity extends Activity {
     }
 
     void webSiteDlg() {
+        final ArrayList<String> rows = new ArrayList<String>();
+        final ArrayList<String> links = new ArrayList<String>();
+        ArrayList<String[]> books = com.tyxy.agent.core.BrowserPref.books(this);
+        for (int i = 0; i < books.size(); i++) {
+            String[] b = books.get(i);
+            rows.add(b[1] + " · " + shortUrl(b[2]));
+            links.add(b[2]);
+        }
         final Site[] ss = Site.all();
         final int n = Math.min(ss.length, 12);
-        final String[] items = new String[n];
         for (int i = 0; i < n; i++) {
-            items[i] = ss[i].name + " · " + shortUrl(ss[i].home);
+            rows.add(ss[i].name + " · " + shortUrl(ss[i].home));
+            links.add(ss[i].home);
         }
-        Sheet.list(this, "常用站", "点一个直接在浏览页打开，跟对话站点互不影响", items,
+        final String[] items = rows.toArray(new String[0]);
+        Sheet.list(this, "常用站", "点一个直接在浏览页打开，书签排在最前，跟对话站点互不影响", items,
                 new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
                         d.dismiss();
-                        if (w >= 0 && w < n) {
-                            openBrowser(ss[w].home, true);
+                        if (w >= 0 && w < links.size()) {
+                            openBrowser(links.get(w), true);
                         }
                     }
                 });
@@ -2375,6 +3279,17 @@ public class MainActivity extends Activity {
         String t = s == null ? "" : s.trim();
         webAns.setText(t);
         webAns.setVisibility(t.length() == 0 ? View.GONE : View.VISIBLE);
+        if (t.length() == 0) {
+            return;
+        }
+        String low = t.toLowerCase(java.util.Locale.US);
+        int color = Style.TXT;
+        if (low.contains("失败") || low.contains("错误") || low.contains("打不开") || low.contains("未能") || low.contains("出错")) {
+            color = Style.ERR;
+        } else if (low.contains("正在") || low.contains("准备") || low.contains("读取") || low.contains("下载中") || low.endsWith("…") || low.endsWith("...")) {
+            color = Style.LOADING;
+        }
+        webAns.setTextColor(color);
     }
 
     void webAiMenu() {
@@ -2528,12 +3443,29 @@ public class MainActivity extends Activity {
             try { bw.reload(); } catch (Throwable t) {}
         } }));
         cs.add(mkCard("页内查找", "找词并跳到对应位置", new Runnable() { public void run() { webFindDlg(); } }));
+        cs.add(mkCard("地址栏候选", "从历史和书签下选一个直达", new Runnable() { public void run() { webAddrDlg(); } }));
+        cs.add(mkCard("朗读正文", "把这一页正文读出来", new Runnable() { public void run() { webReadAloud(); } }));
+        cs.add(mkCard("停止朗读", "停下正在读的内容", new Runnable() { public void run() { webStopAloud(); } }));
+        cs.add(mkCard("下载管理", "查看 / 打开 / 重下已下载文件", new Runnable() { public void run() { webDlDlg(); } }));
+        cs.add(mkCard("页面媒体", "扫描本页视频 / 音频地址并下载", new Runnable() { public void run() { webMediaDlg(); } }));
         cs.add(mkCard("阅读模式", "只留正文，去掉干扰元素", new Runnable() { public void run() { webClean(); } }));
         cs.add(mkCard("正文存成 txt", "存到 Download 目录", new Runnable() { public void run() { webSaveText(); } }));
         cs.add(mkCard("切换手机版 / 电脑版", "按桌面或移动 UA 重新加载", new Runnable() { public void run() { webUaSwitch(); } }));
         cs.add(mkCard("在系统浏览器打开", "用外部浏览器看当前页", new Runnable() { public void run() {
             try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(webUrlNow))); }
             catch (Throwable t) { toastMsg("没有可用的浏览器"); }
+        } }));
+        cs.add(mkCard("分享当前页", "调系统分享面板把网址发出去", new Runnable() { public void run() {
+            try {
+                Intent si = new Intent(Intent.ACTION_SEND);
+                si.setType("text/plain");
+                si.putExtra(Intent.EXTRA_SUBJECT, webInfo == null ? webUrlNow : webInfo.getText().toString());
+                si.putExtra(Intent.EXTRA_TEXT, webUrlNow);
+                startActivity(Intent.createChooser(si, "分享页面"));
+            } catch (Throwable t) {
+                copy(webUrlNow);
+                toastMsg("没有可分享的应用，地址已复制");
+            }
         } }));
         cs.add(mkCard("关掉页面释放内存", "清空当前页，下次重新加载", new Runnable() { public void run() {
             try {
@@ -2542,6 +3474,19 @@ public class MainActivity extends Activity {
                 webInfo.setText("已释放，下次打开重新加载");
             } catch (Throwable t) {}
         } }));
+
+        cs.add(new Sheet.Card("主页与搜索", ""));
+        cs.add(mkCard("回主页", "打开起始主页", new Runnable() { public void run() { webHome(); } }));
+        cs.add(mkCard("设为主页", "把当前起始页改成指定网址", new Runnable() { public void run() { webHomeEdit(); } }));
+        cs.add(mkCard("搜索引擎：" + com.tyxy.agent.core.BrowserPref.engineLabel(this), "切换关键词搜索用的引擎", new Runnable() { public void run() { webEngineDlg(); } }));
+
+        cs.add(new Sheet.Card("阅读外观", ""));
+        cs.add(mkCard("字号：" + com.tyxy.agent.core.BrowserPref.zoomLabel(this), "循环切换 100% / 125% / 150%", new Runnable() { public void run() { webCycleZoom(); } }));
+        cs.add(mkCard(com.tyxy.agent.core.BrowserPref.blockImage(this) ? "开启图片" : "关闭图片", "关闭后页面不加载图片，省流量", new Runnable() { public void run() { webToggleImage(); } }));
+        cs.add(mkCard(com.tyxy.agent.core.BrowserPref.night(this) ? "关闭夜间模式" : "开启夜间模式", "页面反色成深色，夜间看更舒服", new Runnable() { public void run() { webToggleNight(); } }));
+        cs.add(mkCard(com.tyxy.agent.core.BrowserPref.thirdPartyCookie(this) ? "拦截第三方 Cookie" : "允许第三方 Cookie", "控制跨站跟踪 Cookie，仅作用内置浏览器", new Runnable() { public void run() { webToggleC3(); } }));
+        cs.add(mkCard(com.tyxy.agent.core.BrowserPref.blockAd(this) ? "关闭广告弹窗拦截" : "开启广告弹窗拦截", "隐藏横幅 / 浮层广告并拦截弹出新窗口", new Runnable() { public void run() { webToggleAd(); } }));
+        cs.add(mkCard("顶栏按钮", "选择返回 / 前进 / 刷新 / 标签页显隐", new Runnable() { public void run() { webBtnDlg(); } }));
 
         cs.add(new Sheet.Card("AI 与工具", ""));
         cs.add(mkCard("正文交给对话 AI", "把这一页正文读进对话", new Runnable() { public void run() {
@@ -2562,6 +3507,8 @@ public class MainActivity extends Activity {
         cs.add(mkCard("浏览器诊断", "全项检查 + 一键复制", new Runnable() { public void run() { webDiagFull(); } }));
         cs.add(mkCard("脚本台", "自己跑 JS 看结果", new Runnable() { public void run() { webJsDlg(); } }));
         cs.add(mkCard("历史记录", "最近开过的页面", new Runnable() { public void run() { webHisDlg(); } }));
+        cs.add(mkCard("收藏当前页", "把这一页存进书签", new Runnable() { public void run() { webBookmarkAdd(); } }));
+        cs.add(mkCard("书签列表", "查看 / 打开 / 管理收藏的页面", new Runnable() { public void run() { webBookmarkDlg(); } }));
         cs.add(mkCard("常用站", "一键开 DeepSeek / 豆包 / Kimi…", new Runnable() { public void run() { webSiteDlg(); } }));
 
         cs.add(new Sheet.Card("故障与残留", ""));
@@ -2572,6 +3519,10 @@ public class MainActivity extends Activity {
             applyAiBar();
             toastMsg(webAiHide ? "AI 条已收起，页面底部能点到了" : "AI 条已展开");
         } }));
+
+        cs.add(new Sheet.Card("数据与缓存", ""));
+        cs.add(mkCard("清空浏览器缓存", "只清临时缓存和图片，登录不动", new Runnable() { public void run() { webClearBrowserCache(); } }));
+        cs.add(mkCard("清空浏览器站点数据", "本地存储 / 表单 / 历史 / Cookie，会退出网页登录", new Runnable() { public void run() { webClearBrowserData(); } }));
 
         Sheet.cards(this, "浏览页", "现在：" + shortUrl(webUrlNow), cs);
     }
@@ -2606,6 +3557,7 @@ public class MainActivity extends Activity {
             final String fpJs = com.tyxy.agent.core.Box.jsOf(this);
             final String js = fpJs + "window.__tyxyBuild=" + org.json.JSONObject.quote(verName()) + ";"
                     + "window.__tyxyJunk=" + Cfg.junkWordsJs(this) + ";"
+                    + "window.__tyxyAd=" + (com.tyxy.agent.core.BrowserPref.blockAd(this) ? 1 : 0) + ";"
                     + "window.__tyxyScript=" + org.json.JSONObject.quote(wpid) + ";"
                     + webcoreJs + ";" + extJs;
             v.evaluateJavascript(js, null);
@@ -2668,6 +3620,31 @@ public class MainActivity extends Activity {
             }
         } catch (Throwable t) {
             appendLog("浏览页精简脚本注入失败：" + t);
+        }
+    }
+
+    void applyNight(final WebView v) {
+        if (v == null) {
+            return;
+        }
+        if (!onMain()) {
+            uiDo(new Runnable() {
+                public void run() {
+                    applyNight(v);
+                }
+            });
+            return;
+        }
+        try {
+            boolean on = com.tyxy.agent.core.BrowserPref.night(this);
+            String js;
+            if (on) {
+                js = "(function(){try{var old=document.getElementById('tyxyNight');if(old){old.remove();}var c='html{-webkit-filter:invert(1) hue-rotate(180deg)!important;filter:invert(1) hue-rotate(180deg)!important}img,video,canvas,svg,iframe{filter:invert(1) hue-rotate(180deg)!important}';var s=document.createElement('style');s.id='tyxyNight';s.textContent=c;document.head.appendChild(s);}catch(e){}})()";
+            } else {
+                js = "(function(){try{var old=document.getElementById('tyxyNight');if(old){old.remove();}}catch(e){}})()";
+            }
+            v.evaluateJavascript(js, null);
+        } catch (Throwable t) {
         }
     }
 
@@ -2831,7 +3808,6 @@ public class MainActivity extends Activity {
                         }
                     }, 3000L);
                 }
-                final String loaded = url;
                 view.postDelayed(new Runnable() {
                     public void run() {
                         com.tyxy.agent.core.Pool.bg(new Runnable() {
@@ -3463,7 +4439,7 @@ public class MainActivity extends Activity {
         cs.add(mkCard("历史对话", "翻看本机存档过的对话", new Runnable() { public void run() { chatsDlg(); } }));
         cs.add(mkCard("AI 浏览器", "另开一个网页窗口，AI 在旁协助", new Runnable() { public void run() {
             if (bw == null || webUrlNow.length() == 0) {
-                openBrowser("https://www.bing.com/", true);
+                openBrowser(com.tyxy.agent.core.BrowserPref.home(MainActivity.this), true);
             } else {
                 setWebLayer(true);
             }
@@ -6231,7 +7207,6 @@ public class MainActivity extends Activity {
         ed.setTextSize(11.5f);
         ed.setSingleLine(false);
         ed.setMinLines(6);
-        String old = com.tyxy.agent.core.ScriptPool.readPartFile(this, id, fpart, ffn);
         if (fapp) {
             ed.setHint("在这段末尾追加一段（换行开头）");
         }
@@ -6280,9 +7255,6 @@ public class MainActivity extends Activity {
         ed.setTextSize(11.5f);
         ed.setSingleLine(false);
         ed.setMinLines(6);
-        String old = "agent".equals(fpart)
-                ? com.tyxy.agent.core.ScriptPool.readAgent(this, id)
-                : com.tyxy.agent.core.ScriptPool.readWebcore(this, id);
         if (fapp) {
             ed.setHint("在现有脚本末尾追加一段（换行开头）");
         }
@@ -7770,7 +8742,6 @@ public class MainActivity extends Activity {
     }
 
     String webTool(String d, String u) {
-        WebView bw = actWv != null ? actWv : this.bw;
         String k = d == null ? "" : d.trim().toLowerCase();
         try {
             if (k.equals("reload") || k.equals("reopen") || k.equals("refresh") || k.equals("重开")) {
@@ -7825,6 +8796,15 @@ public class MainActivity extends Activity {
                 chatAdd("系统", "网页数据清干净了，登录态也一并清掉。现在跳到登录页，登完回来点「开始代理」。");
                 openChatPage();
                 return "清完了：cookie、本地存储、缓存、表单、历史全清，已跳到登录页。需要重新登录。";
+            }
+            if (k.length() == 0) {
+                return "对话站命令要写：reload 重开、nav url 打开、clearcache 清缓存、cleardata 清全部数据";
+            }
+            if (!k.equals("reload") && !k.equals("reopen") && !k.equals("refresh") && !k.equals("重开")
+                    && !k.equals("nav") && !k.equals("open") && !k.equals("go")
+                    && !k.equals("clearcache") && !k.equals("cache")
+                    && !k.equals("cleardata") && !k.equals("reset")) {
+                return "不认识的对话站命令「" + k + "」。可用：reload 重开、nav url 打开、clearcache 清缓存、cleardata 清全部数据";
             }
             String url = wv == null ? "?" : String.valueOf(wv.getUrl());
             String dft = "";
@@ -8403,7 +9383,12 @@ public class MainActivity extends Activity {
             canvasDlg = d;
             d.show();
             cv.post(new Runnable() {
-                public void run() { cv.refit(); }
+                public void run() {
+                    try {
+                        cv.refit();
+                    } catch (Throwable t) {
+                    }
+                }
             });
         } catch (Throwable t) {
             toastMsg("画布打不开：" + t);
@@ -9338,7 +10323,10 @@ public class MainActivity extends Activity {
         termView.setText(t.buf.toString());
         termView.post(new Runnable() {
             public void run() {
-                termView.scrollTo(0, termView.getHeight());
+                try {
+                    termView.scrollTo(0, termView.getHeight());
+                } catch (Throwable t) {
+                }
             }
         });
     }
@@ -9356,7 +10344,7 @@ public class MainActivity extends Activity {
         final String id = termCur;
         com.tyxy.agent.core.Pool.bg(new Runnable() {
             public void run() {
-                final String r = com.tyxy.agent.core.Term.run(id, cmd);
+                com.tyxy.agent.core.Term.run(id, cmd);
                 runOnUiThread(new Runnable() {
                     public void run() {
                         refreshTerm();
@@ -9833,7 +10821,7 @@ public class MainActivity extends Activity {
         if (low.indexOf('.') > 0 && low.indexOf(' ') < 0) {
             return "https://" + target;
         }
-        return "https://www.bing.com/search?q=" + Uri.encode(target);
+        return com.tyxy.agent.core.BrowserPref.engineUrl(this, target);
     }
 
     int toInt(String v, int def) {
@@ -9921,7 +10909,7 @@ public class MainActivity extends Activity {
             return sb.toString();
         }
         if (k.equals("new") || k.equals("tabnew") || k.equals("newwin")) {
-            String u = a.length() > 0 ? resolveUrl(a) : "https://www.bing.com/";
+            String u = a.length() > 0 ? resolveUrl(a) : com.tyxy.agent.core.BrowserPref.home(this);
             if (tabViews.size() >= 8) {
                 return "已经 8 个窗口了，先 closetab 关掉几个再开。";
             }
@@ -10768,7 +11756,233 @@ public class MainActivity extends Activity {
             injectWebJs();
             return "脚本已重挂到浏览页";
         }
-        return "page 的 do 支持：open/show/hide/free/js/read/html/links/click/type/send/scroll/find/overlay/clearov/info/back/forward/reload/rejs/diag/ua/clean/his/save/tabs/new/tab/closetab/junk/blockers/blocklist/rescue";
+        if (k.equals("bookmark") || k.equals("book") || k.equals("fav") || k.equals("收藏")) {
+            String sub = a.length() > 0 ? a.toLowerCase() : "list";
+            String p3 = c0 == null ? "" : c0.trim();
+            if (sub.equals("list") || sub.equals("")) {
+                ArrayList<String[]> bs = com.tyxy.agent.core.BrowserPref.books(this);
+                if (bs.size() == 0) {
+                    return "还没有书签。当前页可 <page do=\"bookmark\" name=\"add\"/> 收藏。";
+                }
+                StringBuilder sb = new StringBuilder("书签 ").append(bs.size()).append(" 条（分组 · 标题 · 网址）：\n");
+                for (int i = 0; i < bs.size(); i++) {
+                    String[] x = bs.get(i);
+                    sb.append(i + 1).append(". [").append(x[0]).append("] ").append(x[1]).append(" · ").append(x[2]).append("\n");
+                }
+                sb.append("收藏当前页 <page do=\"bookmark\" name=\"add\"/>；改名 <page do=\"bookmark\" name=\"rename\" body=\"网址\" val=\"新名\"/>；移组 <page do=\"bookmark\" name=\"group\" body=\"网址\" val=\"分组\"/>；删 <page do=\"bookmark\" name=\"del\" body=\"网址\"/>。");
+                return sb.toString();
+            }
+            if (sub.equals("add")) {
+                String u = webUrlNow == null ? "" : webUrlNow.trim();
+                if (u.length() < 8) {
+                    return "当前没有可收藏的页面，先 <page do=\"open\" url=\"…\"/>。";
+                }
+                String t = b.length() > 0 ? b : webPageTitle();
+                boolean ok = com.tyxy.agent.core.BrowserPref.addBook(this, null, t, u);
+                return ok ? "已加入书签：" + t : "这条链接已经在书签里";
+            }
+            String bu = b.length() > 0 ? b : "";
+            if (bu.length() < 8) {
+                return "要给网址：<page do=\"bookmark\" name=\"" + sub + "\" body=\"…\"/>";
+            }
+            if (sub.equals("del") || sub.equals("remove")) {
+                com.tyxy.agent.core.BrowserPref.delBook(this, bu);
+                return "已删除书签：" + shortUrl(bu);
+            }
+            if (sub.equals("rename")) {
+                if (p3.length() == 0) {
+                    return "要给新名：<page do=\"bookmark\" name=\"rename\" body=\"网址\" val=\"新名\"/>";
+                }
+                com.tyxy.agent.core.BrowserPref.renameBook(this, bu, p3);
+                return "书签已改名为：" + p3;
+            }
+            if (sub.equals("group")) {
+                if (p3.length() == 0) {
+                    return "要给分组名：<page do=\"bookmark\" name=\"group\" body=\"网址\" val=\"分组\"/>";
+                }
+                com.tyxy.agent.core.BrowserPref.setBookGroup(this, bu, p3);
+                return "已移到分组：" + p3;
+            }
+            return "书签子动作：list/add/del/rename/group";
+        }
+        if (k.equals("pref") || k.equals("setting") || k.equals("外观") || k.equals("偏好")) {
+            String item = a.toLowerCase();
+            if (item.length() == 0) {
+                return "外观与隐私状态：夜间=" + onOffC(com.tyxy.agent.core.BrowserPref.night(this))
+                        + "，无图=" + onOffC(com.tyxy.agent.core.BrowserPref.blockImage(this))
+                        + "，字号=" + com.tyxy.agent.core.BrowserPref.zoomLabel(this)
+                        + "，第三方Cookie=" + onOffC(com.tyxy.agent.core.BrowserPref.thirdPartyCookie(this))
+                        + "，广告拦截=" + onOffC(com.tyxy.agent.core.BrowserPref.blockAd(this))
+                        + "。改：<page do=\"pref\" name=\"night\" body=\"on\"/>（项 night/image/c3/ad，值 on/off）；字号 <page do=\"pref\" name=\"zoom\"/>。";
+            }
+            boolean boolVal = com.tyxy.agent.core.BrowserPref.night(this);
+            String boolName = "夜间";
+            if (item.equals("image") || item.equals("img") || item.equals("无图")) {
+                boolVal = com.tyxy.agent.core.BrowserPref.blockImage(this);
+                boolName = "无图";
+            } else if (item.equals("c3") || item.equals("cookie")) {
+                boolVal = com.tyxy.agent.core.BrowserPref.thirdPartyCookie(this);
+                boolName = "第三方Cookie";
+            } else if (item.equals("ad") || item.equals("广告")) {
+                boolVal = com.tyxy.agent.core.BrowserPref.blockAd(this);
+                boolName = "广告拦截";
+            } else if (item.equals("zoom") || item.equals("字号")) {
+                com.tyxy.agent.core.BrowserPref.cycleZoom(this);
+                try {
+                    bw.getSettings().setTextZoom(com.tyxy.agent.core.BrowserPref.zoomPct(this));
+                } catch (Throwable t) {
+                }
+                return "字号：" + com.tyxy.agent.core.BrowserPref.zoomLabel(this);
+            } else if (item.equals("night") || item.equals("夜间")) {
+                boolVal = com.tyxy.agent.core.BrowserPref.night(this);
+                boolName = "夜间";
+            } else {
+                return "偏好项：night/image/c3/ad/zoom";
+            }
+            if (b.length() == 0) {
+                return boolName + "：" + onOffC(boolVal) + "（要改：body=on / off）";
+            }
+            boolean want = true;
+            String o = b.toLowerCase();
+            if (o.equals("off") || o.equals("关") || o.equals("false") || o.equals("0") || o.equals("否")) {
+                want = false;
+            }
+            if (item.equals("night") || item.equals("夜间")) {
+                com.tyxy.agent.core.BrowserPref.setNight(this, want);
+                applyNight(bw);
+                return "夜间模式已" + onOffC(want);
+            }
+            if (item.equals("image") || item.equals("img") || item.equals("无图")) {
+                com.tyxy.agent.core.BrowserPref.setBlockImage(this, want);
+                try {
+                    bw.getSettings().setBlockNetworkImage(want);
+                    bw.reload();
+                } catch (Throwable t) {
+                }
+                return "无图模式已" + onOffC(want) + "，刷新后生效";
+            }
+            if (item.equals("c3") || item.equals("cookie")) {
+                com.tyxy.agent.core.BrowserPref.setThirdPartyCookie(this, want);
+                try {
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(bw, want);
+                    bw.reload();
+                } catch (Throwable t) {
+                }
+                return "第三方 Cookie 已" + onOffC(want) + "，刷新后生效";
+            }
+            if (item.equals("ad") || item.equals("广告")) {
+                com.tyxy.agent.core.BrowserPref.setBlockAd(this, want);
+                try {
+                    bw.reload();
+                } catch (Throwable t) {
+                }
+                return "广告 / 弹窗拦截已" + onOffC(want) + "，刷新后生效";
+            }
+            return "偏好项：night/image/c3/ad/zoom";
+        }
+        if (k.equals("engine") || k.equals("search") || k.equals("搜索引擎")) {
+            String[][] es = com.tyxy.agent.core.BrowserPref.engines();
+            if (b.length() == 0) {
+                StringBuilder sb = new StringBuilder("当前引擎：").append(com.tyxy.agent.core.BrowserPref.engineLabel(this))
+                        .append("（").append(com.tyxy.agent.core.BrowserPref.engineKey(this)).append("）\n可选：");
+                for (int i = 0; i < es.length; i++) {
+                    sb.append(es[i][1]).append("（").append(es[i][0]).append("） ");
+                }
+                sb.append("\n切换：<page do=\"engine\" body=\"baidu\"/>");
+                return sb.toString();
+            }
+            String want = null;
+            for (int i = 0; i < es.length; i++) {
+                if (es[i][0].equalsIgnoreCase(b) || es[i][1].equalsIgnoreCase(b) || es[i][1].contains(b)) {
+                    want = es[i][0];
+                    break;
+                }
+            }
+            if (want == null) {
+                return "没识别到引擎：" + b + "，可选 bing/baidu/ddg/sogou";
+            }
+            com.tyxy.agent.core.BrowserPref.setEngine(this, want);
+            return "搜索引擎已切换为：" + com.tyxy.agent.core.BrowserPref.engineLabel(this);
+        }
+        if (k.equals("home") || k.equals("主页")) {
+            if (b.length() == 0) {
+                return "当前主页：" + com.tyxy.agent.core.BrowserPref.home(this);
+            }
+            com.tyxy.agent.core.BrowserPref.setHome(this, b);
+            return "主页已设为：" + b;
+        }
+        if (k.equals("readaloud") || k.equals("speak") || k.equals("朗读")) {
+            webReadAloud();
+            return "正在朗读本页正文（最多 4000 字）；停止 <page do=\"silent\"/>。";
+        }
+        if (k.equals("silent") || k.equals("stopread") || k.equals("停读")) {
+            webStopAloud();
+            return "已停止朗读";
+        }
+        if (k.equals("media") || k.equals("video") || k.equals("媒体")) {
+            if (bw == null) {
+                return "浏览页还没建起来";
+            }
+            String probe = "(function(){var out=[];var seen={};function push(tag,src){if(!src)return;if(/^blob:|^data:/.test(src))return;var u;try{u=new URL(src,location.href).href;}catch(e){u=src;}if(seen[u])return;seen[u]=1;out.push({t:tag,u:u});}var v=document.querySelectorAll('video,audio,source,embed,object');for(var i=0;i<v.length;i++){var el=v[i];push(el.tagName.toLowerCase(),el.getAttribute('src')||el.getAttribute('data-src'));}return JSON.stringify(out);})()";
+            String raw = Agent.unquote(readJsFrom(bw, probe, 8000));
+            ArrayList<String[]> rows = new ArrayList<String[]>();
+            try {
+                org.json.JSONArray arr = new org.json.JSONArray(raw);
+                java.util.HashSet<String> seen = new java.util.HashSet<String>();
+                for (int i = 0; i < arr.length(); i++) {
+                    org.json.JSONObject o = arr.getJSONObject(i);
+                    String u = o.optString("u");
+                    String t = o.optString("t", "media");
+                    if (u.length() == 0 || seen.contains(u)) {
+                        continue;
+                    }
+                    seen.add(u);
+                    rows.add(new String[]{t, u});
+                }
+            } catch (Throwable t) {
+            }
+            if (rows.size() == 0) {
+                return "这一页没读到可下载的视频 / 音频地址（blob / data 地址不抓）。";
+            }
+            StringBuilder sb = new StringBuilder("本页媒体 ").append(rows.size()).append(" 条：\n");
+            for (int i = 0; i < rows.size(); i++) {
+                sb.append(i + 1).append(". ").append(rows.get(i)[0]).append(" · ").append(rows.get(i)[1]).append("\n");
+            }
+            sb.append("需要下载时把地址交给下载工具 <dl url=\"…\"/>。");
+            return sb.toString();
+        }
+        if (k.equals("downloads") || k.equals("dls") || k.equals("下载记录")) {
+            ArrayList<String[]> rows = new ArrayList<String[]>();
+            try {
+                DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+                android.database.Cursor c = dm.query(new DownloadManager.Query());
+                if (c != null) {
+                    int iTitle = c.getColumnIndex(DownloadManager.COLUMN_TITLE);
+                    int iUri = c.getColumnIndex(DownloadManager.COLUMN_URI);
+                    int iSt = c.getColumnIndex(DownloadManager.COLUMN_STATUS);
+                    while (c.moveToNext()) {
+                        String title = iTitle >= 0 ? c.getString(iTitle) : "";
+                        String src = iUri >= 0 ? c.getString(iUri) : "";
+                        int st = iSt >= 0 ? c.getInt(iSt) : 0;
+                        rows.add(new String[]{title == null ? "" : title, src == null ? "" : src, String.valueOf(st)});
+                    }
+                    c.close();
+                }
+            } catch (Throwable t) {
+                return "读下载记录失败：" + t;
+            }
+            if (rows.size() == 0) {
+                return "还没有下载记录。";
+            }
+            StringBuilder sb = new StringBuilder("下载记录 ").append(rows.size()).append(" 条：\n");
+            for (int i = 0; i < rows.size(); i++) {
+                String[] r = rows.get(i);
+                sb.append(i + 1).append(". ").append(r[0]).append(" · ")
+                        .append(dlStatus(Integer.parseInt(r[2]))).append(" · ").append(shortUrl(r[1])).append("\n");
+            }
+            return sb.toString();
+        }
+        return "page 的 do 支持：open(nav/go) new(tabnew) tabs tab closetab switchtab back forward reload close show hide read html links click type fill send submit scroll find overlay float showtext clearoverlay junk clean readmode info state free feat funcs tap attach upload file form box desk phone shape precheck audit check heal quota sess resume lastsess newsess newchat anchor enter profile detail site deliverprobe probechat jsfile jssave jsput jslist eval run keys globals scan values trans bookmark book fav pref setting engine home readaloud speak silent media video downloads blockers rescue firstaid blocklist diag ua his history save txt rejs reinject thr threads mem gc tidy tasks jobs diff each limit lock pick unlock use wait windows(wins)";
     }
 
     String siteAudit() {
@@ -17867,8 +19081,11 @@ public class MainActivity extends Activity {
         if (chatScroll != null) {
             chatScroll.post(new Runnable() {
                 public void run() {
-                    if (chatScroll != null) {
-                        chatScroll.scrollTo(0, 0);
+                    try {
+                        if (chatScroll != null) {
+                            chatScroll.scrollTo(0, 0);
+                        }
+                    } catch (Throwable t) {
                     }
                 }
             });
@@ -17986,8 +19203,11 @@ public class MainActivity extends Activity {
         if (toBottom && chatScroll != null) {
             msgBox.post(new Runnable() {
                 public void run() {
-                    if (chatScroll != null) {
-                        chatScroll.fullScroll(ScrollView.FOCUS_DOWN);
+                    try {
+                        if (chatScroll != null) {
+                            chatScroll.fullScroll(ScrollView.FOCUS_DOWN);
+                        }
+                    } catch (Throwable t) {
                     }
                 }
             });
@@ -18026,8 +19246,11 @@ public class MainActivity extends Activity {
             if (chatScroll != null) {
                 chatScroll.post(new Runnable() {
                     public void run() {
-                        if (chatScroll != null) {
-                            chatScroll.scrollTo(0, bot ? Integer.MAX_VALUE / 2 : 0);
+                        try {
+                            if (chatScroll != null) {
+                                chatScroll.scrollTo(0, bot ? Integer.MAX_VALUE / 2 : 0);
+                            }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -18406,7 +19629,10 @@ public class MainActivity extends Activity {
                 if (chatScroll != null) {
                     chatScroll.post(new Runnable() {
                         public void run() {
-                            chatScroll.fullScroll(ScrollView.FOCUS_DOWN);
+                            try {
+                                chatScroll.fullScroll(ScrollView.FOCUS_DOWN);
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                 }
@@ -19586,7 +20812,10 @@ public class MainActivity extends Activity {
         if (chatScroll != null) {
             chatScroll.post(new Runnable() {
                 public void run() {
-                    chatScroll.fullScroll(ScrollView.FOCUS_DOWN);
+                    try {
+                        chatScroll.fullScroll(ScrollView.FOCUS_DOWN);
+                    } catch (Throwable t) {
+                    }
                 }
             });
         }
@@ -19732,7 +20961,10 @@ public class MainActivity extends Activity {
         if (chatScroll != null) {
             chatScroll.post(new Runnable() {
                 public void run() {
-                    chatScroll.fullScroll(ScrollView.FOCUS_DOWN);
+                    try {
+                        chatScroll.fullScroll(ScrollView.FOCUS_DOWN);
+                    } catch (Throwable t) {
+                    }
                 }
             });
         }
@@ -19968,7 +21200,10 @@ public class MainActivity extends Activity {
         if (nearBottom) {
             chatScroll.post(new Runnable() {
                 public void run() {
-                    chatScroll.fullScroll(ScrollView.FOCUS_DOWN);
+                    try {
+                        chatScroll.fullScroll(ScrollView.FOCUS_DOWN);
+                    } catch (Throwable t) {
+                    }
                 }
             });
         }
@@ -21518,7 +22753,6 @@ public class MainActivity extends Activity {
             public void run() {
                 box.removeAllViews();
                 String k = se.getText().toString().trim().toLowerCase();
-                String cur = lastUrl == null ? "" : lastUrl;
                 int shown = 0;
                 for (int i = 0; i < titles.size(); i++) {
                     final String title = titles.get(i);
@@ -22512,7 +23746,10 @@ public class MainActivity extends Activity {
         if (open) {
             logScroll.post(new Runnable() {
                 public void run() {
-                    logScroll.fullScroll(View.FOCUS_DOWN);
+                    try {
+                        logScroll.fullScroll(View.FOCUS_DOWN);
+                    } catch (Throwable t) {
+                    }
                 }
             });
         }
@@ -22964,13 +24201,23 @@ public class MainActivity extends Activity {
             Sheet.info(this, "步骤", "这次还没跑过步骤。\n\n发一句让它干活，右边滑出的步骤页会一条条往上长；跑完也不会自己关，想关点右上「收起」，或者直接返回键。");
             return;
         }
+        int okN = 0;
+        int badN = 0;
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i).ok) {
+                okN++;
+            } else {
+                badN++;
+            }
+        }
         ScrollView sc = new ScrollView(this);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(8), dp(6), dp(8), dp(6));
         if (plan.length() > 0) {
+            java.util.ArrayList<String> es = com.tyxy.agent.core.PlanCheck.entries(plan);
             TextView pt = new TextView(this);
-            pt.setText("计划\n" + plan);
+            pt.setText(com.tyxy.agent.core.PlanCheck.head(es.size(), okN, badN));
             pt.setTextSize(12);
             pt.setTextColor(0xFFCFE8DC);
             pt.setLineSpacing(dp(3), 1f);
@@ -22985,6 +24232,23 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2);
             plp.setMargins(0, 0, 0, dp(6));
             box.addView(pt, plp);
+            for (int ei = 0; ei < es.size(); ei++) {
+                TextView et = new TextView(this);
+                et.setText("· " + es.get(ei));
+                et.setTextSize(12);
+                et.setTextColor(0xFFCFE8DC);
+                et.setLineSpacing(dp(3), 1f);
+                et.setTextIsSelectable(true);
+                et.setHorizontallyScrolling(false);
+                et.setPadding(dp(12), dp(5), dp(9), dp(5));
+                GradientDrawable ebg = new GradientDrawable();
+                ebg.setColor(0xFF101E1C);
+                ebg.setCornerRadius(dp(6));
+                et.setBackground(ebg);
+                LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(-1, -2);
+                elp.setMargins(0, 0, 0, dp(4));
+                box.addView(et, elp);
+            }
         }
         for (int i = list.size() - 1; i >= 0; i--) {
             final Agent.Step s = list.get(i);
@@ -23930,7 +25194,10 @@ public class MainActivity extends Activity {
                 }
                 logScroll.post(new Runnable() {
                     public void run() {
-                        logScroll.fullScroll(View.FOCUS_DOWN);
+                        try {
+                            logScroll.fullScroll(View.FOCUS_DOWN);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             } catch (Throwable t) {
@@ -24122,6 +25389,12 @@ public class MainActivity extends Activity {
             }
         } catch (Throwable t) {
         }
+        try {
+            if (bw != null) {
+                bw.onResume();
+            }
+        } catch (Throwable t) {
+        }
         super.onResume();
         if (statusView != null) {
             appendLog("状态：" + Perm.describe(this));
@@ -24163,6 +25436,24 @@ public class MainActivity extends Activity {
         super.onPause();
         try {
             CookieManager.getInstance().flush();
+        } catch (Throwable t) {
+        }
+        try {
+            if (wv != null) {
+                wv.onPause();
+            }
+        } catch (Throwable t) {
+        }
+        try {
+            if (bw != null) {
+                bw.onPause();
+            }
+        } catch (Throwable t) {
+        }
+        try {
+            if (Agent.I != null && Agent.I.running) {
+                Agent.I.saveResume("切到后台，进度已留存");
+            }
         } catch (Throwable t) {
         }
     }

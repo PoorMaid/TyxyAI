@@ -328,11 +328,14 @@ public class Sheet {
             final int cap = (int) (a.getResources().getDisplayMetrics().heightPixels * 0.6f);
             box.post(new Runnable() {
                 public void run() {
-                    int h = box.getHeight();
-                    if (h > cap) {
-                        ViewGroup.LayoutParams p = sv.getLayoutParams();
-                        p.height = cap;
-                        sv.setLayoutParams(p);
+                    try {
+                        int h = box.getHeight();
+                        if (h > cap) {
+                            ViewGroup.LayoutParams p = sv.getLayoutParams();
+                            p.height = cap;
+                            sv.setLayoutParams(p);
+                        }
+                    } catch (Throwable t) {
                     }
                 }
             });
@@ -343,7 +346,7 @@ public class Sheet {
         TextView v = new TextView(a);
         v.setText(text == null ? "" : text);
         v.setTextSize(13.5f);
-        v.setTextColor(danger ? 0xFFF0736A : (sel ? Style.ACC : Style.TXT));
+        v.setTextColor(danger ? Style.ERR : (sel ? Style.ACC : Style.TXT));
         v.setPadding(Style.dp(a, 15), Style.dp(a, 13), Style.dp(a, 15), Style.dp(a, 13));
         v.setLineSpacing(Style.dp(a, 2), 1f);
         if (sel) {

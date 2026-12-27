@@ -24,10 +24,8 @@ import com.tyxy.agent.core.WebPack;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.List;
 
 public class WebPackActivity extends Activity {
 

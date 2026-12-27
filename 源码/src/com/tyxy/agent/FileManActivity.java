@@ -710,10 +710,7 @@ public class FileManActivity extends Activity {
     }
 
     String sizeText(long len) {
-        if (len < 1024) return len + " B";
-        if (len < 1024 * 1024) return String.format(Locale.ROOT, "%.1f KB", len / 1024.0);
-        if (len < 1024 * 1024 * 1024) return String.format(Locale.ROOT, "%.1f MB", len / 1024.0 / 1024.0);
-        return String.format(Locale.ROOT, "%.2f GB", len / 1024.0 / 1024.0 / 1024.0);
+        return com.tyxy.agent.core.Size.human(len);
     }
 
     String timeText(long t) {
@@ -821,7 +818,7 @@ public class FileManActivity extends Activity {
         try {
             com.tyxy.agent.core.Term.T t = com.tyxy.agent.core.Term.newSess(f.getName());
             com.tyxy.agent.core.Term.run(t.id, "cd '" + f.getParentFile().getAbsolutePath().replace("'", "'\\''") + "'");
-            String r = com.tyxy.agent.core.Term.run(t.id, "sh '" + f.getAbsolutePath().replace("'", "'\\''") + "'", 120);
+            com.tyxy.agent.core.Term.run(t.id, "sh '" + f.getAbsolutePath().replace("'", "'\\''") + "'", 120);
             Toast.makeText(this, "已在终端执行：" + f.getName(), Toast.LENGTH_LONG).show();
             Intent i = new Intent(this, MainActivity.class);
             i.putExtra("openterm", t.id);

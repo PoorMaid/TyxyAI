@@ -40,6 +40,9 @@ public class SelfTest {
             p7(r);
             p8(r);
             p9(r);
+            p10(r);
+            p11(r, c);
+            p12(r);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -279,7 +282,7 @@ public class SelfTest {
         ok(r, "非法变量名拦截", te5.indexOf("不合法") >= 0, te5);
         com.tyxy.agent.core.Term.del(tt.id);
 
-        String d1 = com.tyxy.agent.core.Term.run("", "export BB=world");
+        com.tyxy.agent.core.Term.run("", "export BB=world");
         String d2 = com.tyxy.agent.core.Term.run("", "env");
         boolean reused = false;
         for (com.tyxy.agent.core.Term.T t : com.tyxy.agent.core.Term.list()) {
@@ -315,6 +318,282 @@ public class SelfTest {
         ok(r, "Pool 慢任务查询不崩", sw != null, "");
     }
 
+    static String repeatCh(String s, int n) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            b.append(s);
+        }
+        return b.toString();
+    }
+
+    static void p10(R r) {
+        String okBody = "HEADMARK" + repeatCh("成功输出内容", 200) + "TAILMARK";
+        String okRes = "<result tool=\"exec\" meta=\"ok\">\n" + okBody + "\n</result>";
+        String okComp = com.tyxy.agent.core.ResultSum.compress(okRes);
+        ok(r, "成功长结果被压缩", okComp.length() < okRes.length(), okComp.length() + "/" + okRes.length());
+        ok(r, "成功结果保留首部", okComp.indexOf("HEADMARK") >= 0, okComp);
+        ok(r, "成功结果保留尾部", okComp.indexOf("TAILMARK") >= 0, okComp);
+        ok(r, "压缩结果仍是 result 结构", okComp.indexOf("<result") >= 0 && okComp.indexOf("</result>") >= 0, okComp);
+
+        String errBody = "ERRORED" + repeatCh("权限拒绝明细", 200) + "DETAILEND";
+        String errRes = "<result tool=\"exec\" meta=\"error\">\n" + errBody + "\n</result>";
+        String errComp = com.tyxy.agent.core.ResultSum.compress(errRes);
+        ok(r, "失败错误结果原样不压缩", errComp.length() == errRes.length(), errComp.length() + "/" + errRes.length());
+        ok(r, "失败明细关键字保留", errComp.indexOf("ERRORED") >= 0 && errComp.indexOf("DETAILEND") >= 0, errComp);
+
+        String denRes = "<result tool=\"tap\" meta=\"denied\">\n" + repeatCh("用户拒绝明细", 200) + "\n</result>";
+        String denComp = com.tyxy.agent.core.ResultSum.compress(denRes);
+        ok(r, "拒绝结果原样不压缩", denComp.length() == denRes.length(), denComp.length() + "/" + denRes.length());
+
+        String shortRes = "<result tool=\"ls\" meta=\"ok\">\n短结果\n</result>";
+        ok(r, "短结果保持不变", com.tyxy.agent.core.ResultSum.compress(shortRes).equals(shortRes), "");
+        ok(r, "裸文本原样返回", com.tyxy.agent.core.ResultSum.compress("随便一段普通聊天").equals("随便一段普通聊天"), "");
+        ok(r, "空结果安全", com.tyxy.agent.core.ResultSum.compress(null).length() == 0, "");
+
+        int m1 = com.tyxy.agent.core.ArtifactCheck.compare("第一行内容\n中间一行\n最后一行内容", "第一行内容\n最后一行内容", false);
+        ok(r, "写盘首尾一致判为匹配", m1 == com.tyxy.agent.core.ArtifactCheck.MATCH, String.valueOf(m1));
+        int m2 = com.tyxy.agent.core.ArtifactCheck.compare("", "第一行内容\n最后一行内容", false);
+        ok(r, "回读为空判为不符", m2 == com.tyxy.agent.core.ArtifactCheck.MISMATCH, String.valueOf(m2));
+        int m3 = com.tyxy.agent.core.ArtifactCheck.compare("旧内容\n最后一行内容", "第一行内容\n最后一行内容", true);
+        ok(r, "追加只比对尾部判为匹配", m3 == com.tyxy.agent.core.ArtifactCheck.MATCH, String.valueOf(m3));
+        int m4 = com.tyxy.agent.core.ArtifactCheck.compare("旧内容", "第一行内容\n最后一行内容", true);
+        ok(r, "追加尾部缺失判为不符", m4 == com.tyxy.agent.core.ArtifactCheck.MISMATCH, String.valueOf(m4));
+        int m5 = com.tyxy.agent.core.ArtifactCheck.compare("随便回读", "", false);
+        ok(r, "空正文判为空", m5 == com.tyxy.agent.core.ArtifactCheck.EMPTY, String.valueOf(m5));
+        String dm = com.tyxy.agent.core.ArtifactCheck.describe(com.tyxy.agent.core.ArtifactCheck.MATCH, 1024);
+        ok(r, "回读说明含字节数", dm.indexOf("1024") >= 0, dm);
+
+        String rv1 = com.tyxy.agent.core.Review.anchor("完成这份报告", 8, 5, 2);
+        ok(r, "复盘锚点含卡点数", rv1.indexOf("卡点 2") >= 0 && rv1.indexOf("成功 5") >= 0, rv1);
+        ok(r, "有卡点引导看清界面", rv1.indexOf("<ui/>") >= 0, rv1);
+        ok(r, "复盘锚点含目标", rv1.indexOf("完成这份报告") >= 0, rv1);
+        String rv2 = com.tyxy.agent.core.Review.anchor("整理资料", 16, 9, 0);
+        ok(r, "无卡点引导对照目标", rv2.indexOf("对照目标") >= 0 && rv2.indexOf("成功 9") >= 0, rv2);
+        String longGoal = repeatCh("目标很长", 30);
+        String rv3 = com.tyxy.agent.core.Review.anchor(longGoal, 24, 3, 1);
+        ok(r, "复盘目标超长裁剪", rv3.indexOf("…") >= 0, rv3);
+
+        String fr1 = com.tyxy.agent.core.FinishReport.report(8, 6, 2, 5000, "点击提交按钮");
+        ok(r, "收尾含已完成数", fr1.indexOf("已完成 6") >= 0, fr1);
+        ok(r, "收尾列出卡点", fr1.indexOf("未清卡点") >= 0 && fr1.indexOf("点击提交按钮") >= 0, fr1);
+        ok(r, "收尾提示核对差什么", fr1.indexOf("还差什么") >= 0, fr1);
+        String fr2 = com.tyxy.agent.core.FinishReport.report(5, 5, 0, 3000, "");
+        ok(r, "全成功提示对照目标", fr2.indexOf("均成功") >= 0 && fr2.indexOf("已完成 5") >= 0, fr2);
+        String fr3 = com.tyxy.agent.core.FinishReport.report(3, 1, 2, 1000, "");
+        ok(r, "空卡点描述兜底", fr3.indexOf("未清卡点") >= 0, fr3);
+
+        com.tyxy.agent.core.Crew.M ma = new com.tyxy.agent.core.Crew.M();
+        ma.name = "小A";
+        ma.state = "done";
+        ma.last = "报告写完";
+        com.tyxy.agent.core.Crew.M mb = new com.tyxy.agent.core.Crew.M();
+        mb.name = "小B";
+        mb.state = "fail";
+        com.tyxy.agent.core.Crew.M mc = new com.tyxy.agent.core.Crew.M();
+        mc.name = "小C";
+        mc.state = "working";
+        java.util.ArrayList<com.tyxy.agent.core.Crew.M> ml = new java.util.ArrayList<com.tyxy.agent.core.Crew.M>();
+        ml.add(ma);
+        ml.add(mb);
+        ml.add(mc);
+        String cs = com.tyxy.agent.core.Crew.summarize(ml);
+        ok(r, "编队汇总分组计数", cs.indexOf("已回话 1") >= 0 && cs.indexOf("卡点 1") >= 0 && cs.indexOf("干活中 1") >= 0, cs);
+        ok(r, "卡点成员单列", cs.indexOf("小B") >= 0 && cs.indexOf("不得把它们那份当成已完成") >= 0, cs);
+        com.tyxy.agent.core.Crew.M md = new com.tyxy.agent.core.Crew.M();
+        md.name = "小D";
+        md.state = "done";
+        java.util.ArrayList<com.tyxy.agent.core.Crew.M> ml2 = new java.util.ArrayList<com.tyxy.agent.core.Crew.M>();
+        ml2.add(md);
+        String cs2 = com.tyxy.agent.core.Crew.summarize(ml2);
+        ok(r, "全成功不列卡点成员", cs2.indexOf("卡点成员") < 0 && cs2.indexOf("已回话 1") >= 0, cs2);
+
+        java.util.ArrayList<String> pe = com.tyxy.agent.core.PlanCheck.entries("1. 先读文件\n2. 再改配置\n\n3) 最后打包");
+        ok(r, "计划条目拆分条数", pe.size() == 3, String.valueOf(pe.size()));
+        ok(r, "编号前缀剥离", pe.get(0).equals("先读文件") && pe.get(2).equals("最后打包"), pe.toString());
+        ok(r, "空计划返回空", com.tyxy.agent.core.PlanCheck.entries("").isEmpty(), "");
+        String ph = com.tyxy.agent.core.PlanCheck.head(3, 5, 1);
+        ok(r, "计划对照头含计数", ph.indexOf("计划 3") >= 0 && ph.indexOf("成功 5") >= 0 && ph.indexOf("卡点 1") >= 0, ph);
+        ok(r, "空计划计数为 0", com.tyxy.agent.core.PlanCheck.count(null) == 0, "");
+
+        String dPerm = com.tyxy.agent.core.Diag.classify("<result tool=\"exec\" meta=\"error\">permission denied: /data/app</result>");
+        ok(r, "归类权限不足", dPerm.indexOf("权限不够") >= 0, dPerm);
+        String dPath = com.tyxy.agent.core.Diag.classify("<result tool=\"exec\" meta=\"error\">no such file or directory: /sdcard/x</result>");
+        ok(r, "归类路径不存在", dPath.indexOf("路径或命令不存在") >= 0, dPath);
+        String dNet = com.tyxy.agent.core.Diag.classify("<result tool=\"http\" meta=\"error\">unknown host api.example.com</result>");
+        ok(r, "归类网络不可达", dNet.indexOf("连不上网络") >= 0 && dNet.indexOf("<net/>") >= 0, dNet);
+        String dConn = com.tyxy.agent.core.Diag.classify("<result tool=\"http\" meta=\"error\">connection refused 10.0.0.1</result>");
+        ok(r, "归类连接被拒", dConn.indexOf("连不上网络") >= 0, dConn);
+        String dSite = com.tyxy.agent.core.Diag.classify("<result tool=\"http\" meta=\"error\">502 Bad Gateway</result>");
+        ok(r, "归类站点网关错误", dSite.indexOf("站点服务端报错") >= 0, dSite);
+        String dSite2 = com.tyxy.agent.core.Diag.classify("<result tool=\"http\" meta=\"error\">503 Service Unavailable</result>");
+        ok(r, "归类站点服务不可用", dSite2.indexOf("站点服务端报错") >= 0, dSite2);
+        String dTime = com.tyxy.agent.core.Diag.classify("<result tool=\"exec\" meta=\"error\">timed out after 30s</result>");
+        ok(r, "归类超时", dTime.indexOf("超时") >= 0, dTime);
+        String dEmpty = com.tyxy.agent.core.Diag.classify("<result tool=\"ls\" meta=\"ok\">\n</result>");
+        ok(r, "归类空返回", dEmpty.indexOf("没返回任何内容") >= 0, dEmpty);
+        String dOk = com.tyxy.agent.core.Diag.classify("<result tool=\"ls\" meta=\"ok\">\n文件列表内容\n</result>");
+        ok(r, "正常结果不归类", dOk.length() == 0, dOk);
+        String dReset = com.tyxy.agent.core.Diag.classify("<result tool=\"http\" meta=\"error\">connection reset by peer</result>");
+        ok(r, "归类连接重置为网络", dReset.indexOf("连不上网络") >= 0, dReset);
+        String dSsl = com.tyxy.agent.core.Diag.classify("<result tool=\"http\" meta=\"error\">SSL handshake failed: certificate unknown ca</result>");
+        ok(r, "归类证书握手为网络", dSsl.indexOf("连不上网络") >= 0, dSsl);
+        String dDisk = com.tyxy.agent.core.Diag.classify("<result tool=\"exec\" meta=\"error\">enospc: no space left on device</result>");
+        ok(r, "归类磁盘满", dDisk.indexOf("磁盘满") >= 0, dDisk);
+
+        String shortFold = Tools.spillFold("短正文", 3000);
+        ok(r, "短落盘结果原样", shortFold.equals("短正文"), shortFold);
+        String longBody = "HEADMARK" + repeatCh("中间明细", 200) + "TAILMARK";
+        String folded = Tools.spillFold(longBody, 3000);
+        ok(r, "落盘摘要保留首部", folded.indexOf("HEADMARK") >= 0, folded);
+        ok(r, "落盘摘要保留尾部", folded.indexOf("TAILMARK") >= 0, folded);
+        ok(r, "落盘摘要标注过长", folded.indexOf("结果过长") >= 0, folded);
+        ok(r, "落盘摘要短于原文", folded.length() < longBody.length(), folded.length() + "/" + longBody.length());
+
+        ok(r, "预算下限低于默认", Ctx.MIN_BUDGET < Ctx.budget, Ctx.MIN_BUDGET + "/" + Ctx.budget);
+        ok(r, "预算上限高于默认", Ctx.budget < Ctx.MAX_BUDGET, Ctx.budget + "/" + Ctx.MAX_BUDGET);
+        ok(r, "截断头长小于短阈值", Ctx.HEAD_LEN < Ctx.SHORT_LEN, Ctx.HEAD_LEN + "/" + Ctx.SHORT_LEN);
+
+        String cNet = com.tyxy.agent.core.Diag.category("<result tool=\"http\" meta=\"error\">unknown host x</result>");
+        ok(r, "归类网络类别key", cNet.equals(com.tyxy.agent.core.Diag.NET), cNet);
+        String cSite = com.tyxy.agent.core.Diag.category("<result tool=\"http\" meta=\"error\">503 Service Unavailable</result>");
+        ok(r, "归类站点类别key", cSite.equals(com.tyxy.agent.core.Diag.SITE), cSite);
+        String cOk = com.tyxy.agent.core.Diag.category("<result tool=\"ls\" meta=\"ok\">\n文件\n</result>");
+        ok(r, "正常结果类别为ok", cOk.equals(com.tyxy.agent.core.Diag.OK), cOk);
+        String cDisk = com.tyxy.agent.core.Diag.category("<result tool=\"exec\" meta=\"error\">read-only file system</result>");
+        ok(r, "归类磁盘类别key", cDisk.equals(com.tyxy.agent.core.Diag.DISK), cDisk);
+
+        java.util.ArrayList<String> bads = new java.util.ArrayList<String>();
+        bads.add("<result tool=\"http\" meta=\"error\">unknown host a</result>");
+        bads.add("<result tool=\"http\" meta=\"error\">connection refused b</result>");
+        bads.add("<result tool=\"http\" meta=\"error\">no network c</result>");
+        bads.add("<result tool=\"exec\" meta=\"error\">timed out 30s</result>");
+        String agg = com.tyxy.agent.core.FailGroup.agg(bads);
+        ok(r, "同类卡点聚合计数", agg.indexOf("网络不可达 ×3") >= 0, agg);
+        ok(r, "异类卡点单列", agg.indexOf("超时 ×1") < 0, agg);
+        java.util.ArrayList<String> oneBad = new java.util.ArrayList<String>();
+        oneBad.add("<result tool=\"exec\" meta=\"error\">permission denied</result>");
+        ok(r, "单次卡点不重复聚合", com.tyxy.agent.core.FailGroup.agg(oneBad).length() == 0, "");
+        ok(r, "空明细不聚合", com.tyxy.agent.core.FailGroup.agg(new java.util.ArrayList<String>()).length() == 0, "");
+        java.util.ArrayList<String> diskBads = new java.util.ArrayList<String>();
+        diskBads.add("<result tool=\"exec\" meta=\"error\">enospc: no space left on device</result>");
+        diskBads.add("<result tool=\"exec\" meta=\"error\">read-only file system</result>");
+        String diskAgg = com.tyxy.agent.core.FailGroup.agg(diskBads);
+        ok(r, "磁盘同类卡点聚合", diskAgg.indexOf("磁盘满/只读 ×2") >= 0, diskAgg);
+        String cMiss = com.tyxy.agent.core.Diag.category("<result tool=\"read\" meta=\"error\">要指定 path</result>");
+        ok(r, "归类缺参数", cMiss.equals(com.tyxy.agent.core.Diag.MISSING), cMiss);
+        String missText = com.tyxy.agent.core.Diag.text(cMiss);
+        ok(r, "缺参引导补全参数", missText.indexOf("缺关键参数") >= 0, missText);
+        String cMiss2 = com.tyxy.agent.core.Diag.category("<result tool=\"webapp\" meta=\"error\">缺少 dir= 或 url=，二选一</result>");
+        ok(r, "归类二选一缺参", cMiss2.equals(com.tyxy.agent.core.Diag.MISSING), cMiss2);
+        ok(r, "归类空值为empty", com.tyxy.agent.core.Diag.category(null).equals(com.tyxy.agent.core.Diag.EMPTY),
+                com.tyxy.agent.core.Diag.category(null));
+        ok(r, "归类空文案为空", com.tyxy.agent.core.Diag.text(null).length() == 0, "");
+
+        String a1 = com.tyxy.agent.core.Attach.onto("<result tool=\"ls\" meta=\"ok\">列表</result>", "\n<hint>看清界面</hint>");
+        ok(r, "有标签提示附着到闭合前", a1.indexOf("列表\n<hint>看清界面</hint></result>") >= 0, a1);
+        ok(r, "附着后仍单个闭合标签", a1.indexOf("</result>") == a1.lastIndexOf("</result>"), a1);
+        String a2 = com.tyxy.agent.core.Attach.onto("普通聊天文本", "补一句提醒");
+        ok(r, "无标签提示追加到尾部", a2.equals("普通聊天文本\n补一句提醒"), a2);
+        String a3 = com.tyxy.agent.core.Attach.onto("", "空结果提示");
+        ok(r, "空结果不残留前导换行", a3.equals("空结果提示"), a3);
+        String a4 = com.tyxy.agent.core.Attach.onto("<result tool=\"x\" meta=\"ok\">体</result>", "");
+        ok(r, "空提示原样返回", a4.equals("<result tool=\"x\" meta=\"ok\">体</result>"), a4);
+
+        ok(r, "meta 提取值", "ok".equals(com.tyxy.agent.core.Meta.of("<result tool=\"ls\" meta=\"ok\">x</result>")),
+                com.tyxy.agent.core.Meta.of("<result tool=\"ls\" meta=\"ok\">x</result>"));
+        ok(r, "meta 空标签返回空", com.tyxy.agent.core.Meta.of("普通文本").length() == 0, "");
+        ok(r, "meta 认 error", com.tyxy.agent.core.Meta.isBad("<result tool=\"exec\" meta=\"error\">x</result>"), "");
+        ok(r, "meta 认 denied", com.tyxy.agent.core.Meta.isBad("<result tool=\"tap\" meta=\"denied\">x</result>"), "");
+        ok(r, "meta 认 blocked", com.tyxy.agent.core.Meta.isBad("<result tool=\"x\" meta=\"blocked\">x</result>"), "");
+        ok(r, "meta 认 need-confirm", com.tyxy.agent.core.Meta.isBad("<result tool=\"x\" meta=\"need-confirm\">x</result>"), "");
+        ok(r, "meta 成功不算坏", !com.tyxy.agent.core.Meta.isBad("<result tool=\"ls\" meta=\"ok\">x</result>"), "");
+        ok(r, "meta 认成功", com.tyxy.agent.core.Meta.isOk("<result tool=\"ls\" meta=\"ok\">x</result>"), "");
+        ok(r, "meta 坏结果不算成功", !com.tyxy.agent.core.Meta.isOk("<result tool=\"exec\" meta=\"error\">x</result>"), "");
+        ok(r, "meta 空结果不算成功", !com.tyxy.agent.core.Meta.isOk("普通文本"), "");
+        ok(r, "meta 空值不抛", com.tyxy.agent.core.Meta.of(null).length() == 0
+                && !com.tyxy.agent.core.Meta.isBad(null) && !com.tyxy.agent.core.Meta.isOk(null), "");
+
+        ok(r, "大小 0 显示 B", com.tyxy.agent.core.Size.human(0).equals("0 B"), com.tyxy.agent.core.Size.human(0));
+        ok(r, "大小小于 1024 显示 B", com.tyxy.agent.core.Size.human(512).equals("512 B"), com.tyxy.agent.core.Size.human(512));
+        ok(r, "大小千档显示 KB", com.tyxy.agent.core.Size.human(2048).endsWith("KB"), com.tyxy.agent.core.Size.human(2048));
+        ok(r, "大小兆档显示 MB", com.tyxy.agent.core.Size.human(1572864).endsWith("MB"), com.tyxy.agent.core.Size.human(1572864));
+        ok(r, "大小吉档显示 GB", com.tyxy.agent.core.Size.human(1073741824L).endsWith("GB"), com.tyxy.agent.core.Size.human(1073741824L));
+        ok(r, "大小负数归零 B", com.tyxy.agent.core.Size.human(-1).equals("0 B"), com.tyxy.agent.core.Size.human(-1));
+    }
+
+    static void p11(R r, Context c) {
+        String u = "https://self-test.local/bookmark";
+        boolean before = com.tyxy.agent.core.BrowserPref.hasBook(c, u);
+        boolean add = com.tyxy.agent.core.BrowserPref.addBook(c, "自测组", "自测标题", u);
+        ok(r, "测试前无重复书签", !before, "");
+        ok(r, "书签可加入", add, "");
+        ArrayList<String[]> bs = com.tyxy.agent.core.BrowserPref.books(c);
+        boolean found = false;
+        for (String[] x : bs) {
+            if (u.equals(x[2])) {
+                found = "自测组".equals(x[0]) && "自测标题".equals(x[1]);
+            }
+        }
+        ok(r, "书签分组标题落盘", found, "");
+        com.tyxy.agent.core.BrowserPref.renameBook(c, u, "改后标题");
+        com.tyxy.agent.core.BrowserPref.setBookGroup(c, u, "改后组");
+        bs = com.tyxy.agent.core.BrowserPref.books(c);
+        boolean renamed = false;
+        for (String[] x : bs) {
+            if (u.equals(x[2])) {
+                renamed = "改后组".equals(x[0]) && "改后标题".equals(x[1]);
+            }
+        }
+        ok(r, "书签改名与移组生效", renamed, "");
+        com.tyxy.agent.core.BrowserPref.delBook(c, u);
+        ok(r, "测试书签已清理", !com.tyxy.agent.core.BrowserPref.hasBook(c, u), "");
+
+        String e0 = com.tyxy.agent.core.BrowserPref.engineKey(c);
+        String h0 = com.tyxy.agent.core.BrowserPref.home(c);
+        com.tyxy.agent.core.BrowserPref.setEngine(c, "baidu");
+        ok(r, "引擎可切换", "baidu".equals(com.tyxy.agent.core.BrowserPref.engineKey(c)), "");
+        com.tyxy.agent.core.BrowserPref.setHome(c, "https://self-test.local/");
+        ok(r, "主页可设置", com.tyxy.agent.core.BrowserPref.home(c).indexOf("self-test.local") >= 0, "");
+        com.tyxy.agent.core.BrowserPref.setEngine(c, e0);
+        com.tyxy.agent.core.BrowserPref.setHome(c, h0);
+
+        com.tyxy.agent.core.BrowserPref.setNight(c, true);
+        ok(r, "夜间偏好可写", com.tyxy.agent.core.BrowserPref.night(c), "");
+        com.tyxy.agent.core.BrowserPref.setNight(c, false);
+        ok(r, "夜间偏好可还原", !com.tyxy.agent.core.BrowserPref.night(c), "");
+
+        com.tyxy.agent.core.Resume.clear(c);
+        ok(r, "断点初始为空", com.tyxy.agent.core.Resume.read(c).length() == 0, "");
+        com.tyxy.agent.core.Resume.save(c, "自测目标：整理目录", "1. 列目录\n2. 归档", "✓ 列目录", "自测停下");
+        String rv = com.tyxy.agent.core.Resume.read(c);
+        ok(r, "断点保存含目标", rv.indexOf("自测目标：整理目录") >= 0, rv);
+        ok(r, "断点保存含已做步骤", rv.indexOf("✓ 列目录") >= 0, rv);
+        String rb = com.tyxy.agent.core.Resume.block(c);
+        ok(r, "断点注入块非空", rb.indexOf("RESUME") >= 0 && rb.indexOf("接着") >= 0, rb);
+        com.tyxy.agent.core.Resume.clear(c);
+        ok(r, "断点清空后注入块为空", com.tyxy.agent.core.Resume.block(c).length() == 0, "");
+    }
+
+    static void p12(R r) {
+        ok(r, "归类打包构建", com.tyxy.agent.core.Intent.BUILD.equals(com.tyxy.agent.core.Intent.classify("帮我把工程打包成 apk 安装包")), "");
+        ok(r, "归类文件处理", com.tyxy.agent.core.Intent.FILE.equals(com.tyxy.agent.core.Intent.classify("把这个目录里的脚本整理成 zip")), "");
+        ok(r, "归类界面操作", com.tyxy.agent.core.Intent.UI.equals(com.tyxy.agent.core.Intent.classify("打开应用列表并截图")), "");
+        ok(r, "归类查资料", com.tyxy.agent.core.Intent.SEARCH.equals(com.tyxy.agent.core.Intent.classify("搜一下今天有什么资料")), "");
+        ok(r, "归类网页浏览", com.tyxy.agent.core.Intent.WEB.equals(com.tyxy.agent.core.Intent.classify("打开 https://example.com 看看页面")), "");
+        ok(r, "归类编队多步", com.tyxy.agent.core.Intent.CREW.equals(com.tyxy.agent.core.Intent.classify("编队把这几个站都跑一遍")), "");
+        ok(r, "归类闲聊问答", com.tyxy.agent.core.Intent.CHAT.equals(com.tyxy.agent.core.Intent.classify("你好，帮我写一段文案")), "");
+
+        ok(r, "空泛动作判为模糊", com.tyxy.agent.core.Intent.ambiguity("弄一下").length() > 0, "");
+        ok(r, "指代不明判为模糊", com.tyxy.agent.core.Intent.ambiguity("它怎么样").length() > 0, "");
+        ok(r, "多候选判为模糊", com.tyxy.agent.core.Intent.ambiguity("用百度还是搜狗").length() > 0, "");
+        ok(r, "明确指令不判模糊", com.tyxy.agent.core.Intent.isClear("把 /sdcard/a.txt 复制到 /sdcard/b.txt"), "");
+        ok(r, "空指令判为模糊", com.tyxy.agent.core.Intent.ambiguity("").length() > 0, "");
+        ok(r, "归类标签非空", com.tyxy.agent.core.Intent.label(com.tyxy.agent.core.Intent.classify("随便说点")).length() > 0, "");
+        ok(r, "空值归类其他", com.tyxy.agent.core.Intent.OTHER.equals(com.tyxy.agent.core.Intent.classify(null)), "");
+        ok(r, "空值判模糊不抛", com.tyxy.agent.core.Intent.ambiguity(null).indexOf("空指令") >= 0
+                && !com.tyxy.agent.core.Intent.isClear(null), "");
+    }
+
     static void p6(R r) {
         Heal.Fix f1 = Heal.plan("stat -c %s /a/b.apk", "stat: Unknown option 'c'");
         ok(r, "stat -c 失败能给出降级", f1 != null && f1.cmd.indexOf("toybox stat") >= 0, f1 == null ? "null" : f1.cmd);
@@ -333,6 +612,11 @@ public class SelfTest {
         Run.end(Run.DONE, "");
         ok(r, "结束后不再是运行态", !Run.live(), String.valueOf(Run.phase));
         ok(r, "概览文本非空", Run.text().length() > 4, Run.text());
+        Run.goal = "把 /sdcard/a.txt 整理归档并压缩打包成 zip 放到下载目录";
+        ok(r, "目标锚点进状态行", Run.text().indexOf("把 /sdcard/a.txt") >= 0, Run.text());
+        ok(r, "目标过长截断", Run.goalShort().endsWith("…"), Run.goalShort());
+        Run.goal = "第一行\n第二行\t第三行";
+        ok(r, "目标去换行制表", Run.goalShort().indexOf('\n') < 0 && Run.goalShort().indexOf('\t') < 0, Run.goalShort());
         ok(r, "没有会话时说明书不复用", !Manual.fresh(null, "https://chat.deepseek.com/a/chat/s/x"), "");
         ok(r, "空 url 不复用", !Manual.fresh(null, ""), "");
         Manual.setReuse(null, true);

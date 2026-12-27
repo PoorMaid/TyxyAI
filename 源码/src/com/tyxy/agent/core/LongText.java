@@ -28,7 +28,7 @@ public final class LongText {
 
     public static int txtCharsNow() {
         com.tyxy.agent.site.SiteBook.P p = Agent.siteBook();
-        int m = p == null || p.max <= 0 ? 16000 : p.max;
+        int m = p == null || p.max <= 0 ? TXT_CHARS : p.max;
         int c = (int) (m * 0.55);
         if (c < 6000) {
             c = 6000;
@@ -143,7 +143,7 @@ public final class LongText {
 
     public static String chunked(Agent a, String text, boolean manual) {
         com.tyxy.agent.site.SiteBook.P pb = Agent.siteBook();
-        int cap = pb == null || pb.max <= 0 ? 16000 : pb.max;
+        int cap = pb == null || pb.max <= 0 ? TXT_CHARS : pb.max;
         int step = (int) (cap * 0.3);
         if (step < 3000) {
             step = 3000;

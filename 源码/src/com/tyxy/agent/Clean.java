@@ -109,7 +109,7 @@ public class Clean {
         t += dirSize(new File(c.getFilesDir(), "evt"));
         t += dirSize(new File(c.getFilesDir(), "task"));
         t += dirSize(c.getCacheDir());
-        return (t / 1024 / 1024) + "MB";
+        return com.tyxy.agent.core.Size.human(t);
     }
 
     static long dirSize(File d) {

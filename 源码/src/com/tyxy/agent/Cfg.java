@@ -27,6 +27,7 @@ public class Cfg {
     public int apiWaitMs = 12000;
     public String notes = "";
     public String home = "";
+    public int ctxBudget = Ctx.budget;
 
     public static SharedPreferences p(Context c) {
         return c.getSharedPreferences("cfg", Context.MODE_PRIVATE);
@@ -53,6 +54,15 @@ public class Cfg {
         s.chatUrl = sp.getString("chatUrl", "");
         s.appChat = sp.getString("appChat", "");
         s.home = sp.getString("home", "");
+        int cb = sp.getInt("ctxBudget", Ctx.budget);
+        if (cb < Ctx.MIN_BUDGET) {
+            cb = Ctx.MIN_BUDGET;
+        }
+        if (cb > Ctx.MAX_BUDGET) {
+            cb = Ctx.MAX_BUDGET;
+        }
+        s.ctxBudget = cb;
+        Ctx.budget = cb;
         return s;
     }
 
@@ -398,6 +408,7 @@ public class Cfg {
                 .putString("chatUrl", chatUrl)
                 .putString("appChat", appChat)
                 .putString("home", home)
+                .putInt("ctxBudget", Ctx.budget)
                 .apply();
     }
 }

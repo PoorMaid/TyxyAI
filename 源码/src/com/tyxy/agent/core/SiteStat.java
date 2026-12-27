@@ -88,7 +88,6 @@ public final class SiteStat {
         b.append(SiteBook.brief(cur)).append("\n\n");
         b.append(Session.show(a)).append("\n\n");
         b.append(line(a)).append("\n\n");
-        String t = SiteBook.of(cur).key;
         String tech = Agent.unquote(a.readJs("(function(){try{return String(Tyxy&&Tyxy.tech?Tyxy.tech():'')}catch(e){return ''}})()", 5000));
         if (tech == null || tech.length() == 0) {
             b.append("技术面：读不到（脚本还没挂上或页面还没渲染完）\n");

@@ -747,7 +747,6 @@ public final class ScriptPool {
         }
         int ok = 0;
         int skip = 0;
-        StringBuilder skipNames = new StringBuilder();
         for (int i = 0; i < ids.size(); i++) {
             String id = ids.get(i);
             if (id == null || id.trim().length() == 0) {
@@ -1330,7 +1329,6 @@ public final class ScriptPool {
             }
         }
         try {
-            JSONObject o = bindObj(c);
             for (int i = 0; i < out.size(); i++) {
                 out.get(i).bound = boundHosts(c, out.get(i).id).size();
             }

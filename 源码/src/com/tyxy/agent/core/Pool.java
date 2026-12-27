@@ -6,7 +6,6 @@ import android.os.Looper;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -40,7 +39,11 @@ public final class Pool {
             factory("tyxy-bg-"),
             new ThreadPoolExecutor.CallerRunsPolicy());
 
-    private static final ExecutorService SERIAL = Executors.newSingleThreadExecutor(factory("tyxy-serial-"));
+    private static final ExecutorService SERIAL = new ThreadPoolExecutor(
+            1, 1, 0L, TimeUnit.MILLISECONDS,
+            new LinkedBlockingQueue<Runnable>(64),
+            factory("tyxy-serial-"),
+            new ThreadPoolExecutor.CallerRunsPolicy());
 
     private static final Handler UI = new Handler(Looper.getMainLooper());
 

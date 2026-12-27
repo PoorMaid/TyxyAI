@@ -310,10 +310,13 @@ public class AppsActivity extends Activity {
                         final List<App> r = scan();
                         ui.post(new Runnable() {
                             public void run() {
-                                loading = false;
-                                ALL = r;
-                                if (!isFinishing() && !isDestroyed()) {
-                                    fill();
+                                try {
+                                    loading = false;
+                                    ALL = r;
+                                    if (!isFinishing() && !isDestroyed()) {
+                                        fill();
+                                    }
+                                } catch (Throwable t) {
                                 }
                             }
                         });
@@ -354,7 +357,10 @@ public class AppsActivity extends Activity {
         if (to < list.size()) {
             ui.post(new Runnable() {
                 public void run() {
-                    renderChunk(list, to, g);
+                    try {
+                        renderChunk(list, to, g);
+                    } catch (Throwable t) {
+                    }
                 }
             });
         }
@@ -386,13 +392,16 @@ public class AppsActivity extends Activity {
                     final Drawable fd = d;
                     ui.post(new Runnable() {
                         public void run() {
-                            if (g != gen) {
-                                return;
-                            }
-                            ImageView iv = holders.get(a);
-                            if (iv != null) {
-                                iv.setImageDrawable(fd);
-                                iv.setAlpha(a.enabled ? 1f : 0.45f);
+                            try {
+                                if (g != gen) {
+                                    return;
+                                }
+                                ImageView iv = holders.get(a);
+                                if (iv != null) {
+                                    iv.setImageDrawable(fd);
+                                    iv.setAlpha(a.enabled ? 1f : 0.45f);
+                                }
+                            } catch (Throwable t) {
                             }
                         }
                     });
@@ -849,13 +858,16 @@ public class AppsActivity extends Activity {
                 } catch (Throwable t) {
                     a.size = 0;
                 }
-                a.sizeText = a.size > 0 ? (a.size >= 1048576L ? (a.size / 1048576L) + " MB" : (a.size / 1024L) + " KB") : "—";
+                a.sizeText = a.size > 0 ? com.tyxy.agent.core.Size.human(a.size) : "—";
                 out.add(a);
                 if (out.size() % 16 == 0) {
                     final List<App> snap = new ArrayList<App>(out);
                     ui.post(new Runnable() {
                         public void run() {
-                            appendBatch(snap);
+                            try {
+                                appendBatch(snap);
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                 }

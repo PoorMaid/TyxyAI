@@ -3,7 +3,6 @@ package com.tyxy.agent;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.InputStreamReader;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.zip.ZipEntry;
@@ -353,14 +352,7 @@ public class FilePrep {
 
     public static String sizeText(String path) {
         try {
-            long n = new File(path).length();
-            if (n < 1024) {
-                return n + "B";
-            }
-            if (n < 1024 * 1024) {
-                return (n / 1024) + "KB";
-            }
-            return (n / 1024 / 1024) + "MB";
+            return com.tyxy.agent.core.Size.human(new File(path).length());
         } catch (Throwable t) {
             return "?";
         }

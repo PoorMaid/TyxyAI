@@ -1,11 +1,9 @@
 package com.tyxy.agent;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -20,6 +18,9 @@ public class Style {
     public static final int TXT = 0xFFE6F0F3;
     public static final int SUB = 0xFF8FA6B2;
     public static final int LINE = 0x223DDC97;
+    public static final int OK = 0xFF3DDC97;
+    public static final int ERR = 0xFFF0736A;
+    public static final int LOADING = 0xFF7FB6C9;
 
     public static int dp(Context c, float v) {
         return (int) (v * c.getResources().getDisplayMetrics().density + 0.5f);

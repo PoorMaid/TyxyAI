@@ -52,31 +52,34 @@ public class ChatStore {
                 writer = new Thread(new Runnable() {
                     public void run() {
                         while (true) {
-                            java.util.LinkedHashMap<String, StringBuilder> bag = new java.util.LinkedHashMap<String, StringBuilder>();
-                            synchronized (QUEUE) {
-                                if (QUEUE.isEmpty()) {
-                                    writer = null;
-                                    return;
-                                }
-                                int n0 = 0;
-                                while (!QUEUE.isEmpty() && n0 < 60) {
-                                    String one = QUEUE.remove(0);
-                                    int p = one.indexOf('\u0001');
-                                    String kk = p < 0 ? "" : one.substring(0, p);
-                                    String body = p < 0 ? one : one.substring(p + 1);
-                                    StringBuilder b = bag.get(kk);
-                                    if (b == null) {
-                                        b = new StringBuilder();
-                                        bag.put(kk, b);
+                            try {
+                                java.util.LinkedHashMap<String, StringBuilder> bag = new java.util.LinkedHashMap<String, StringBuilder>();
+                                synchronized (QUEUE) {
+                                    if (QUEUE.isEmpty()) {
+                                        writer = null;
+                                        return;
                                     }
-                                    b.append(body).append('\n');
-                                    n0++;
+                                    int n0 = 0;
+                                    while (!QUEUE.isEmpty() && n0 < 60) {
+                                        String one = QUEUE.remove(0);
+                                        int p = one.indexOf('\u0001');
+                                        String kk = p < 0 ? "" : one.substring(0, p);
+                                        String body = p < 0 ? one : one.substring(p + 1);
+                                        StringBuilder b = bag.get(kk);
+                                        if (b == null) {
+                                            b = new StringBuilder();
+                                            bag.put(kk, b);
+                                        }
+                                        b.append(body).append('\n');
+                                        n0++;
+                                    }
                                 }
-                            }
-                            java.util.Iterator<String> it = bag.keySet().iterator();
-                            while (it.hasNext()) {
-                                String kk = it.next();
-                                writeBatch(app, kk, bag.get(kk).toString());
+                                java.util.Iterator<String> it = bag.keySet().iterator();
+                                while (it.hasNext()) {
+                                    String kk = it.next();
+                                    writeBatch(app, kk, bag.get(kk).toString());
+                                }
+                            } catch (Throwable t) {
                             }
                         }
                     }

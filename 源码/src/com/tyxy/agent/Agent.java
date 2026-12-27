@@ -94,7 +94,8 @@ public class Agent {
                     + "4. Done => plain Chinese, no tags: what changed, where it is, what is still unknown. Do not reopen a finished task.\n"
                     + "5. Destructive steps (delete/format/uninstall/clear data): say the consequence in Chinese first, then the tag.\n"
                     + "6. Blocked => ask exactly one concrete question or switch to a fallback tool; never an open-ended 怎么办. If the answer is one of a few choices, ask with buttons: <ask opts=\"A|B|C\">question</ask> (max 10 short items; the user may tap an option, type their own answer, or skip blank — an empty reply means do not re-ask).\n"
-                    + "7. Never complain. No \"you failed again\" / \"it does not work\" / \"sorry\" paragraphs: the failure is already one fact in <result>, so the next message must be a different action.\n\n"
+                    + "7. Read the task before acting: if it lacks the target object, lacks a path/file name, points at several candidates without saying which, or uses a vague verb with no goal, proactively ask first with <ask opts=\"…\">…</ask> — do not wait until you get stuck, and do not guess a choice. A clear instruction that already names its object, path or target must NOT be interrupted to re-ask. If the user skips the question, take the safest reversible step and continue.\n"
+                    + "8. Never complain. No \"you failed again\" / \"it does not work\" / \"sorry\" paragraphs: the failure is already one fact in <result>, so the next message must be a different action.\n\n"
                     + "## TOOLS\n"
                     + "The full manual lives in the app, not in this prompt. Call <help/> for the topic index and <help topic=\"tools\"/> for one-line syntax of every tag when you are not certain. <help search=\"kw\"/> searches. Never conclude \"this app cannot do X\" from one empty or denied answer.\n"
                     + "Exact forms for the four that cost people the most time:\n"
@@ -152,7 +153,7 @@ public class Agent {
                     + "## LOOP\n"
                     + "1 tag, then read <result>, then the next step. 3+ steps: write <plan>1. …</plan> once. meta=error means change approach, never the same call four times; a <hint> in the body is the app's diagnosis, follow it. One short Chinese sentence of intent is fine; no long prose, never restate tool output.\n"
                     + "Stuck for two steps in a row? <doctor fix=\"1\"/> once: it checks the whole chain, fixes by itself what can be fixed (MCP login with the saved password, reconnect dead MCP servers, reload a page that lost its script) and says what it did. Do that before guessing again.\n"
-                    + "When the user must pick between a few options, ask with buttons instead of making them type: <ask opts=\"A|B|C\">question</ask> (max 10 short items; they may also type freely or skip blank).\n"
+                    + "When the user must pick between a few options, ask with buttons instead of making them type: <ask opts=\"A|B|C\">question</ask> (max 10 short items; they may also type freely or skip blank). If the task misses its object, path or target, or has several candidates without saying which, ask proactively before acting — don't wait until stuck and don't guess; a clear instruction that already names its target must not be re-asked.\n"
                     + "Never complain. No 'you failed again' / 'it does not work' / 'sorry' lines, no apologizing paragraphs: a failure is one fact already written in <result>, so your next message is a different action, not a lament.\n\n"
                     + "## HTTP IS <http>\n"
                     + "Anything over HTTP/HTTPS goes through <http>, never curl/wget: <http url=\"http://127.0.0.1:47830/call\" method=\"POST\" password=\"口令\">{json}</http>. It tries /login?p= and form/JSON login itself and keeps the cookie for later calls. A self-hosted service usually accepts only its own cookie, not Authorization: Bearer. Do not burn steps on header guessing: <http jar=\"1\"/> shows what you hold, <http heads=\"1\"/> shows the real status line, <http password=\"…\"/> re-logs in.\n\n"
@@ -294,6 +295,7 @@ public class Agent {
 
     public void startWith(String first) {
         pendingFirst = first;
+        com.tyxy.agent.core.Resume.clear(UI);
         start();
     }
 
@@ -329,6 +331,7 @@ public class Agent {
         steps.clear();
         Evt.add("state", "start 代理");
         Run.begin();
+        Run.goal = pendingFirst == null ? "" : pendingFirst;
         status("代理运行中");
         if (cfg.keepAlive) {
             KeepService.start(UI);
@@ -346,7 +349,8 @@ public class Agent {
             Env.refresh(UI);
         }
         String mem = Memo.promptBlock(UI);
-        final String fullHead = prompt() + mem + (eb.length() > 0 ? "\n" + eb : "")
+        String res = com.tyxy.agent.core.Resume.block(UI);
+        final String fullHead = prompt() + mem + res + (eb.length() > 0 ? "\n" + eb : "")
                 + ((cfg != null && cfg.notes != null && cfg.notes.trim().length() > 0) ? "\n【我的规矩，长期有效】" + cfg.notes.trim() : "");
         String stable = (Manual.fullPrompt(UI) ? PROMPT : PROMPT_SHORT) + "\u0001" + mem.trim() + "\u0001"
                 + (cfg != null && cfg.notes != null ? cfg.notes.trim() : "");
@@ -366,7 +370,7 @@ public class Agent {
             } catch (Throwable t) {
             }
             head = "【说明书上面已经给过，规则不变，照旧用工具标签】\n"
-                    + mem + (eb.length() > 0 ? "\n" + eb : "")
+                    + mem + res + (eb.length() > 0 ? "\n" + eb : "")
                     + (notes.length() > 0 ? "\n【我的规矩】" + notes : "")
                     + (mt.length() > 0 ? "\n## EXTERNAL MCP TOOLS (unchanged)\n" + mt + "\n" : "")
                     + "\n忘了某个标签怎么写就用 <help/> 看目录或 <help topic=\"rules\"/> 取细则，别猜。\n"
@@ -512,6 +516,7 @@ public class Agent {
         com.tyxy.agent.core.Tasks.stop("page-health");
         Run.end(Run.STOP, why);
         Task.get().finish(false, why);
+        saveResume(why);
         Evt.add("state", "stop " + why);
         if (UI != null) {
             UI.chatAdd("系统", "代理已停：" + why + "。点「开始代理」或「接手」可继续。");
@@ -769,33 +774,36 @@ public class Agent {
                     } catch (Throwable t) {
                         return;
                     }
-                    if (!running) {
-                        watchdog = null;
-                        return;
-                    }
-                    tick++;
-                    if (!busy) {
-                        try {
-                            js("window.Tyxy&&window.Tyxy.scanNow&&window.Tyxy.scanNow()");
-                        } catch (Throwable t) {
+                    try {
+                        if (!running) {
+                            watchdog = null;
+                            return;
                         }
-                        if (tick % 4 == 0 && !typing && lastSentText.length() >= 12) {
-                            sweepDraft(lastSentText);
+                        tick++;
+                        if (!busy) {
+                            try {
+                                js("window.Tyxy&&window.Tyxy.scanNow&&window.Tyxy.scanNow()");
+                            } catch (Throwable t) {
+                            }
+                            if (tick % 4 == 0 && !typing && lastSentText.length() >= 12) {
+                                sweepDraft(lastSentText);
+                            }
                         }
-                    }
-                    if (tick % 3 == 0 && !busy && !Rate.pausing() && Run.thinking()) {
-                        long idle = System.currentTimeMillis() - lastReplyAt;
-                        if (idle > 55000) {
-                            long now = System.currentTimeMillis();
-                            if (now - rescueAt > 35000) {
-                                rescueAt = now;
-                                log("等回复卡了 " + (idle / 1000) + " 秒，自动救一次");
-                                try {
-                                    js("window.Tyxy&&window.Tyxy.rescue&&window.Tyxy.rescue()");
-                                } catch (Throwable t) {
+                        if (tick % 3 == 0 && !busy && !Rate.pausing() && Run.thinking()) {
+                            long idle = System.currentTimeMillis() - lastReplyAt;
+                            if (idle > 55000) {
+                                long now = System.currentTimeMillis();
+                                if (now - rescueAt > 35000) {
+                                    rescueAt = now;
+                                    log("等回复卡了 " + (idle / 1000) + " 秒，自动救一次");
+                                    try {
+                                        js("window.Tyxy&&window.Tyxy.rescue&&window.Tyxy.rescue()");
+                                    } catch (Throwable t) {
+                                    }
                                 }
                             }
                         }
+                    } catch (Throwable t) {
                     }
                 }
             }
@@ -969,9 +977,6 @@ public class Agent {
         return sendBlock(text, false);
     }
 
-    static final int LONG_AT = 12000;
-    static final int TXT_CHARS = 16000;
-    static final int TXT_FILES = 8;
     static final int RECOVER_RESEND_MAX = 1;
     int recoverResend = 0;
     int refreshResend = 0;
@@ -1281,8 +1286,15 @@ public class Agent {
 
     public boolean sendBlock(String text, boolean manual) {
         pendSave(text);
+        try {
+            Run.intent = com.tyxy.agent.core.Intent.label(com.tyxy.agent.core.Intent.classify(text));
+            String amb = com.tyxy.agent.core.Intent.ambiguity(text);
+            if (amb.length() > 0) {
+                log("意图=" + Run.intent + "；模糊信号：" + amb);
+            }
+        } catch (Throwable t0) {
+        }
         synchronized (sendLock) {
-            final String msg = text;
             try {
                 long tStart = System.currentTimeMillis();
                 anchorSave();
@@ -1391,7 +1403,10 @@ public class Agent {
                 final String js = "window.__tyxyAck=null;(window.Tyxy&&window.Tyxy.sendResult?window.Tyxy.sendResult(" + JSONObject.quote(text) + "):0)";
                 WV.post(new Runnable() {
                     public void run() {
-                        WV.evaluateJavascript("window.__tyxyAck=null;" + js, null);
+                        try {
+                            WV.evaluateJavascript("window.__tyxyAck=null;" + js, null);
+                        } catch (Throwable t) {
+                        }
                     }
                 });
                 String ack = null;
@@ -1448,7 +1463,10 @@ public class Agent {
                         if (waitLive(5000)) {
                             WV.post(new Runnable() {
                                 public void run() {
-                                    WV.evaluateJavascript("window.__tyxyAck=null;" + js, null);
+                                    try {
+                                        WV.evaluateJavascript("window.__tyxyAck=null;" + js, null);
+                                    } catch (Throwable t) {
+                                    }
                                 }
                             });
                             Thread.sleep(1600);
@@ -1502,7 +1520,10 @@ public class Agent {
                     Rate.nap(500);
                     WV.post(new Runnable() {
                         public void run() {
-                            WV.evaluateJavascript("window.__tyxyAck=null;" + js, null);
+                            try {
+                                WV.evaluateJavascript("window.__tyxyAck=null;" + js, null);
+                            } catch (Throwable t) {
+                            }
                         }
                     });
                     Thread.sleep(1600);
@@ -1518,7 +1539,10 @@ public class Agent {
                         Rate.nap(900);
                         WV.post(new Runnable() {
                             public void run() {
-                                WV.evaluateJavascript("window.__tyxyAck=null;" + js, null);
+                                try {
+                                    WV.evaluateJavascript("window.__tyxyAck=null;" + js, null);
+                                } catch (Throwable t) {
+                                }
                             }
                         });
                         Thread.sleep(1800);
@@ -2037,17 +2061,26 @@ public class Agent {
                         int okN = 0;
                         int badN = 0;
                         long total = 0;
+                        String firstBad = "";
+                        ArrayList<String> badDetails = new ArrayList<String>();
                         for (int i = 0; i < sn.size(); i++) {
                             Step ss = sn.get(i);
                             if (ss.ok) {
                                 okN++;
                             } else {
                                 badN++;
+                                badDetails.add(ss.detail);
+                                if (firstBad.length() == 0) {
+                                    firstBad = ss.desc;
+                                }
                             }
                             total += ss.ms;
                         }
-                        String rep = "这轮跑了 " + sn.size() + " 步：成功 " + okN + "，失败 " + badN
-                                + "，工具耗时 " + (total / 1000) + " 秒";
+                        String rep = com.tyxy.agent.core.FinishReport.report(sn.size(), okN, badN, total, firstBad);
+                        String group = com.tyxy.agent.core.FailGroup.agg(badDetails);
+                        if (group.length() > 0) {
+                            rep = rep + "\n" + group;
+                        }
                         log(rep);
                         if (UI != null) {
                             UI.chatAdd("系统", rep);
@@ -2067,6 +2100,7 @@ public class Agent {
                         Memo.autoLog(UI, sm.toString());
                         log("已把这次收尾写进记忆（下次开始自动带上）");
                         Hist.add(UI, "done", "AI 收工", new ArrayList<Step>(sn), last);
+                        com.tyxy.agent.core.Resume.clear(UI);
                     }
                 } catch (Throwable t) {
                 }
@@ -2196,6 +2230,7 @@ public class Agent {
         Run.end(Run.FAIL, "程序内部出错");
         status("内部出错，已停下");
         Task.get().finish(false, "内部出错 " + m);
+        saveResume("程序内部出错：" + m);
         try {
             TaskStore.save(UI, "内部出错：" + m, true);
         } catch (Throwable t2) {
@@ -2409,7 +2444,7 @@ public class Agent {
                 }
                 HitMem.mark(UI, Ui.pkg(), lbl, sigBefore.length() > 0 && !sigBefore.equals(sig1));
                 if (sigBefore.length() > 0 && sigBefore.equals(sig1) && Tools.metaOk(res)) {
-                    res = res.replace("</result>", "\n（界面 750ms 内没有变化，这一步可能没生效；先 <ui/> 看看当前元素再换招）</result>");
+                    res = com.tyxy.agent.core.Attach.onto(res, "\n（界面 750ms 内没有变化，这一步可能没生效；先 <ui/> 看看当前元素再换招）");
                 }
             } catch (Throwable t) {
             }
@@ -2438,6 +2473,7 @@ public class Agent {
             res = (res == null ? "" : res) + "\n<hint>已经第 " + Task.get().steps + " 步，超过这轮预算 "
                     + Task.get().budget + " 步。别再硬推：把现在做到哪、卡在哪写清楚交回用户，或者用 <ask> 问一句。</hint>";
         }
+        res = com.tyxy.agent.core.ResultSum.compress(res);
         res = Ctx.fit(res);
         st.detail = res;
         st.ok = st.ok && !Tools.metaBad(res);
@@ -2449,9 +2485,9 @@ public class Agent {
                 failToolN = 1;
             }
             if (failToolN >= 3 && res != null && res.contains("</result>")) {
-                res = res.replace("</result>", "\n<hint>同一个工具（" + c.name + "）已经连续失败 " + failToolN
+                res = com.tyxy.agent.core.Attach.onto(res, "\n<hint>同一个工具（" + c.name + "）已经连续失败 " + failToolN
                         + " 次。别再照原样重试：先 <ui/> 或 <shot/> 看清现在到底是什么界面，再换一个工具或换一种写法；"
-                        + "要是判断不了，用 <ask> 问用户一句话。</hint></result>");
+                        + "要是判断不了，用 <ask> 问用户一句话。</hint>");
             }
         } else if (c.name.equals(failTool)) {
             failToolN = 0;
@@ -2472,10 +2508,10 @@ public class Agent {
                 String r2 = Tools.run(c2);
                 boolean ok2 = r2 != null && !Tools.metaBad(r2);
                 if (ok2) {
-                    res = r2.replace("</result>", "\n<healed>上面这条是自动降级重试的结果：" + hf.why + "</healed></result>");
+                    res = com.tyxy.agent.core.Attach.onto(r2, "\n<healed>上面这条是自动降级重试的结果：" + hf.why + "</healed>");
                     st.ok = true;
                 } else {
-                    res = res.replace("</result>", "\n<heal>已自动试过降级写法（" + hf.why + "），也失败了，别再重复原写法。</heal></result>");
+                    res = com.tyxy.agent.core.Attach.onto(res, "\n<heal>已自动试过降级写法（" + hf.why + "），也失败了，别再重复原写法。</heal>");
                 }
                 st.detail = res;
             }
@@ -2483,13 +2519,13 @@ public class Agent {
         if (!st.ok && mutating) {
             String alt = "\n<hint>界面动作没生效。别用同样坐标重发：先 <ui/> 看元素，用 <tap index=\"n\"/>、<tap text=\"…\"/> 或 <scrollto text=\"…\"/> 点；"
                     + "要更准的图用 <shot grid=\"200\"/>（图上标好了真实坐标数字）。</hint>";
-            res = res.replace("</result>", alt + "</result>");
+            res = com.tyxy.agent.core.Attach.onto(res, alt);
             st.detail = res;
         }
         if (!st.ok) {
             String hn = diagnose(res);
             if (hn.length() > 0 && !res.contains("<hint>")) {
-                res = res.replace("</result>", "\n<hint>" + hn + "</hint></result>");
+                res = com.tyxy.agent.core.Attach.onto(res, "\n<hint>" + hn + "</hint>");
                 st.detail = res;
             }
         }
@@ -2499,32 +2535,7 @@ public class Agent {
     }
 
     String diagnose(String res) {
-        String r = res == null ? "" : res.toLowerCase();
-        if (r.indexOf("permission denied") >= 0 || r.indexOf("eacces") >= 0 || r.indexOf("not permitted") >= 0) {
-            return "权限不够。先 <auth/> 走 Shizuku/Dhizuku/root；普通权限下 /data/app 这类目录读不了是正常的，不要原地重试第三条命令。";
-        }
-        if (r.indexOf("permission denial") >= 0 || r.indexOf("securityexception") >= 0 || r.indexOf("requires permission") >= 0) {
-            return "系统层拒绝了这个动作。这个能力可能需要 root，或者需要用户在系统设置里手工授权。先 <ask> 问用户，别硬试。";
-        }
-        if (r.indexOf("no such file") >= 0 || r.indexOf("not found") >= 0 || r.indexOf("can't find") >= 0 || r.indexOf("cannot find") >= 0) {
-            return "路径或命令不存在。先 <ls> 看真实名字，别猜；命令试试绝对路径 /system/bin/<名> 或 toybox <名>。";
-        }
-        if (r.indexOf("unknown option") >= 0 || r.indexOf("invalid option") >= 0 || r.indexOf("unrecognized") >= 0 || r.indexOf("bad argument") >= 0) {
-            return "这台机器的 toybox 不认这个参数。换成最朴素的写法，或 <exec> toybox <cmd> --help 先看它支持什么。";
-        }
-        if (r.indexOf("timed out") >= 0 || r.indexOf("timeout") >= 0) {
-            return "超时了。命令太重（遍历全盘、长循环最常见）。改成范围更小的写法，或者用 dumpsys diskstats 这类原生统计命令。";
-        }
-        if (r.indexOf("denied") >= 0) {
-            return "被拒绝了。检查参数，或者换个不需要权限的做法。";
-        }
-        if (r.indexOf("meta=\"error") >= 0) {
-            return "工具报错了。核对参数名有没有写对（对照说明书里的标签格式），别改一个字就重发。";
-        }
-        if (r.trim().length() == 0) {
-            return "工具没返回任何内容。参数可能缺项，或者这一步其实没执行到。";
-        }
-        return "";
+        return com.tyxy.agent.core.Diag.classify(res);
     }
 
     void loop(ArrayList<Tools.Call> calls) {
@@ -2620,7 +2631,7 @@ public class Agent {
                 try {
                     String tail = "\n[提醒：这次一次发了 " + batch.size() + " 个标签，第 "
                             + (i + 1) + " 个（" + c.name + "）失败，剩下的没执行。先 <ui/> 看当前界面，再决定下一步，别连着点。]";
-                    sendWithRetry(st.detail.replace("</result>", tail + "</result>"));
+                    sendWithRetry(com.tyxy.agent.core.Attach.onto(st.detail, tail));
                 } catch (Throwable t) {
                 }
                 return;
@@ -2642,9 +2653,18 @@ public class Agent {
             if (step % 8 == 0 && UI != null) {
                 String goal = TaskStore.read(UI)[1];
                 if (goal.length() > 0) {
-                    String g = goal.length() > 90 ? goal.substring(0, 90) + "…" : goal;
-                    res = res.replace("</result>", "\n[锚点：目标是「" + g + "」，现在第 " + step
-                            + " 步。如果已经绕远了，先回到目标；计划乱了就用 <plan> 重写一遍。]</result>");
+                    ArrayList<Step> rs = snapshot();
+                    int okN = 0;
+                    int badN = 0;
+                    for (int qi = 0; qi < rs.size(); qi++) {
+                        if (rs.get(qi).ok) {
+                            okN++;
+                        } else {
+                            badN++;
+                        }
+                    }
+                    String rv = com.tyxy.agent.core.Review.anchor(goal, step, okN, badN);
+                    res = com.tyxy.agent.core.Attach.onto(res, "\n" + rv);
                 }
             }
             if (i == 0 && Tools.unknown.size() > 0) {
@@ -2657,8 +2677,8 @@ public class Agent {
                 }
                 log("AI 用了不存在的标签：" + ub);
                 Evt.add("guard", "未知标签 " + ub);
-                res = res.replace("</result>", "\n[提醒：你写的 " + ub + " 不是能执行的工具，这部分我没做。"
-                        + "用 <help/> 看现有标签，或换成本机支持的那些重发。]</result>");
+                res = com.tyxy.agent.core.Attach.onto(res, "\n[提醒：你写的 " + ub + " 不是能执行的工具，这部分我没做。"
+                        + "用 <help/> 看现有标签，或换成本机支持的那些重发。]");
             }
             if (i == 0 && !rest.isEmpty()) {
                 StringBuilder left = new StringBuilder();
@@ -2666,9 +2686,9 @@ public class Agent {
                     if (q > 0) left.append('、');
                     left.append(Tools.describe(rest.get(q)));
                 }
-                res = res.replace("</result>", "\n[提醒：这批后面还有 " + rest.size()
+                res = com.tyxy.agent.core.Attach.onto(res, "\n[提醒：这批后面还有 " + rest.size()
                         + " 个动作会自动接着执行，不会丢：" + left
-                        + "。以后尽量一次一到两个标签，便于逐条核对结果。]</result>");
+                        + "。以后尽量一次一到两个标签，便于逐条核对结果。]");
             }
             String esig = loopSig(c).replaceAll("\\s+", "");
             if (esig.equals(lastSig) && !st.ok) {
@@ -2685,40 +2705,40 @@ public class Agent {
                 failRun++;
             }
             if (failRun == 3) {
-                res = res.replace("</result>", "\n[提醒] 这一段已经连着 3 次没成。别再换同一种写法重试，按顺序试出路：\n"
+                res = com.tyxy.agent.core.Attach.onto(res, "\n[提醒] 这一段已经连着 3 次没成。别再换同一种写法重试，按顺序试出路：\n"
                         + "1) 换通道：去掉 via 让它自己挑，或 <priv/> 看哪条真能用；\n"
                         + "2) 换工具：命令行能做的多半有专用标签（<http>/<json>/<read>/<ui>/<tap>/<panel>）；\n"
                         + "3) 先诊断：<panel do=\"sendcheck\"/> 看发送链路，<panel do=\"selftest\"/> 看逻辑层，<web/> 看页面状态；\n"
                         + "4) 问用户一句：<ask>…</ask> 拿人手上的信息，比继续猜省事；\n"
-                        + "5) 真的做不了就一句中文说清卡在哪、还差什么，不要反复抱怨同一件事。]</result>");
+                        + "5) 真的做不了就一句中文说清卡在哪、还差什么，不要反复抱怨同一件事。]");
             }
             if (failRun == 6) {
-                res = res.replace("</result>", "\n[提醒] 已经连败 6 次，说明现在这条路根本走不通。下一步必须换东西：\n"
+                res = com.tyxy.agent.core.Attach.onto(res, "\n[提醒] 已经连败 6 次，说明现在这条路根本走不通。下一步必须换东西：\n"
                         + "换通道（去掉 via）、换工具（同一个目的有别的标签能做）、或换信息来源（别在猜，先读真数据）。\n"
-                        + "再发同一种写法，结果不会变。]</result>");
+                        + "再发同一种写法，结果不会变。]");
                 Evt.add("guard", "连败 6 次，要求换方向");
             }
             if (failRun >= 10) {
                 hardStop = true;
-                res = res.replace("</result>", "\n[提醒] 已经连败 " + failRun + " 次，我这边先停手了。"
-                        + "别再发新的工具标签，用一句中文把卡在哪、试过什么、还差什么讲清楚。]</result>");
+                res = com.tyxy.agent.core.Attach.onto(res, "\n[提醒] 已经连败 " + failRun + " 次，我这边先停手了。"
+                        + "别再发新的工具标签，用一句中文把卡在哪、试过什么、还差什么讲清楚。]");
                 Evt.add("guard", "连败 " + failRun + " 次，自动停下");
             }
             if (failRun > 3 && failRun % 5 == 0) {
-                res = res.replace("</result>", "\n[提醒] 已经连败 " + failRun + " 次了，方向不对。停下来：用一句中文告诉用户卡在哪，或 <ask> 问一个具体问题。]</result>");
+                res = com.tyxy.agent.core.Attach.onto(res, "\n[提醒] 已经连败 " + failRun + " 次了，方向不对。停下来：用一句中文告诉用户卡在哪，或 <ask> 问一个具体问题。]");
             }
             if (sigBad == 2) {
-                res = res.replace("</result>", "\n[提醒] 这条命令你已经连着发了 " + (sigBad + 1)
+                res = com.tyxy.agent.core.Attach.onto(res, "\n[提醒] 这条命令你已经连着发了 " + (sigBad + 1)
                         + " 次，都没成，再发同样的还是这个结果。换一条：改参数、换通道（去掉 via 让它自己挑）、"
                         + "或者干脆换工具（<http> 拿返回 / <read> 看文件 / <ui> 看界面）。"
-                        + "通道本身不通的话，先在设置里看通道状态，别在这条命令上磨。]</result>");
+                        + "通道本身不通的话，先在设置里看通道状态，别在这条命令上磨。]");
                 Evt.add("guard", "同一条命令连续失败 " + (sigBad + 1) + " 次");
             }
             if (i == 0 && Tools.dsmlUsed) {
                 Tools.dsmlUsed = false;
-                res = res.replace("</result>", "\n[提醒] 刚才那段是网页端的原生调用格式（DSML / invoke / parameter），我给它翻成了本 App 的标签并执行了，"
+                res = com.tyxy.agent.core.Attach.onto(res, "\n[提醒] 刚才那段是网页端的原生调用格式（DSML / invoke / parameter），我给它翻成了本 App 的标签并执行了，"
                         + "但属性值里的引号、换行很容易在翻译中丢。以后直接写 ASCII 尖括号：<工具名 属性=\"值\">正文</工具名>，"
-                        + "不要用 invoke / parameter 那套。]</result>");
+                        + "不要用 invoke / parameter 那套。]");
             }
             Tools.batchNo = 0;
             Tools.batchTotal = 0;
@@ -2882,6 +2902,30 @@ public class Agent {
     public ArrayList<Step> snapshot() {
         synchronized (steps) {
             return new ArrayList<Step>(steps);
+        }
+    }
+
+    private String resumeStepText() {
+        ArrayList<Step> ls = snapshot();
+        StringBuilder b = new StringBuilder();
+        int from = Math.max(0, ls.size() - 8);
+        for (int i = from; i < ls.size(); i++) {
+            Step st = ls.get(i);
+            String d = st.desc == null ? "" : st.desc.trim();
+            if (d.length() == 0) {
+                d = st.tool == null ? "" : st.tool;
+            }
+            b.append(st.ok ? "✓ " : "✗ ").append(d).append('\n');
+        }
+        return b.toString().trim();
+    }
+
+    void saveResume(String why) {
+        try {
+            String goal = pendingFirst != null && pendingFirst.length() > 0 ? pendingFirst : lastSentText;
+            String plan = UI == null ? "" : TaskStore.plan(UI);
+            com.tyxy.agent.core.Resume.save(UI, goal, plan, resumeStepText(), why);
+        } catch (Throwable t) {
         }
     }
 

@@ -607,42 +607,15 @@ public class Tools {
     }
 
     static String metaOf(String res) {
-        if (res == null) {
-            return "";
-        }
-        int a = res.indexOf("<result");
-        if (a < 0) {
-            return "";
-        }
-        int b = res.indexOf('>', a);
-        if (b < 0) {
-            return "";
-        }
-        String tag = res.substring(a, b + 1);
-        int k = tag.indexOf("meta=\"");
-        if (k < 0) {
-            return "";
-        }
-        int st2 = k + 6;
-        int en = tag.indexOf('"', st2);
-        if (en < 0) {
-            return "";
-        }
-        return tag.substring(st2, en);
+        return com.tyxy.agent.core.Meta.of(res);
     }
 
     static boolean metaBad(String res) {
-        String m = metaOf(res);
-        if (m.length() == 0) {
-            return false;
-        }
-        return m.startsWith("error") || m.equals("denied") || m.equals("blocked")
-                || m.startsWith("exit=-") || m.equals("need-confirm");
+        return com.tyxy.agent.core.Meta.isBad(res);
     }
 
     static boolean metaOk(String res) {
-        String m = metaOf(res);
-        return m.length() > 0 && m.startsWith("ok");
+        return com.tyxy.agent.core.Meta.isOk(res);
     }
 
     static String attrArgs(String attrs) {
@@ -1205,13 +1178,16 @@ public class Tools {
                 if (bd != null && bd.trim().length() > 0) {
                     try {
                         int nb = Integer.parseInt(bd.trim());
-                        if (nb < 4000) {
-                            nb = 4000;
+                        if (nb < Ctx.MIN_BUDGET) {
+                            nb = Ctx.MIN_BUDGET;
                         }
-                        if (nb > 200000) {
-                            nb = 200000;
+                        if (nb > Ctx.MAX_BUDGET) {
+                            nb = Ctx.MAX_BUDGET;
                         }
                         Ctx.budget = nb;
+                        if (Agent.UI != null) {
+                            Cfg.p(Agent.UI).edit().putInt("ctxBudget", nb).apply();
+                        }
                     } catch (Throwable t) {
                     }
                 }
@@ -1774,13 +1750,7 @@ public class Tools {
                         r.out = r.out + "\n[提示] " + tp;
                     }
                 }
-                if (r.out.length() > RESULT_MAX) {
-                    int head = RESULT_MAX * 6 / 10;
-                    String cut = r.out.substring(0, head) + "\n…\n" + r.out.substring(r.out.length() - (RESULT_MAX - head));
-                    return wrap(c.name, meta, cut + "\n[输出过长已截断，共 " + r.out.length()
-                            + " 字符；要全部内容请用 shell 重定向到文件再用 read 分段，或加 | head -50 ]");
-                }
-                return wrap(c.name, meta, r.out);
+                return wrap(c.name, meta, r.out, RESULT_MAX, false);
             }
             if (c.name.equals("ls")) {
                 String p = attr(c.attrs, "path");
@@ -1853,6 +1823,9 @@ public class Tools {
                     bk = Bak.save(Agent.UI, p);
                 }
                 String r = Files.write(p, body, app);
+                if (r.indexOf("写入失败") < 0) {
+                    r = r + "（" + Files.verifyWritten(p, body, app) + "）";
+                }
                 if (bk.length() > 0) {
                     r = r + "（原内容已备份，不对劲就 <bak restore=\"" + p + "\"/>）";
                 }
@@ -3473,6 +3446,9 @@ public class Tools {
                 } else if (bd.length() == 0 && c.body != null && c.body.trim().length() > 0) {
                     bd = c.body;
                 }
+                if (u.length() == 0) {
+                    return wrap("http", "error", "要 url=\"站点地址\"，body 放请求体，method 可选 GET/POST/PUT/DELETE；cookie/token 用 token 或 cookie 带上。");
+                }
                 String m = attr(c.attrs, "method");
                 String tp = attr(c.attrs, "type");
                 java.util.HashMap<String, String> hd = new java.util.HashMap<String, String>();
@@ -4197,7 +4173,8 @@ public class Tools {
         }
         try {
             String path = com.tyxy.agent.core.WebPack.pack(ctx, o);
-            return wrap("webapp", "ok", "打包完成：" + path + "\n可在文件管理器或打包面板里安装。");
+            return wrap("webapp", "ok", "打包完成：" + path + "\n" + Files.verifyArtifact(path)
+                    + "\n可在文件管理器或打包面板里安装。");
         } catch (Throwable t) {
             return wrap("webapp", "error", t.getMessage() == null ? String.valueOf(t) : t.getMessage());
         }
@@ -4365,6 +4342,22 @@ public class Tools {
         return wrap(tool, meta, out, 20000, false);
     }
 
+    static String spillFold(String out, int cap) {
+        if (out == null) {
+            out = "";
+        }
+        if (out.length() <= cap) {
+            return out;
+        }
+        int total = out.length();
+        String path = spill(out);
+        int head = cap * 5 / 10;
+        int tail = cap * 3 / 10;
+        return out.substring(0, head) + "\n……\n" + out.substring(total - tail)
+                + "\n[结果过长，共 " + total + " 字符]"
+                + (path.length() > 0 ? ("，全文已存到 " + path + "，需要就 <read path=\"" + path + "\"/>") : "，已截断");
+    }
+
     static String wrap(String tool, String meta, String out, int cap, boolean fold) {
         if (out == null) {
             out = "";
@@ -4372,15 +4365,7 @@ public class Tools {
         if (fold) {
             out = foldRepeats(out);
         }
-        if (out.length() > cap) {
-            int total = out.length();
-            String path = spill(out);
-            int head = cap * 6 / 10;
-            int tail = cap * 4 / 10;
-            out = out.substring(0, head) + "\n……\n" + out.substring(total - tail)
-                    + "\n[结果过长，共 " + total + " 字符]"
-                    + (path.length() > 0 ? ("，全文已存到 " + path + "，需要就 <read path=\"" + path + "\"/>") : "，已截断");
-        }
+        out = spillFold(out, cap);
         StringBuilder b = new StringBuilder();
         b.append("<result tool=\"").append(tool).append('"');
         if (batchTotal > 1 && batchNo > 0) {
@@ -5312,6 +5297,30 @@ public class Tools {
             if (d0.equals("rescue") || d0.equals("firstaid")) {
                 return "一键急救：清浮层 → 看输入框 → 重挂脚本 → 必要时重载页面，几步连做并给回执。用户说发不出去先调这个";
             }
+            if (d0.equals("bookmark") || d0.equals("book") || d0.equals("fav")) {
+                return "收藏夹：name=list 列书签 / add 收藏当前页 / del 删 / rename 改名 / group 移分组；body 传网址，val 传新名或分组";
+            }
+            if (d0.equals("pref") || d0.equals("setting") || d0.equals("外观")) {
+                return "外观与隐私：无参汇总状态；name=night/image/c3/ad，body=on/off；name=zoom 循环字号档位";
+            }
+            if (d0.equals("engine") || d0.equals("search")) {
+                return "查看或切换搜索引擎（bing/baidu/ddg/sogou），body 传引擎名或 key";
+            }
+            if (d0.equals("home")) {
+                return "查看或设置主页地址，body 传网址";
+            }
+            if (d0.equals("readaloud") || d0.equals("speak")) {
+                return "朗读本页正文（TTS，最多 4000 字）";
+            }
+            if (d0.equals("silent") || d0.equals("stopread")) {
+                return "停止朗读";
+            }
+            if (d0.equals("media") || d0.equals("video")) {
+                return "扫描本页视频 / 音频可下载地址（blob/data 地址不抓）";
+            }
+            if (d0.equals("downloads") || d0.equals("dls")) {
+                return "列出本机下载记录：标题、完成/失败状态、来源地址";
+            }
             return "AI 浏览器操作";
         }
         if (c.name.equals("web")) {
@@ -5547,13 +5556,11 @@ public class Tools {
         }
         if (c.name.equals("gh")) {
             String gd = attr(c.attrs, "do");
-            String map = "login/repos/new/upload/releases/asset/delfile/delasset/delrelease/importzip/workflows/dispatch/runs";
             return "GitHub：do=" + (gd.length() > 0 ? gd : "status")
                     + "（登录/列仓/新建私有仓/传文件/列 Release/传资产/删仓库文件/删 Release 资产/删 Release/导入凭证包/列工作流/触发云端编译/看运行记录）"
                     + (attr(c.attrs, "repo").length() > 0 ? " 仓=" + attr(c.attrs, "repo") : "");
         }
         if (c.name.equals("flowgraph")) {
-            String gd = attr(c.attrs, "do");
             return "工作流节点图：do=new/del/list/show/node/nodeup/nodedel/edge/edgedel/run；节点带标题/内容/状态/类型（note/exec/link/app/path/settings），连线单向或双向、可带注释";
         }
         if (c.name.equals("term")) {

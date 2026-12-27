@@ -2,7 +2,11 @@ package com.tyxy.agent;
 
 public class Ctx {
 
+    public static final int MIN_BUDGET = 4000;
+    public static final int MAX_BUDGET = 200000;
     public static int budget = 24000;
+    static final int SHORT_LEN = 1400;
+    static final int HEAD_LEN = 1200;
     public static volatile int used;
     public static volatile int calls;
     public static volatile int cut;
@@ -24,7 +28,7 @@ public class Ctx {
         }
         calls++;
         used += res.length();
-        if (res.length() <= 1400) {
+        if (res.length() <= SHORT_LEN) {
             return res;
         }
         if (used <= budget) {
@@ -32,12 +36,12 @@ public class Ctx {
         }
         cut++;
         String note = "\n…（本轮回填已经 " + used + " 字，超过预算 " + budget
-                + "。要细节用 <grep>/<fileread part=\"tail\"/> 精确取，别再整段读；这一段只给你前 1200 字）\n";
+                + "。要细节用 <grep>/<fileread part=\"tail\"/> 精确取，别再整段读；这一段只给你前 " + HEAD_LEN + " 字）\n";
         int t = tail(res);
         if (t < 0) {
-            return res.substring(0, 1200) + note;
+            return res.substring(0, HEAD_LEN) + note;
         }
-        return res.substring(0, 1200) + note + res.substring(t);
+        return res.substring(0, HEAD_LEN) + note + res.substring(t);
     }
 
     public static synchronized String text() {
