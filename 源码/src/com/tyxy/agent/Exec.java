@@ -49,8 +49,9 @@ public class Exec {
     static Thread drain(final Process p, final StringBuilder sb) {
         Thread t = new Thread(new Runnable() {
             public void run() {
+                InputStream in = null;
                 try {
-                    InputStream in = p.getInputStream();
+                    in = p.getInputStream();
                     byte[] b = new byte[8192];
                     int n;
                     while ((n = in.read(b)) > 0) {
@@ -61,6 +62,10 @@ public class Exec {
                         }
                     }
                 } catch (Throwable t2) {
+                } finally {
+                    if (in != null) {
+                        try { in.close(); } catch (Throwable x) { }
+                    }
                 }
             }
         });
@@ -507,8 +512,9 @@ public class Exec {
     static Thread drainErr(final Process p, final StringBuilder sb) {
         Thread t = new Thread(new Runnable() {
             public void run() {
+                java.io.InputStream in = null;
                 try {
-                    java.io.InputStream in = p.getErrorStream();
+                    in = p.getErrorStream();
                     byte[] b = new byte[4096];
                     int n;
                     while ((n = in.read(b)) > 0) {
@@ -519,6 +525,10 @@ public class Exec {
                         }
                     }
                 } catch (Throwable t) {
+                } finally {
+                    if (in != null) {
+                        try { in.close(); } catch (Throwable x) { }
+                    }
                 }
             }
         });
