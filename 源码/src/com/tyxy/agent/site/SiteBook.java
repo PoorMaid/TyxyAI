@@ -323,6 +323,7 @@ public final class SiteBook {
     }
 
     static final java.util.HashMap<String, P> EXTRA = new java.util.HashMap<String, P>();
+    static final int MAX_EXTRA = 64;
 
     static P extra(String host) {
         synchronized (EXTRA) {
@@ -332,6 +333,14 @@ public final class SiteBook {
             }
             p = guess(host);
             EXTRA.put(host, p);
+            if (EXTRA.size() > MAX_EXTRA) {
+                java.util.Iterator<String> it = EXTRA.keySet().iterator();
+                int half = MAX_EXTRA / 2;
+                for (int i = 0; i < half && it.hasNext(); i++) {
+                    it.next();
+                    it.remove();
+                }
+            }
             return p;
         }
     }

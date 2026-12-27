@@ -23125,7 +23125,7 @@ public class MainActivity extends Activity {
                 .create();
         d.show();
         final long t0 = System.currentTimeMillis();
-        final Handler h = new Handler();
+        final Handler h = new Handler(Looper.getMainLooper());
         final boolean[] fin = new boolean[]{false};
         h.postDelayed(new Runnable() {
             public void run() {

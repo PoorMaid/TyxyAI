@@ -519,6 +519,9 @@ public class SelfTest {
         ok(r, "大小兆档显示 MB", com.tyxy.agent.core.Size.human(1572864).endsWith("MB"), com.tyxy.agent.core.Size.human(1572864));
         ok(r, "大小吉档显示 GB", com.tyxy.agent.core.Size.human(1073741824L).endsWith("GB"), com.tyxy.agent.core.Size.human(1073741824L));
         ok(r, "大小负数归零 B", com.tyxy.agent.core.Size.human(-1).equals("0 B"), com.tyxy.agent.core.Size.human(-1));
+
+        ok(r, "任务名登记表不超上限", com.tyxy.agent.core.Tasks.namesSize() <= com.tyxy.agent.core.Tasks.namesMax(),
+                com.tyxy.agent.core.Tasks.namesSize() + "/" + com.tyxy.agent.core.Tasks.namesMax());
     }
 
     static void p11(R r, Context c) {

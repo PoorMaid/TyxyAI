@@ -4396,9 +4396,15 @@ public class Tools {
                 }
             }
             java.io.File f = new java.io.File(d, "out-" + System.currentTimeMillis() + ".txt");
-            java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
-            fo.write(out.getBytes("UTF-8"));
-            fo.close();
+            java.io.FileOutputStream fo = null;
+            try {
+                fo = new java.io.FileOutputStream(f);
+                fo.write(out.getBytes("UTF-8"));
+            } finally {
+                if (fo != null) {
+                    try { fo.close(); } catch (Throwable t2) { }
+                }
+            }
             return f.getAbsolutePath();
         } catch (Throwable t) {
             return "";

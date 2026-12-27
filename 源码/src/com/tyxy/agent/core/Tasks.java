@@ -50,13 +50,27 @@ public final class Tasks {
 
     static final Map<String, Job> LIVE = new HashMap<String, Job>();
     static final List<String> NAMES = new ArrayList<String>();
+    static final int MAX_NAMES = 32;
 
     static void note(String name) {
         synchronized (Tasks.class) {
             if (!NAMES.contains(name)) {
                 NAMES.add(name);
             }
+            while (NAMES.size() > MAX_NAMES) {
+                NAMES.remove(0);
+            }
         }
+    }
+
+    public static int namesSize() {
+        synchronized (Tasks.class) {
+            return NAMES.size();
+        }
+    }
+
+    public static int namesMax() {
+        return MAX_NAMES;
     }
 
     public static boolean busy(String name) {
