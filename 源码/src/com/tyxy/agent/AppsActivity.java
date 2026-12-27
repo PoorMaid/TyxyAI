@@ -75,7 +75,10 @@ public class AppsActivity extends Activity {
     int gen;
     final Runnable searchRun = new Runnable() {
         public void run() {
-            fill();
+            try {
+                fill();
+            } catch (Throwable x) {
+            }
         }
     };
 
@@ -101,7 +104,10 @@ public class AppsActivity extends Activity {
         LinearLayout root = Style.page(this);
         root.addView(Style.topBar(this, "应用管理", new Runnable() {
             public void run() {
-                finish();
+                try {
+                    finish();
+                } catch (Throwable x) {
+                }
             }
         }), new LinearLayout.LayoutParams(-1, -2));
 
@@ -129,9 +135,12 @@ public class AppsActivity extends Activity {
             }
 
             public void afterTextChanged(Editable e) {
-                key = e.toString().trim();
-                ui.removeCallbacks(searchRun);
-                ui.postDelayed(searchRun, 160);
+                try {
+                    key = e.toString().trim();
+                    ui.removeCallbacks(searchRun);
+                    ui.postDelayed(searchRun, 160);
+                } catch (Throwable x) {
+                }
             }
         });
         row.addView(search, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -171,18 +180,21 @@ public class AppsActivity extends Activity {
             Style.press(t);
             t.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    if (idx < 4) {
-                        mode = idx;
-                    } else if (idx == 4) {
-                        sortMode = (sortMode + 1) % 3;
-                    } else if (idx == 5) {
-                        reload();
-                        return;
-                    } else {
-                        exportList();
-                        return;
+                    try {
+                        if (idx < 4) {
+                            mode = idx;
+                        } else if (idx == 4) {
+                            sortMode = (sortMode + 1) % 3;
+                        } else if (idx == 5) {
+                            reload();
+                            return;
+                        } else {
+                            exportList();
+                            return;
+                        }
+                        fill();
+                    } catch (Throwable x) {
                     }
-                    fill();
                 }
             });
             chips.addView(t, Style.lpw(-2, -2, 0, 0, Style.dp(this, 8), 0, 0f));
@@ -227,11 +239,14 @@ public class AppsActivity extends Activity {
                         java.util.Locale.getDefault()).format(new java.util.Date()) + ".txt", b.toString());
                 runOnUiThread(new Runnable() {
                     public void run() {
-                        if (path.length() == 0) {
-                            Toast.makeText(AppsActivity.this, "写清单失败，存不了文件", Toast.LENGTH_LONG).show();
-                            return;
+                        try {
+                            if (path.length() == 0) {
+                                Toast.makeText(AppsActivity.this, "写清单失败，存不了文件", Toast.LENGTH_LONG).show();
+                                return;
+                            }
+                            clip(path, "已导出 " + all.size() + " 个应用，路径已复制：" + path);
+                        } catch (Throwable x) {
                         }
-                        clip(path, "已导出 " + all.size() + " 个应用，路径已复制：" + path);
                     }
                 });
             }
@@ -455,7 +470,10 @@ public class AppsActivity extends Activity {
         Style.press(go);
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                launch(a);
+                try {
+                    launch(a);
+                } catch (Throwable x) {
+                }
             }
         });
         row.addView(go, Style.lpw(0, -2, 0, Style.dp(this, 10), Style.dp(this, 8), 0, 1f));
@@ -463,7 +481,10 @@ public class AppsActivity extends Activity {
         Style.press(mn);
         mn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                appMenu(a);
+                try {
+                    appMenu(a);
+                } catch (Throwable x) {
+                }
             }
         });
         row.addView(mn, Style.lpw(0, -2, 0, Style.dp(this, 10), Style.dp(this, 8), 0, 1f));
@@ -471,14 +492,20 @@ public class AppsActivity extends Activity {
         Style.press(ai);
         ai.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                sendToAi(a);
+                try {
+                    sendToAi(a);
+                } catch (Throwable x) {
+                }
             }
         });
         row.addView(ai, Style.lpw(0, -2, 0, Style.dp(this, 10), 0, 0, 1f));
         c.addView(row);
         c.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View v) {
-                appMenu(a);
+                try {
+                    appMenu(a);
+                } catch (Throwable x) {
+                }
                 return true;
             }
         });
@@ -730,19 +757,22 @@ public class AppsActivity extends Activity {
                 .setView(ed)
                 .setPositiveButton("下一步：选对话", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
-                        String t = ed.getText().toString().trim();
-                        if (t.length() == 0) {
-                            t = "inspect : report state and what can be done. Change nothing yet.";
+                        try {
+                            String t = ed.getText().toString().trim();
+                            if (t.length() == 0) {
+                                t = "inspect : report state and what can be done. Change nothing yet.";
+                            }
+                            Intent i = new Intent(AppsActivity.this, MainActivity.class);
+                            i.putExtra("appinfo", appCtx(a) + "task: " + t + "\n");
+                            i.putExtra("appname", a.label);
+                            i.putExtra("apppkg", a.pkg);
+                            i.putExtra("apptask", "custom");
+                            i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                            i.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                            startActivity(i);
+                            finish();
+                        } catch (Throwable x) {
                         }
-                        Intent i = new Intent(AppsActivity.this, MainActivity.class);
-                        i.putExtra("appinfo", appCtx(a) + "task: " + t + "\n");
-                        i.putExtra("appname", a.label);
-                        i.putExtra("apppkg", a.pkg);
-                        i.putExtra("apptask", "custom");
-                        i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                        i.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                        startActivity(i);
-                        finish();
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -778,8 +808,11 @@ public class AppsActivity extends Activity {
             Style.press(it);
             it.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    d.dismiss();
-                    cb.pick(idx);
+                    try {
+                        d.dismiss();
+                        cb.pick(idx);
+                    } catch (Throwable x) {
+                    }
                 }
             });
             root.addView(it, new LinearLayout.LayoutParams(-1, -2));
@@ -790,7 +823,10 @@ public class AppsActivity extends Activity {
         Style.press(cancel);
         cancel.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                d.dismiss();
+                try {
+                    d.dismiss();
+                } catch (Throwable x) {
+                }
             }
         });
         root.addView(cancel, new LinearLayout.LayoutParams(-1, -2));
@@ -814,7 +850,10 @@ public class AppsActivity extends Activity {
                 .setMessage(msg)
                 .setPositiveButton("确定", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
-                        ok.run();
+                        try {
+                            ok.run();
+                        } catch (Throwable x) {
+                        }
                     }
                 })
                 .setNegativeButton("取消", null)

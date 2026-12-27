@@ -98,7 +98,10 @@ public class SplashActivity extends Activity {
         Style.press(skip);
         skip.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                go();
+                try {
+                    go();
+                } catch (Throwable x) {
+                }
             }
         });
         head.addView(skip, new LinearLayout.LayoutParams(-2, -2));
@@ -256,8 +259,11 @@ public class SplashActivity extends Activity {
                 if (isFinishing() || hs.getWindowToken() == null) {
                     return;
                 }
-                int nx = (page[0] + 1) % 4;
-                hs.smoothScrollTo(nx * step, 0);
+                try {
+                    int nx = (page[0] + 1) % 4;
+                    hs.smoothScrollTo(nx * step, 0);
+                } catch (Throwable x) {
+                }
                 hs.postDelayed(tick[0], 3400);
             }
         };
@@ -333,7 +339,10 @@ public class SplashActivity extends Activity {
         Style.press(b);
         b.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                Care.openSite(SplashActivity.this);
+                try {
+                    Care.openSite(SplashActivity.this);
+                } catch (Throwable x) {
+                }
             }
         });
         row.addView(b, new LinearLayout.LayoutParams(-2, -2));
@@ -361,7 +370,10 @@ public class SplashActivity extends Activity {
         site.setTextSize(11.5f);
         site.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                Care.openSite(SplashActivity.this);
+                try {
+                    Care.openSite(SplashActivity.this);
+                } catch (Throwable x) {
+                }
             }
         });
         row.addView(site, Style.lpw(0, -2, 0, Style.dp(this, 10), Style.dp(this, 6), 0, 1f));
@@ -410,8 +422,11 @@ public class SplashActivity extends Activity {
         skip.setPadding(Style.dp(this, 4), Style.dp(this, 8), Style.dp(this, 8), Style.dp(this, 8));
         skip.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                Care.setSplash(SplashActivity.this, false);
-                go();
+                try {
+                    Care.setSplash(SplashActivity.this, false);
+                    go();
+                } catch (Throwable x) {
+                }
             }
         });
         foot.addView(skip, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -426,7 +441,10 @@ public class SplashActivity extends Activity {
         Style.press(ent);
         ent.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                go();
+                try {
+                    go();
+                } catch (Throwable x) {
+                }
             }
         });
         foot.addView(ent, new LinearLayout.LayoutParams(-2, -2));

@@ -23,7 +23,10 @@ public class TasksActivity extends Activity {
         LinearLayout root = Style.page(this);
         root.addView(Style.topBar(this, "任务历史", new Runnable() {
             public void run() {
-                finish();
+                try {
+                    finish();
+                } catch (Throwable x) {
+                }
             }
         }), new LinearLayout.LayoutParams(-1, -2));
         ScrollView sc = new ScrollView(this);
@@ -49,17 +52,23 @@ public class TasksActivity extends Activity {
         Style.press(clr);
         clr.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                new AlertDialog.Builder(TasksActivity.this)
-                        .setTitle("清空任务历史")
-                        .setMessage("只删这里的记录，不影响对话和记忆。继续？")
-                        .setPositiveButton("清空", new DialogInterface.OnClickListener() {
-                            public void onClick(DialogInterface d, int w) {
-                                Hist.clear(TasksActivity.this);
-                                fill();
-                            }
-                        })
-                        .setNegativeButton("取消", null)
-                        .show();
+                try {
+                    new AlertDialog.Builder(TasksActivity.this)
+                            .setTitle("清空任务历史")
+                            .setMessage("只删这里的记录，不影响对话和记忆。继续？")
+                            .setPositiveButton("清空", new DialogInterface.OnClickListener() {
+                                public void onClick(DialogInterface d, int w) {
+                                    try {
+                                        Hist.clear(TasksActivity.this);
+                                        fill();
+                                    } catch (Throwable x) {
+                                    }
+                                }
+                            })
+                            .setNegativeButton("取消", null)
+                            .show();
+                } catch (Throwable x) {
+                }
             }
         });
         bar.addView(clr, Style.lpw(-2, -2, 0, 0, 0, 0, 0f));
@@ -77,26 +86,29 @@ public class TasksActivity extends Activity {
             Style.press(t);
             t.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    if (idx < 2) {
-                        fmode = idx;
-                        fill();
-                        return;
-                    }
-                    if (idx == 3) {
-                        rerunLast();
-                        return;
-                    }
-                    StringBuilder sb = new StringBuilder();
-                    String[] all = Hist.read(TasksActivity.this, 60);
-                    for (int q = 0; q < all.length; q++) {
-                        sb.append(all[q].replace("\t", "  ")).append('\n');
-                    }
                     try {
-                        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                        cm.setPrimaryClip(android.content.ClipData.newPlainText("tasks", sb.toString()));
-                        Toast.makeText(TasksActivity.this, "已复制 " + all.length + " 条", Toast.LENGTH_SHORT).show();
-                    } catch (Throwable e) {
-                        Toast.makeText(TasksActivity.this, "复制失败：" + e, Toast.LENGTH_SHORT).show();
+                        if (idx < 2) {
+                            fmode = idx;
+                            fill();
+                            return;
+                        }
+                        if (idx == 3) {
+                            rerunLast();
+                            return;
+                        }
+                        StringBuilder sb = new StringBuilder();
+                        String[] all = Hist.read(TasksActivity.this, 60);
+                        for (int q = 0; q < all.length; q++) {
+                            sb.append(all[q].replace("\t", "  ")).append('\n');
+                        }
+                        try {
+                            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("tasks", sb.toString()));
+                            Toast.makeText(TasksActivity.this, "已复制 " + all.length + " 条", Toast.LENGTH_SHORT).show();
+                        } catch (Throwable e) {
+                            Toast.makeText(TasksActivity.this, "复制失败：" + e, Toast.LENGTH_SHORT).show();
+                        }
+                    } catch (Throwable x) {
                     }
                 }
             });
@@ -169,7 +181,10 @@ public class TasksActivity extends Activity {
         }
         c.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                copyOrShow(text);
+                try {
+                    copyOrShow(text);
+                } catch (Throwable x) {
+                }
             }
         });
         c.setOnLongClickListener(new View.OnLongClickListener() {
@@ -204,16 +219,19 @@ public class TasksActivity extends Activity {
                         + "\n\n会把这句话重新发给 AI，按当前界面重新做一遍。")
                 .setPositiveButton("再跑", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
-                        if (Agent.I == null) {
-                            Toast.makeText(TasksActivity.this, "主界面没在运行，先回去打开一次", Toast.LENGTH_LONG).show();
-                            return;
+                        try {
+                            if (Agent.I == null) {
+                                Toast.makeText(TasksActivity.this, "主界面没在运行，先回去打开一次", Toast.LENGTH_LONG).show();
+                                return;
+                            }
+                            if (Agent.I.running) {
+                                Toast.makeText(TasksActivity.this, "现在正跑着，先回主界面停一下", Toast.LENGTH_LONG).show();
+                                return;
+                            }
+                            Agent.I.send(goal);
+                            Toast.makeText(TasksActivity.this, "已经交给 AI 了，回主界面看进度", Toast.LENGTH_SHORT).show();
+                        } catch (Throwable x) {
                         }
-                        if (Agent.I.running) {
-                            Toast.makeText(TasksActivity.this, "现在正跑着，先回主界面停一下", Toast.LENGTH_LONG).show();
-                            return;
-                        }
-                        Agent.I.send(goal);
-                        Toast.makeText(TasksActivity.this, "已经交给 AI 了，回主界面看进度", Toast.LENGTH_SHORT).show();
                     }
                 })
                 .setNegativeButton("取消", null)

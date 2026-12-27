@@ -40,7 +40,10 @@ public class AboutActivity extends Activity {
         LinearLayout root = Style.page(this);
         root.addView(Style.topBar(this, "关于", new Runnable() {
             public void run() {
-                finish();
+                try {
+                    finish();
+                } catch (Throwable x) {
+                }
             }
         }), new LinearLayout.LayoutParams(-1, -2));
         ScrollView sc = new ScrollView(this);
@@ -106,7 +109,10 @@ public class AboutActivity extends Activity {
         repo.setPadding(0, Style.dp(this, 9), 0, Style.dp(this, 9));
         repo.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                openUrl(Uri.parse(REPO_URL));
+                try {
+                    openUrl(Uri.parse(REPO_URL));
+                } catch (Throwable t) {
+                }
             }
         });
         links.addView(repo);
@@ -114,7 +120,10 @@ public class AboutActivity extends Activity {
         site.setPadding(0, Style.dp(this, 9), 0, Style.dp(this, 9));
         site.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                openUrl(Uri.parse(SITE_URL));
+                try {
+                    openUrl(Uri.parse(SITE_URL));
+                } catch (Throwable t) {
+                }
             }
         });
         links.addView(site);
@@ -122,7 +131,10 @@ public class AboutActivity extends Activity {
         mail.setPadding(0, Style.dp(this, 9), 0, Style.dp(this, 9));
         mail.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                openMail(MAIL_ADDR);
+                try {
+                    openMail(MAIL_ADDR);
+                } catch (Throwable t) {
+                }
             }
         });
         links.addView(mail);
@@ -130,7 +142,10 @@ public class AboutActivity extends Activity {
         mod.setPadding(0, Style.dp(this, 9), 0, Style.dp(this, 9));
         mod.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                startActivity(new Intent(AboutActivity.this, AppsActivity.class));
+                try {
+                    startActivity(new Intent(AboutActivity.this, AppsActivity.class));
+                } catch (Throwable t) {
+                }
             }
         });
         links.addView(mod);
