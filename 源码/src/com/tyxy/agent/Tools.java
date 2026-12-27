@@ -1104,19 +1104,23 @@ public class Tools {
         String last = "";
         while (System.currentTimeMillis() < end) {
             int code = 0;
+            java.net.HttpURLConnection hc = null;
             try {
-                java.net.HttpURLConnection hc = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+                hc = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
                 hc.setConnectTimeout(1500);
                 hc.setReadTimeout(2500);
                 hc.setInstanceFollowRedirects(false);
                 hc.setRequestMethod("GET");
                 code = hc.getResponseCode();
-                try {
-                    hc.disconnect();
-                } catch (Throwable e) {
-                }
             } catch (Throwable e) {
                 code = 0;
+            } finally {
+                try {
+                    if (hc != null) {
+                        hc.disconnect();
+                    }
+                } catch (Throwable e) {
+                }
             }
             last = code == 0 ? "连不上" : ("HTTP " + code);
             boolean hit = code > 0 && code < 400;

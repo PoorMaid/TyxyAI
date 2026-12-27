@@ -31,6 +31,10 @@ import java.util.regex.Pattern;
 
 public class Gadgets {
 
+    private static final Pattern WORD_ANY = Pattern.compile("[A-Za-z0-9_']+|[\u4e00-\u9fa5]");
+    private static final Pattern WORD_FREQ = Pattern.compile("[A-Za-z][A-Za-z0-9_'-]{1,}|[\u4e00-\u9fa5]{2,4}");
+    private static final Pattern ENTITY_NUM = Pattern.compile("&#(x?)([0-9a-fA-F]+);");
+
     static String trimNum(double v) {
         if (Double.isNaN(v) || Double.isInfinite(v)) {
             return String.valueOf(v);
@@ -930,7 +934,7 @@ public class Gadgets {
             int chars = s.length();
             int bytes = s.getBytes("UTF-8").length;
             int words = 0;
-            Matcher wm = Pattern.compile("[A-Za-z0-9_']+|[\u4e00-\u9fa5]").matcher(s);
+            Matcher wm = WORD_ANY.matcher(s);
             while (wm.find()) {
                 words++;
             }
@@ -939,7 +943,7 @@ public class Gadgets {
                     .append("  字节 ").append(bytes);
             if (top > 0) {
                 HashMap<String, Integer> freq = new HashMap<String, Integer>();
-                Matcher m = Pattern.compile("[A-Za-z][A-Za-z0-9_'-]{1,}|[\u4e00-\u9fa5]{2,4}").matcher(s);
+                Matcher m = WORD_FREQ.matcher(s);
                 while (m.find()) {
                     String k = m.group().toLowerCase(Locale.US);
                     Integer v = freq.get(k);
@@ -1402,7 +1406,7 @@ public class Gadgets {
                 .replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'")
                 .replace("&ldquo;", "“").replace("&rdquo;", "”").replace("&mdash;", "—")
                 .replace("&hellip;", "…").replace("&middot;", "·");
-        Matcher m = Pattern.compile("&#(x?)([0-9a-fA-F]+);").matcher(t);
+        Matcher m = ENTITY_NUM.matcher(t);
         StringBuffer sb = new StringBuffer();
         while (m.find()) {
             try {
@@ -1774,6 +1778,7 @@ public class Gadgets {
     }
 
     public static String markdown(Context c, String src, String path, String out, boolean open) {
+        FileOutputStream fo = null;
         try {
             String md = src == null ? "" : src;
             if (path != null && path.trim().length() > 0) {
@@ -1878,9 +1883,9 @@ public class Gadgets {
             if (of.getParentFile() != null && !of.getParentFile().exists()) {
                 of.getParentFile().mkdirs();
             }
-            FileOutputStream fo = new FileOutputStream(of);
+            fo = new FileOutputStream(of);
             fo.write(html.getBytes("UTF-8"));
-            fo.close();
+            fo.flush();
             StringBuilder r = new StringBuilder();
             r.append("已写成网页：").append(of.getAbsolutePath()).append("  ").append(size(of.length()));
             if (open && c != null) {
@@ -1892,13 +1897,16 @@ public class Gadgets {
                     File cp = new File(cache, "note-view.html");
                     FileInputStream in = new FileInputStream(of);
                     FileOutputStream co = new FileOutputStream(cp);
-                    byte[] buf = new byte[8192];
-                    int n;
-                    while ((n = in.read(buf)) > 0) {
-                        co.write(buf, 0, n);
+                    try {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) > 0) {
+                            co.write(buf, 0, n);
+                        }
+                    } finally {
+                        try { in.close(); } catch (Throwable x) { }
+                        try { co.close(); } catch (Throwable x) { }
                     }
-                    in.close();
-                    co.close();
                     android.content.Intent it = new android.content.Intent(android.content.Intent.ACTION_VIEW);
                     it.setDataAndType(android.net.Uri.parse("content://" + ApkProv.AUTH + "/note-view.html"), "text/html");
                     it.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
@@ -1912,6 +1920,8 @@ public class Gadgets {
             return r.toString();
         } catch (Throwable t) {
             return "error: " + t;
+        } finally {
+            try { if (fo != null) fo.close(); } catch (Throwable x) { }
         }
     }
 }
