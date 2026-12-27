@@ -95,6 +95,7 @@ public final class ScriptPool {
     }
 
     public static synchronized String readAsset(Context c, String asset) {
+        InputStream in = null;
         try {
             byte[] cached = null;
             if ("agent.js".equals(asset)) {
@@ -107,14 +108,13 @@ public final class ScriptPool {
             if (cached != null) {
                 return new String(cached, "UTF-8");
             }
-            InputStream in = c.getAssets().open(asset);
+            in = c.getAssets().open(asset);
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             byte[] b = new byte[8192];
             int n;
             while ((n = in.read(b)) > 0) {
                 bo.write(b, 0, n);
             }
-            in.close();
             byte[] all = bo.toByteArray();
             if ("agent.js".equals(asset)) {
                 baseAgent = all;
@@ -126,6 +126,10 @@ public final class ScriptPool {
             return new String(all, "UTF-8");
         } catch (Throwable t) {
             return "";
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable x) { }
+            }
         }
     }
 
@@ -964,19 +968,25 @@ public final class ScriptPool {
                 ZipEntry e = entries.get(i);
                 String nm = e.getName().toLowerCase(Locale.ROOT);
                 if (nm.endsWith("config.json") || nm.endsWith("meta.json")) {
-                    InputStream in = zf.getInputStream(e);
-                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
-                    byte[] b = new byte[4096];
-                    int n;
-                    while ((n = in.read(b)) > 0) {
-                        bo.write(b, 0, n);
-                    }
-                    in.close();
+                    InputStream in = null;
                     try {
-                        remoteCfg = new JSONObject(new String(bo.toByteArray(), "UTF-8"));
-                    } catch (Throwable t) {
+                        in = zf.getInputStream(e);
+                        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                        byte[] b = new byte[4096];
+                        int n;
+                        while ((n = in.read(b)) > 0) {
+                            bo.write(b, 0, n);
+                        }
+                        try {
+                            remoteCfg = new JSONObject(new String(bo.toByteArray(), "UTF-8"));
+                        } catch (Throwable t) {
+                        }
+                        break;
+                    } finally {
+                        if (in != null) {
+                            try { in.close(); } catch (Throwable x) { }
+                        }
                     }
-                    break;
                 }
             }
             String rv = remoteCfg == null ? "" : remoteCfg.optString("version", "");
@@ -996,14 +1006,20 @@ public final class ScriptPool {
                 if (fn.equals("config.json") || fn.equals("meta.json")) {
                     continue;
                 }
-                InputStream in = zf.getInputStream(e);
+                InputStream in = null;
                 ByteArrayOutputStream bo = new ByteArrayOutputStream();
-                byte[] b = new byte[4096];
-                int n;
-                while ((n = in.read(b)) > 0) {
-                    bo.write(b, 0, n);
+                try {
+                    in = zf.getInputStream(e);
+                    byte[] b = new byte[4096];
+                    int n;
+                    while ((n = in.read(b)) > 0) {
+                        bo.write(b, 0, n);
+                    }
+                } finally {
+                    if (in != null) {
+                        try { in.close(); } catch (Throwable x) { }
+                    }
                 }
-                in.close();
                 String part = nm.toLowerCase(Locale.ROOT).contains("webcore") ? "webcore" : "agent";
                 String fn2 = safePartFile(fn);
                 if (fn2.length() == 0) continue;
@@ -1058,6 +1074,7 @@ public final class ScriptPool {
         }
         for (int attempt = 0; attempt < retry; attempt++) {
             HttpURLConnection conn = null;
+            InputStream in = null;
             try {
                 conn = (HttpURLConnection) u.openConnection();
                 conn.setConnectTimeout(9000);
@@ -1066,14 +1083,13 @@ public final class ScriptPool {
                 conn.setRequestProperty("User-Agent", "tyxy-agent");
                 int code = conn.getResponseCode();
                 if (code == 200) {
-                    InputStream in = conn.getInputStream();
+                    in = conn.getInputStream();
                     ByteArrayOutputStream bo = new ByteArrayOutputStream();
                     byte[] b = new byte[8192];
                     int n;
                     while ((n = in.read(b)) > 0) {
                         bo.write(b, 0, n);
                     }
-                    in.close();
                     return bo.toByteArray();
                 }
                 if (code == 404 || code == 410) {
@@ -1086,6 +1102,9 @@ public final class ScriptPool {
                         conn.disconnect();
                     } catch (Throwable t) {
                     }
+                }
+                if (in != null) {
+                    try { in.close(); } catch (Throwable x) { }
                 }
             }
         }
@@ -1138,13 +1157,17 @@ public final class ScriptPool {
             return "官方脚本包下载失败：直连与镜像均未连通，请检查网络后重试。";
         }
         File tmp = new File(c.getFilesDir(), "official_scripts.zip");
+        FileOutputStream fo = null;
         try {
-            FileOutputStream fo = new FileOutputStream(tmp);
+            fo = new FileOutputStream(tmp);
             fo.write(bytes);
             fo.flush();
-            fo.close();
         } catch (Throwable t) {
             return "写入临时脚本包失败：" + t;
+        } finally {
+            if (fo != null) {
+                try { fo.close(); } catch (Throwable x) { }
+            }
         }
         String r = applyOfficialPack(c, tmp);
         tmp.delete();
@@ -1308,18 +1331,22 @@ public final class ScriptPool {
     }
 
     static byte[] readEntryAll(ZipFile zf, ZipEntry e) {
+        InputStream in = null;
         try {
-            InputStream in = zf.getInputStream(e);
+            in = zf.getInputStream(e);
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             byte[] b = new byte[4096];
             int n;
             while ((n = in.read(b)) > 0) {
                 bo.write(b, 0, n);
             }
-            in.close();
             return bo.toByteArray();
         } catch (Throwable t) {
             return null;
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable x) { }
+            }
         }
     }
 
@@ -1445,15 +1472,15 @@ public final class ScriptPool {
         m.name = id;
         m.desc = "";
         m.at = 0L;
+        FileInputStream in = null;
         try {
-            FileInputStream in = new FileInputStream(mf);
+            in = new FileInputStream(mf);
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             byte[] b = new byte[8192];
             int n;
             while ((n = in.read(b)) > 0) {
                 bo.write(b, 0, n);
             }
-            in.close();
             JSONObject o = new JSONObject(new String(bo.toByteArray(), "UTF-8"));
             m.name = o.optString("name", id);
             m.desc = o.optString("desc", "");
@@ -1472,6 +1499,10 @@ public final class ScriptPool {
             m.at = o.optLong("at", 0L);
             m.official = o.optBoolean("official", false);
         } catch (Throwable t) {
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable x) { }
+            }
         }
         META_CACHE.put(id, m);
         return m;

@@ -580,8 +580,9 @@ public class MainActivity extends Activity {
 
     byte[] readAll(File f) {
         byte[] b = new byte[(int) f.length()];
+        java.io.FileInputStream in = null;
         try {
-            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            in = new java.io.FileInputStream(f);
             int r = 0;
             while (r < b.length) {
                 int n = in.read(b, r, b.length - r);
@@ -590,9 +591,12 @@ public class MainActivity extends Activity {
                 }
                 r += n;
             }
-            in.close();
         } catch (Throwable t) {
             return new byte[0];
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable x) { }
+            }
         }
         return b;
     }
@@ -9033,15 +9037,21 @@ public class MainActivity extends Activity {
             if (!f.exists()) {
                 return null;
             }
-            InputStream in = new java.io.FileInputStream(f);
+            InputStream in = null;
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            byte[] b = new byte[4096];
-            int n;
-            while ((n = in.read(b)) > 0) {
-                bo.write(b, 0, n);
+            try {
+                in = new java.io.FileInputStream(f);
+                byte[] b = new byte[4096];
+                int n;
+                while ((n = in.read(b)) > 0) {
+                    bo.write(b, 0, n);
+                }
+                return bo.toString("UTF-8");
+            } finally {
+                if (in != null) {
+                    try { in.close(); } catch (Throwable x) { }
+                }
             }
-            in.close();
-            return bo.toString("UTF-8");
         } catch (Throwable t) {
             return null;
         }
@@ -11252,9 +11262,15 @@ public class MainActivity extends Activity {
                     sd.mkdirs();
                 }
                 File tf = new File(sd, "附件自检.txt");
-                java.io.FileOutputStream fo = new java.io.FileOutputStream(tf);
-                fo.write("这是蜥蜴AI上传自检文件。看到这张卡片说明附件通道可用。\n".getBytes("UTF-8"));
-                fo.close();
+                java.io.FileOutputStream fo = null;
+                try {
+                    fo = new java.io.FileOutputStream(tf);
+                    fo.write("这是蜥蜴AI上传自检文件。看到这张卡片说明附件通道可用。\n".getBytes("UTF-8"));
+                } finally {
+                    if (fo != null) {
+                        try { fo.close(); } catch (Throwable x) { }
+                    }
+                }
                 tp = tf.getAbsolutePath();
             } catch (Throwable t) {
                 return "生成自检文件失败：" + t;
@@ -11307,9 +11323,15 @@ public class MainActivity extends Activity {
                     jdir.mkdirs();
                 }
                 File f = new File(jdir, nm);
-                java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
-                fo.write(body.getBytes("UTF-8"));
-                fo.close();
+                java.io.FileOutputStream fo = null;
+                try {
+                    fo = new java.io.FileOutputStream(f);
+                    fo.write(body.getBytes("UTF-8"));
+                } finally {
+                    if (fo != null) {
+                        try { fo.close(); } catch (Throwable x) { }
+                    }
+                }
                 return "已存 " + f.getAbsolutePath() + "（" + body.length() + " 字），执行用 <page do=\"jsfile\" path=\"" + f.getAbsolutePath() + "\"/>";
             } catch (Throwable t) {
                 return "存脚本失败：" + t;
@@ -15636,6 +15658,7 @@ public class MainActivity extends Activity {
     }
 
     String diagPack() {
+        java.util.zip.ZipOutputStream zos = null;
         try {
             java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US);
             String nm = "lizard-diag-" + f.format(new java.util.Date()) + ".zip";
@@ -15655,7 +15678,7 @@ public class MainActivity extends Activity {
                 out = new java.io.File(alt, nm);
                 fo = new java.io.FileOutputStream(out);
             }
-            java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(fo);
+            zos = new java.util.zip.ZipOutputStream(fo);
             int cnt = 0;
             cnt += zipDir(zos, new java.io.File(getFilesDir(), "evt"), "evt");
             cnt += zipDir(zos, new java.io.File(getFilesDir(), "task"), "task");
@@ -15679,6 +15702,10 @@ public class MainActivity extends Activity {
         } catch (Throwable t) {
             chatAdd("系统", "导出失败：" + t + "\n（多半是没有「所有文件访问」权限，去「存储」给它再试）");
             return "导出失败：" + t;
+        } finally {
+            if (zos != null) {
+                try { zos.close(); } catch (Throwable x) { }
+            }
         }
     }
 
@@ -15698,13 +15725,19 @@ public class MainActivity extends Activity {
             }
             try {
                 zos.putNextEntry(new java.util.zip.ZipEntry(prefix + "/" + f.getName()));
-                java.io.FileInputStream fi = new java.io.FileInputStream(f);
-                byte[] buf = new byte[8192];
-                int r;
-                while ((r = fi.read(buf)) > 0) {
-                    zos.write(buf, 0, r);
+                java.io.FileInputStream fi = null;
+                try {
+                    fi = new java.io.FileInputStream(f);
+                    byte[] buf = new byte[8192];
+                    int r;
+                    while ((r = fi.read(buf)) > 0) {
+                        zos.write(buf, 0, r);
+                    }
+                } finally {
+                    if (fi != null) {
+                        try { fi.close(); } catch (Throwable x) { }
+                    }
                 }
-                fi.close();
                 zos.closeEntry();
                 n++;
             } catch (Throwable t) {
@@ -16568,9 +16601,15 @@ public class MainActivity extends Activity {
                 d.mkdirs();
             }
             java.io.File f = new java.io.File(d, name);
-            java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
-            fo.write(body.getBytes("UTF-8"));
-            fo.close();
+            java.io.FileOutputStream fo = null;
+            try {
+                fo = new java.io.FileOutputStream(f);
+                fo.write(body.getBytes("UTF-8"));
+            } finally {
+                if (fo != null) {
+                    try { fo.close(); } catch (Throwable x) { }
+                }
+            }
             return f.getAbsolutePath();
         } catch (Throwable t) {
             return "";
@@ -17735,16 +17774,25 @@ public class MainActivity extends Activity {
                 d.mkdirs();
             }
             java.io.File f = new java.io.File(d, System.currentTimeMillis() + "_" + name);
-            java.io.InputStream in = getContentResolver().openInputStream(u);
-            java.io.FileOutputStream out = new java.io.FileOutputStream(f);
-            byte[] b = new byte[16384];
-            int n;
-            while ((n = in.read(b)) > 0) {
-                out.write(b, 0, n);
+            java.io.InputStream in = null;
+            java.io.FileOutputStream out = null;
+            try {
+                in = getContentResolver().openInputStream(u);
+                out = new java.io.FileOutputStream(f);
+                byte[] b = new byte[16384];
+                int n;
+                while ((n = in.read(b)) > 0) {
+                    out.write(b, 0, n);
+                }
+                return f.getAbsolutePath();
+            } finally {
+                if (out != null) {
+                    try { out.close(); } catch (Throwable x) { }
+                }
+                if (in != null) {
+                    try { in.close(); } catch (Throwable x) { }
+                }
             }
-            in.close();
-            out.close();
-            return f.getAbsolutePath();
         } catch (Throwable t) {
             appendLog("复制附件失败：" + t);
             return "";
@@ -24579,36 +24627,44 @@ public class MainActivity extends Activity {
             if (u == null) {
                 return "error: 剪贴板里不是图片（要看文字就 <clip/>）";
             }
-            java.io.InputStream in = getContentResolver().openInputStream(u);
-            String dst;
-            if (out != null && out.trim().length() > 0) {
-                dst = out.trim();
-            } else {
-                java.io.File dir = new java.io.File("/sdcard/Pictures");
-                if (!dir.exists()) {
-                    dir.mkdirs();
-                }
-                dst = new java.io.File(dir, "clip-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(new java.util.Date()) + ".png").getAbsolutePath();
-            }
-            java.io.FileOutputStream fo;
+            java.io.InputStream in = null;
+            java.io.FileOutputStream fo = null;
             try {
-                fo = new java.io.FileOutputStream(dst);
-            } catch (Throwable te) {
-                java.io.File d2 = new java.io.File(getExternalFilesDir(null), "clip");
-                d2.mkdirs();
-                dst = new java.io.File(d2, "clip-" + System.currentTimeMillis() + ".png").getAbsolutePath();
-                fo = new java.io.FileOutputStream(dst);
+                in = getContentResolver().openInputStream(u);
+                String dst;
+                if (out != null && out.trim().length() > 0) {
+                    dst = out.trim();
+                } else {
+                    java.io.File dir = new java.io.File("/sdcard/Pictures");
+                    if (!dir.exists()) {
+                        dir.mkdirs();
+                    }
+                    dst = new java.io.File(dir, "clip-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(new java.util.Date()) + ".png").getAbsolutePath();
+                }
+                try {
+                    fo = new java.io.FileOutputStream(dst);
+                } catch (Throwable te) {
+                    java.io.File d2 = new java.io.File(getExternalFilesDir(null), "clip");
+                    d2.mkdirs();
+                    dst = new java.io.File(d2, "clip-" + System.currentTimeMillis() + ".png").getAbsolutePath();
+                    fo = new java.io.FileOutputStream(dst);
+                }
+                byte[] b = new byte[65536];
+                int n;
+                while ((n = in.read(b)) > 0) {
+                    fo.write(b, 0, n);
+                }
+                fo.flush();
+                java.io.File f = new java.io.File(dst);
+                return "剪贴板图片存好了：" + dst + "（" + (f.length() / 1024) + " KB）";
+            } finally {
+                if (fo != null) {
+                    try { fo.close(); } catch (Throwable x) { }
+                }
+                if (in != null) {
+                    try { in.close(); } catch (Throwable x) { }
+                }
             }
-            byte[] b = new byte[65536];
-            int n;
-            while ((n = in.read(b)) > 0) {
-                fo.write(b, 0, n);
-            }
-            fo.flush();
-            fo.close();
-            in.close();
-            java.io.File f = new java.io.File(dst);
-            return "剪贴板图片存好了：" + dst + "（" + (f.length() / 1024) + " KB）";
         } catch (Throwable t) {
             return "error: 取剪贴板图片失败（" + t.getClass().getSimpleName() + "）" + t.getMessage();
         }
@@ -24628,19 +24684,28 @@ public class MainActivity extends Activity {
             cv.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, f.getName());
             cv.put(android.provider.MediaStore.Images.Media.MIME_TYPE, FileMime.of(f.getAbsolutePath()));
             Uri u = getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
-            java.io.OutputStream os = getContentResolver().openOutputStream(u);
-            java.io.FileInputStream fi = new java.io.FileInputStream(f);
-            byte[] b = new byte[65536];
-            int n;
-            while ((n = fi.read(b)) > 0) {
-                os.write(b, 0, n);
+            java.io.OutputStream os = null;
+            java.io.FileInputStream fi = null;
+            try {
+                os = getContentResolver().openOutputStream(u);
+                fi = new java.io.FileInputStream(f);
+                byte[] b = new byte[65536];
+                int n;
+                while ((n = fi.read(b)) > 0) {
+                    os.write(b, 0, n);
+                }
+                os.flush();
+                ClipData cd = ClipData.newUri(getContentResolver(), f.getName(), u);
+                cm.setPrimaryClip(cd);
+                return "已把 " + f.getName() + " 放进剪贴板";
+            } finally {
+                if (os != null) {
+                    try { os.close(); } catch (Throwable x) { }
+                }
+                if (fi != null) {
+                    try { fi.close(); } catch (Throwable x) { }
+                }
             }
-            os.flush();
-            os.close();
-            fi.close();
-            ClipData cd = ClipData.newUri(getContentResolver(), f.getName(), u);
-            cm.setPrimaryClip(cd);
-            return "已把 " + f.getName() + " 放进剪贴板";
         } catch (Throwable t) {
             return "error: 放剪贴板失败（" + t.getClass().getSimpleName() + "）" + t.getMessage();
         }

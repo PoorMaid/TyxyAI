@@ -296,7 +296,7 @@ public class Lan {
                     }
                 }
             } finally {
-                fo.close();
+                try { fo.close(); } catch (Throwable x) { }
             }
             say(so, 200, "收到 " + put + " 字节 → " + t.getAbsolutePath());
             return;
@@ -333,7 +333,7 @@ public class Lan {
                     o.write(b2, 0, n);
                 }
             } finally {
-                fi.close();
+                try { fi.close(); } catch (Throwable x) { }
             }
             o.flush();
             return;

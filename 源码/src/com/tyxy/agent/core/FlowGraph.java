@@ -158,7 +158,7 @@ public final class FlowGraph {
                     }
                 }
             } finally {
-                in.close();
+                try { in.close(); } catch (Throwable x) { }
             }
         } catch (Throwable t) {
             g.lastError = t == null ? "unknown" : t.toString();
@@ -185,7 +185,7 @@ public final class FlowGraph {
                 fo.write(o.toString().getBytes("UTF-8"));
                 fo.flush();
             } finally {
-                fo.close();
+                try { fo.close(); } catch (Throwable x) { }
             }
             return "已存图「" + name + "」，" + nodes.size() + " 节点 · " + edges.size() + " 连线";
         } catch (Throwable t) {

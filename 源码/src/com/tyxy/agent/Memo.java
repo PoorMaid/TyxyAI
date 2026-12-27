@@ -35,7 +35,7 @@ public class Memo {
                 }
                 return new String(bo.toByteArray(), "UTF-8");
             } finally {
-                in.close();
+                try { in.close(); } catch (Throwable x) { }
             }
         } catch (Throwable t) {
             return "";
@@ -55,7 +55,7 @@ public class Memo {
                 fo.write(s.getBytes("UTF-8"));
                 fo.flush();
             } finally {
-                fo.close();
+                try { fo.close(); } catch (Throwable x) { }
             }
         } catch (Throwable t) {
             Agent.log("记忆写入失败：" + t);

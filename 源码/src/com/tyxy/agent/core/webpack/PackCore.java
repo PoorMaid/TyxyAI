@@ -80,17 +80,23 @@ public class PackCore {
 
         List<String> names = new ArrayList<String>();
         List<byte[]> datas = new ArrayList<byte[]>();
-        ZipInputStream zin = new ZipInputStream(new ByteArrayInputStream(tpl));
-        ZipEntry en;
-        while ((en = zin.getNextEntry()) != null) {
-            ByteArrayOutputStream o = new ByteArrayOutputStream();
-            byte[] b = new byte[8192];
-            int n;
-            while ((n = zin.read(b)) > 0) o.write(b, 0, n);
-            names.add(en.getName());
-            datas.add(o.toByteArray());
+        ZipInputStream zin = null;
+        try {
+            zin = new ZipInputStream(new ByteArrayInputStream(tpl));
+            ZipEntry en;
+            while ((en = zin.getNextEntry()) != null) {
+                ByteArrayOutputStream o = new ByteArrayOutputStream();
+                byte[] b = new byte[8192];
+                int n;
+                while ((n = zin.read(b)) > 0) o.write(b, 0, n);
+                names.add(en.getName());
+                datas.add(o.toByteArray());
+            }
+        } finally {
+            if (zin != null) {
+                try { zin.close(); } catch (Throwable x) { }
+            }
         }
-        zin.close();
 
         z.add("AndroidManifest.xml", manifest(pkg, label, vc, vn));
 

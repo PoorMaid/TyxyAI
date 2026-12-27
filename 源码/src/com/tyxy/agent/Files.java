@@ -292,7 +292,7 @@ public class Files {
             String txt = new String(bo.toByteArray(), "UTF-8").replace("\r\n", "\n").replace("\r", "\n");
             return txt.split("\n", -1);
         } finally {
-            in.close();
+            try { in.close(); } catch (Throwable x) { }
         }
     }
 
@@ -344,7 +344,7 @@ public class Files {
                 fo.write(sb.toString().getBytes("UTF-8"));
                 fo.flush();
             } finally {
-                fo.close();
+                try { fo.close(); } catch (Throwable x) { }
             }
             return "已写入 " + f.getAbsolutePath() + "，现在 " + lines.size() + " 行（原内容备份成 .bak）";
         } catch (Throwable t) {

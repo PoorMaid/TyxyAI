@@ -861,15 +861,21 @@ public class Flow {
             if (!f.exists()) {
                 return null;
             }
-            InputStream in = new FileInputStream(f);
+            InputStream in = null;
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            byte[] b = new byte[4096];
-            int n;
-            while ((n = in.read(b)) > 0) {
-                bo.write(b, 0, n);
+            try {
+                in = new FileInputStream(f);
+                byte[] b = new byte[4096];
+                int n;
+                while ((n = in.read(b)) > 0) {
+                    bo.write(b, 0, n);
+                }
+                return new String(bo.toByteArray(), "UTF-8");
+            } finally {
+                if (in != null) {
+                    try { in.close(); } catch (Throwable x) { }
+                }
             }
-            in.close();
-            return new String(bo.toByteArray(), "UTF-8");
         } catch (Throwable t) {
             return null;
         }

@@ -19,7 +19,6 @@ public class Ui {
         public AccessibilityNodeInfo node;
     }
 
-    static ArrayList<El> cache = new ArrayList<El>();
     static int seq = 0;
     static long listedAt;
 
@@ -328,7 +327,6 @@ public class Ui {
             ArrayList<El> out = new ArrayList<El>();
             seq = 0;
             walk(root, out, 0);
-            cache = out;
             return out;
         } catch (Throwable t) {
             return null;

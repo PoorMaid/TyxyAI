@@ -131,7 +131,7 @@ public class Backup {
             try {
                 fo.write(dump(c).getBytes("UTF-8"));
             } finally {
-                fo.close();
+                try { fo.close(); } catch (Throwable x) { }
             }
             return t.getAbsolutePath();
         } catch (Throwable t) {

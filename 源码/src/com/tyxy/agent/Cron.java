@@ -109,7 +109,7 @@ public class Cron {
             try {
                 fo.write(b.toString().getBytes("UTF-8"));
             } finally {
-                fo.close();
+                try { fo.close(); } catch (Throwable x) { }
             }
         } catch (Throwable t) {
         }

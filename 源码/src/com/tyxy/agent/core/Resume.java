@@ -41,7 +41,7 @@ public final class Resume {
                 }
                 return new String(bo.toByteArray(), "UTF-8").trim();
             } finally {
-                in.close();
+                try { in.close(); } catch (Throwable x) { }
             }
         } catch (Throwable t) {
             return "";
@@ -88,7 +88,7 @@ public final class Resume {
                 fo.write(s.getBytes("UTF-8"));
                 fo.flush();
             } finally {
-                fo.close();
+                try { fo.close(); } catch (Throwable x) { }
             }
         } catch (Throwable t) {
         }

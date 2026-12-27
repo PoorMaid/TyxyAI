@@ -592,6 +592,8 @@ public final class Git {
     static NetKit.Res rawPost(Context c, String url, byte[] bytes, String contentType) {
         NetKit.Res out = new NetKit.Res();
         HttpURLConnection conn = null;
+        OutputStream o = null;
+        InputStream in = null;
         try {
             conn = (HttpURLConnection) new java.net.URL(url).openConnection();
             conn.setRequestMethod("POST");
@@ -603,12 +605,12 @@ public final class Git {
             conn.setRequestProperty("Content-Type", contentType);
             conn.setRequestProperty("Content-Length", String.valueOf(bytes.length));
             conn.setDoOutput(true);
-            OutputStream o = conn.getOutputStream();
+            o = conn.getOutputStream();
             o.write(bytes);
             o.flush();
             o.close();
             out.code = conn.getResponseCode();
-            InputStream in = out.code >= 400 ? conn.getErrorStream() : conn.getInputStream();
+            in = out.code >= 400 ? conn.getErrorStream() : conn.getInputStream();
             if (in != null) {
                 ByteArrayOutputStream bo = new ByteArrayOutputStream();
                 byte[] b = new byte[8192];
@@ -616,7 +618,6 @@ public final class Git {
                 while ((n = in.read(b)) > 0) {
                     bo.write(b, 0, n);
                 }
-                in.close();
                 out.body = new String(bo.toByteArray(), "UTF-8");
             }
         } catch (Throwable t) {
@@ -630,6 +631,12 @@ public final class Git {
                     conn.disconnect();
                 } catch (Throwable t) {
                 }
+            }
+            if (o != null) {
+                try { o.close(); } catch (Throwable x) { }
+            }
+            if (in != null) {
+                try { in.close(); } catch (Throwable x) { }
             }
         }
         return out;
@@ -647,14 +654,20 @@ public final class Git {
     }
 
     static byte[] readAll(File f) throws Throwable {
-        FileInputStream in = new FileInputStream(f);
+        FileInputStream in = null;
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        byte[] b = new byte[8192];
-        int n;
-        while ((n = in.read(b)) > 0) {
-            bo.write(b, 0, n);
+        try {
+            in = new FileInputStream(f);
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = in.read(b)) > 0) {
+                bo.write(b, 0, n);
+            }
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable x) { }
+            }
         }
-        in.close();
         return bo.toByteArray();
     }
 

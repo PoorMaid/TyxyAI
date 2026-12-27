@@ -682,7 +682,7 @@ public class Gadgets {
                 fo.write(bo.toByteArray());
                 fo.flush();
             } finally {
-                fo.close();
+                try { fo.close(); } catch (Throwable x) { }
             }
             String res = "原图 " + ow + "x" + oh + " " + size(src.length()) + "\n"
                     + "输出 " + step.getWidth() + "x" + step.getHeight() + " " + size(of.length()) + "\n" + of.getAbsolutePath();
@@ -1422,6 +1422,7 @@ public class Gadgets {
 
     public static String webtext(String url, int max) {
         HttpURLConnection conn = null;
+        InputStream in = null;
         try {
             if (url == null || url.trim().length() == 0) {
                 return "error: 要 url=\"https://…\"";
@@ -1436,7 +1437,7 @@ public class Gadgets {
                 return "error: 服务器回了 " + code + "（" + conn.getResponseMessage() + "）";
             }
             String ct = conn.getContentType();
-            InputStream in = conn.getInputStream();
+            in = conn.getInputStream();
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
             int n;
@@ -1444,7 +1445,6 @@ public class Gadgets {
             while ((n = in.read(buf)) > 0 && bo.size() < cap) {
                 bo.write(buf, 0, n);
             }
-            in.close();
             byte[] data = bo.toByteArray();
             String cs = "UTF-8";
             if (ct != null) {
@@ -1484,6 +1484,9 @@ public class Gadgets {
                     conn.disconnect();
                 }
             } catch (Throwable t) {
+            }
+            if (in != null) {
+                try { in.close(); } catch (Throwable x) { }
             }
         }
     }

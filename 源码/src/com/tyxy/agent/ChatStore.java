@@ -128,7 +128,7 @@ public class ChatStore {
                     fo.write(chunk.getBytes("UTF-8"));
                     fo.getFD().sync();
                 } finally {
-                    fo.close();
+                    try { fo.close(); } catch (Throwable x) { }
                 }
             } catch (Throwable t) {
             }
@@ -147,7 +147,7 @@ public class ChatStore {
                 try {
                     fo.write((line + "\n").getBytes("UTF-8"));
                 } finally {
-                    fo.close();
+                    try { fo.close(); } catch (Throwable x) { }
                 }
             } catch (Throwable t) {
             }
@@ -170,7 +170,7 @@ public class ChatStore {
                 try {
                     fo.write(one.getBytes("UTF-8"));
                 } finally {
-                    fo.close();
+                    try { fo.close(); } catch (Throwable x) { }
                 }
             } catch (Throwable t) {
             }
@@ -195,7 +195,7 @@ public class ChatStore {
                     }
                     fo.getFD().sync();
                 } finally {
-                    fo.close();
+                    try { fo.close(); } catch (Throwable x) { }
                 }
                 if (!tmp.renameTo(f)) {
                     f.delete();

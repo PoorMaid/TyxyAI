@@ -161,15 +161,21 @@ public class FilePrep {
     }
 
     static String readEntry(ZipFile z, ZipEntry e) throws Exception {
-        java.io.InputStream in = z.getInputStream(e);
-        ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        byte[] b = new byte[8192];
-        int n;
-        while ((n = in.read(b)) > 0 && bo.size() < 400000) {
-            bo.write(b, 0, n);
+        java.io.InputStream in = null;
+        try {
+            in = z.getInputStream(e);
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = in.read(b)) > 0 && bo.size() < 400000) {
+                bo.write(b, 0, n);
+            }
+            return new String(bo.toByteArray(), "UTF-8");
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable x) { }
+            }
         }
-        in.close();
-        return new String(bo.toByteArray(), "UTF-8");
     }
 
     static String stripXml(String x) {
