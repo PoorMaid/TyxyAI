@@ -153,8 +153,8 @@ public class Tools {
             }
             Call c = new Call();
             c.name = name.toLowerCase(java.util.Locale.US);
-            c.attrs = m.group(2);
-            c.body = m.group(3);
+            c.attrs = m.group(2) == null ? "" : m.group(2);
+            c.body = m.group(3) == null ? "" : m.group(3);
             c.at = m.start();
             out.add(c);
         }
@@ -167,7 +167,7 @@ public class Tools {
             }
             Call c = new Call();
             c.name = name.toLowerCase(java.util.Locale.US);
-            c.attrs = s.group(2);
+            c.attrs = s.group(2) == null ? "" : s.group(2);
             c.body = "";
             c.at = s.start();
             out.add(c);

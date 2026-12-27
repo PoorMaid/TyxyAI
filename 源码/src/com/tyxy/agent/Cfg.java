@@ -33,12 +33,29 @@ public class Cfg {
         return c.getSharedPreferences("cfg", Context.MODE_PRIVATE);
     }
 
+    static int clamp(int v, int lo, int hi) {
+        if (v < lo) {
+            return lo;
+        }
+        if (v > hi) {
+            return hi;
+        }
+        return v;
+    }
+
     public static Cfg load(Context c) {
         Cfg s = new Cfg();
         SharedPreferences sp = p(c);
-        s.delayMin = sp.getInt("dmin", 3000);
-        s.delayMax = sp.getInt("dmax", 7000);
-        s.maxSteps = sp.getInt("steps", 30);
+        int dmin = sp.getInt("dmin", 3000);
+        int dmax = sp.getInt("dmax", 7000);
+        dmin = clamp(dmin, 0, 60000);
+        dmax = clamp(dmax, 0, 120000);
+        if (dmax < dmin) {
+            dmax = dmin;
+        }
+        s.delayMin = dmin;
+        s.delayMax = dmax;
+        s.maxSteps = clamp(sp.getInt("steps", 30), 1, 500);
         s.ua = sp.getString("ua", UA_AUTO);
         s.autoContinue = sp.getBoolean("auto", false);
         s.keepAlive = sp.getBoolean("keep", true);
@@ -48,9 +65,9 @@ public class Cfg {
         s.autoTakeover = sp.getBoolean("autotake", true);
         s.apiOnly = sp.getBoolean("apionly", false);
         s.apiYield = sp.getBoolean("apiyield", true);
-        s.apiWaitMs = sp.getInt("apiwait", 12000);
+        s.apiWaitMs = clamp(sp.getInt("apiwait", 12000), 1000, 120000);
         s.notes = sp.getString("notes", "");
-        s.font = sp.getInt("font", 14);
+        s.font = clamp(sp.getInt("font", 14), 10, 24);
         s.chatUrl = sp.getString("chatUrl", "");
         s.appChat = sp.getString("appChat", "");
         s.home = sp.getString("home", "");

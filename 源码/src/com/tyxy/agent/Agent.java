@@ -1761,6 +1761,9 @@ public class Agent {
     }
 
     public String readJs(String code, int waitMs) {
+        if (WV == null) {
+            return "";
+        }
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
             return null;
         }

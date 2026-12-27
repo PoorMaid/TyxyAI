@@ -70,6 +70,9 @@ public final class LongText {
         if (s == null || s.length() == 0) {
             return out;
         }
+        if (max <= 0) {
+            max = TXT_CHARS;
+        }
         int at = 0;
         int len = s.length();
         int guard = 0;
