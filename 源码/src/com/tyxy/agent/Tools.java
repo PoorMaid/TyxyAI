@@ -551,6 +551,9 @@ public class Tools {
         if (name == null || name.length() == 0) {
             return;
         }
+        if (val == null) {
+            val = "";
+        }
         String n = name.toLowerCase();
         if (contentParam(n)) {
             if (body.length() > 0) {
@@ -969,6 +972,9 @@ public class Tools {
     }
 
     static long num(String s, long def) {
+        if (s == null) {
+            return def;
+        }
         try {
             return Long.parseLong(s.trim());
         } catch (Throwable t) {
@@ -977,6 +983,9 @@ public class Tools {
     }
 
     static int num(String s, int def) {
+        if (s == null) {
+            return def;
+        }
         try {
             return Integer.parseInt(s.trim());
         } catch (Throwable t) {
@@ -985,6 +994,9 @@ public class Tools {
     }
 
     static String waitFile(String path, boolean gone, int to) {
+        if (path == null) {
+            return "error: 路径为空";
+        }
         java.io.File f = new java.io.File(path.trim());
         long end = System.currentTimeMillis() + Math.max(600, to);
         int n = 0;
