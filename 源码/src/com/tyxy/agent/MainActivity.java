@@ -307,7 +307,10 @@ public class MainActivity extends Activity {
         if (!Care.noticeDone(this)) {
             root.postDelayed(new Runnable() {
                 public void run() {
-                    noticeDlg();
+                    try {
+                        noticeDlg();
+                    } catch (Throwable t) {
+                    }
                 }
             }, 800);
         }
@@ -376,17 +379,23 @@ public class MainActivity extends Activity {
         chatView.post(new Runnable() {
             public void run() {
                 try {
-                    ChatIO.migrate(MainActivity.this);
+                    try {
+                        ChatIO.migrate(MainActivity.this);
+                    } catch (Throwable t) {
+                    }
+                    restoreChat();
+                    webFocus(false);
+                    if (!handleAppIntent(getIntent())) {
+                        chatView.postDelayed(new Runnable() {
+                            public void run() {
+                                try {
+                                    resumeHint();
+                                } catch (Throwable t) {
+                                }
+                            }
+                        }, 1200);
+                    }
                 } catch (Throwable t) {
-                }
-                restoreChat();
-                webFocus(false);
-                if (!handleAppIntent(getIntent())) {
-                    chatView.postDelayed(new Runnable() {
-                        public void run() {
-                            resumeHint();
-                        }
-                    }, 1200);
                 }
             }
         });
@@ -3434,7 +3443,10 @@ public class MainActivity extends Activity {
         }
         ui.postDelayed(new Runnable() {
             public void run() {
-                webWatchStep();
+                try {
+                    webWatchStep();
+                } catch (Throwable t) {
+                }
             }
         }, 2500L);
     }
@@ -3718,7 +3730,10 @@ public class MainActivity extends Activity {
                 capAt = 0L;
                 ui.postDelayed(new Runnable() {
                     public void run() {
-                        capRefresh();
+                        try {
+                            capRefresh();
+                        } catch (Throwable t) {
+                        }
                     }
                 }, 2600L);
                 final String lu = url;
@@ -4998,7 +5013,10 @@ public class MainActivity extends Activity {
         v.addView(capHs, new LinearLayout.LayoutParams(-1, dp(30)));
         ui.postDelayed(new Runnable() {
             public void run() {
-                capRefresh();
+                try {
+                    capRefresh();
+                } catch (Throwable t) {
+                }
             }
         }, 9000L);
 
@@ -7470,10 +7488,13 @@ public class MainActivity extends Activity {
         final int gen = siteGen;
         ui.postDelayed(new Runnable() {
             public void run() {
-                if (gen != siteGen) {
-                    return;
+                try {
+                    if (gen != siteGen) {
+                        return;
+                    }
+                    autoVerify();
+                } catch (Throwable x) {
                 }
-                autoVerify();
             }
         }, 12000L);
     }
@@ -7519,10 +7540,13 @@ public class MainActivity extends Activity {
                         final int g2 = siteGen;
                         ui.postDelayed(new Runnable() {
                             public void run() {
-                                if (g2 != siteGen) {
-                                    return;
+                                try {
+                                    if (g2 != siteGen) {
+                                        return;
+                                    }
+                                    autoVerify(round + 1);
+                                } catch (Throwable x) {
                                 }
-                                autoVerify(round + 1);
                             }
                         }, 6000L);
                         return;
@@ -16522,7 +16546,10 @@ public class MainActivity extends Activity {
                 final String cc = cmd;
                 ui.postDelayed(new Runnable() {
                     public void run() {
-                        sendQuickRaw(cc);
+                        try {
+                            sendQuickRaw(cc);
+                        } catch (Throwable t) {
+                        }
                     }
                 }, 7000L);
                 return;
@@ -17975,7 +18002,10 @@ public class MainActivity extends Activity {
                 }
                 ui.postDelayed(new Runnable() {
                     public void run() {
-                        loadChats(box, hint, d);
+                        try {
+                            loadChats(box, hint, d);
+                        } catch (Throwable t) {
+                        }
                     }
                 }, 1500);
             }
@@ -19541,8 +19571,11 @@ public class MainActivity extends Activity {
                     if (ui != null) {
                         ui.postDelayed(new Runnable() {
                             public void run() {
-                                if (Agent.I == null || !Agent.I.running) {
-                                    keepScreen(false);
+                                try {
+                                    if (Agent.I == null || !Agent.I.running) {
+                                        keepScreen(false);
+                                    }
+                                } catch (Throwable x) {
                                 }
                             }
                         }, 180000L);
@@ -19647,14 +19680,17 @@ public class MainActivity extends Activity {
             pendingAi = n;
             chatInput.postDelayed(new Runnable() {
                 public void run() {
-                    if (typing()) {
-                        chatInput.postDelayed(this, 900);
-                        return;
-                    }
-                    String v = pendingAi;
-                    pendingAi = null;
-                    if (v != null) {
-                        showAi(v);
+                    try {
+                        if (typing()) {
+                            chatInput.postDelayed(this, 900);
+                            return;
+                        }
+                        String v = pendingAi;
+                        pendingAi = null;
+                        if (v != null) {
+                            showAi(v);
+                        }
+                    } catch (Throwable x) {
                     }
                 }
             }, 900);
@@ -19920,8 +19956,11 @@ public class MainActivity extends Activity {
             appendLog("已把网页存储还给这个账号：" + h);
             wv.postDelayed(new Runnable() {
                 public void run() {
-                    if (wv != null) {
-                        wv.reload();
+                    try {
+                        if (wv != null) {
+                            wv.reload();
+                        }
+                    } catch (Throwable x) {
                     }
                 }
             }, 900L);
@@ -21323,7 +21362,10 @@ public class MainActivity extends Activity {
                     }
                     wv.postDelayed(new Runnable() {
                         public void run() {
-                            healPage("切到网页");
+                            try {
+                                healPage("切到网页");
+                            } catch (Throwable t) {
+                            }
                         }
                     }, 1200L);
                 }
@@ -25444,9 +25486,12 @@ public class MainActivity extends Activity {
                     final String qq = q.trim();
                     ui.postDelayed(new Runnable() {
                         public void run() {
-                            chatAdd("系统", "上次在通知栏回的话，补发出去");
-                            chatInput.setText(qq);
-                            sendFromChat();
+                            try {
+                                chatAdd("系统", "上次在通知栏回的话，补发出去");
+                                chatInput.setText(qq);
+                                sendFromChat();
+                            } catch (Throwable t) {
+                            }
                         }
                     }, 1200);
                 }
@@ -25593,7 +25638,10 @@ public class MainActivity extends Activity {
             }
             chatScroll.postDelayed(new Runnable() {
                 public void run() {
-                    cronFire(t);
+                    try {
+                        cronFire(t);
+                    } catch (Throwable x) {
+                    }
                 }
             }, 2500L);
         }

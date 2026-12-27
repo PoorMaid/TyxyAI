@@ -90,16 +90,19 @@ public class PageGuard {
         });
         w.postDelayed(new Runnable() {
             public void run() {
-                if (done[0]) {
-                    return;
-                }
-                done[0] = true;
-                state = BAD;
-                why = "4 秒没回应（网页卡死或渲染进程挂了）";
-                at = System.currentTimeMillis();
-                json = "";
-                if (cb != null) {
-                    cb.on(state, why, "");
+                try {
+                    if (done[0]) {
+                        return;
+                    }
+                    done[0] = true;
+                    state = BAD;
+                    why = "4 秒没回应（网页卡死或渲染进程挂了）";
+                    at = System.currentTimeMillis();
+                    json = "";
+                    if (cb != null) {
+                        cb.on(state, why, "");
+                    }
+                } catch (Throwable t) {
                 }
             }
         }, 4000);
