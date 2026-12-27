@@ -9010,15 +9010,17 @@ public class MainActivity extends Activity {
         if (body == null || body.trim().length() == 0) {
             return "剧本是空的。把要跑的步骤写进标签正文，一行一条：<wf do=\"save\" name=\"巡检\">sh uptime\nsay 好了</wf>";
         }
+        FileOutputStream fo = null;
         try {
-            FileOutputStream fo = new FileOutputStream(new File(wfDir(), name.trim() + ".txt"));
+            fo = new FileOutputStream(new File(wfDir(), name.trim() + ".txt"));
             fo.write(body.getBytes("UTF-8"));
-            fo.close();
             int lines = body.split("\n").length;
             return "工作流「" + name.trim() + "」已存，" + lines + " 行 " + body.length() + " 字。"
                     + "跑它：<wf do=\"run\" name=\"" + name.trim() + "\"/>";
         } catch (Throwable t) {
             return "存失败：" + t;
+        } finally {
+            if (fo != null) { try { fo.close(); } catch (Throwable x) { } }
         }
     }
 
@@ -24714,16 +24716,17 @@ public class MainActivity extends Activity {
     }
 
     void saveText(String prefix, String content) {
+        FileOutputStream fo = null;
         try {
             String name = prefix + "-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt";
             File f = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), name);
-            FileOutputStream fo = new FileOutputStream(f);
+            fo = new FileOutputStream(f);
             fo.write(content.getBytes("UTF-8"));
             fo.flush();
-            fo.close();
             appendLog("已保存：" + f.getAbsolutePath());
             Toast.makeText(this, "已保存到 Download/" + name, Toast.LENGTH_LONG).show();
         } catch (Throwable t) {
+            FileOutputStream fo2 = null;
             try {
                 String name = prefix + "-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt";
                 File d = getExternalFilesDir(null);
@@ -24731,16 +24734,19 @@ public class MainActivity extends Activity {
                     d = getFilesDir();
                 }
                 File f = new File(d, name);
-                FileOutputStream fo = new FileOutputStream(f);
-                fo.write(content.getBytes("UTF-8"));
-                fo.flush();
-                fo.close();
+                fo2 = new FileOutputStream(f);
+                fo2.write(content.getBytes("UTF-8"));
+                fo2.flush();
                 appendLog("Download 写不进去，已存到：" + f.getAbsolutePath() + "（可在文件管理器 Android/data/com.tyxy.agent/files 里找）");
                 Toast.makeText(this, "已存到应用目录：" + name, Toast.LENGTH_LONG).show();
             } catch (Throwable t2) {
                 appendLog("两种路径都存不了：" + t2);
                 Toast.makeText(this, "保存失败", Toast.LENGTH_SHORT).show();
+            } finally {
+                if (fo2 != null) { try { fo2.close(); } catch (Throwable x) { } }
             }
+        } finally {
+            if (fo != null) { try { fo.close(); } catch (Throwable x) { } }
         }
     }
 

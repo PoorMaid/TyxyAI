@@ -131,11 +131,15 @@ public final class LongText {
             String stamp = new java.text.SimpleDateFormat("MMdd-HHmm", Locale.US).format(new java.util.Date());
             for (int i = 0; i < n; i++) {
                 File f = new File(d, "正文" + stamp + "-" + (i + 1) + "of" + n + ".txt");
-                java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+                java.io.FileOutputStream fo = null;
                 String head = "【第 " + (i + 1) + "/" + n + " 段】原文共 " + text.length()
                         + " 字，这段从第 " + (i == 0 ? 1 : 0) + "字开始，结尾与下一段有一小段重叠，衔接处不用重复读。\n\n";
-                fo.write((head + segs.get(i)).getBytes("UTF-8"));
-                fo.close();
+                try {
+                    fo = new java.io.FileOutputStream(f);
+                    fo.write((head + segs.get(i)).getBytes("UTF-8"));
+                } finally {
+                    if (fo != null) { try { fo.close(); } catch (Throwable x) { } }
+                }
                 out.add(f.getAbsolutePath());
             }
         } catch (Throwable t) {

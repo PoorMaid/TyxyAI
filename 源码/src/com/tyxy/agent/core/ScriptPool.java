@@ -175,10 +175,14 @@ public final class ScriptPool {
             for (Map.Entry<String, byte[]> fe : pe.getValue().entrySet()) {
                 String fn = safePartFile(fe.getKey());
                 if (fn.length() == 0) continue;
-                FileOutputStream fo = new FileOutputStream(new File(pd, fn));
-                fo.write(fe.getValue());
-                fo.flush();
-                fo.close();
+                FileOutputStream fo = null;
+                try {
+                    fo = new FileOutputStream(new File(pd, fn));
+                    fo.write(fe.getValue());
+                    fo.flush();
+                } finally {
+                    if (fo != null) { try { fo.close(); } catch (Throwable x) { } }
+                }
                 total++;
             }
         }
@@ -492,10 +496,14 @@ public final class ScriptPool {
             o.put("at", m.at);
             File dir = new File(rootDir(c), m.id);
             File old = new File(dir, "meta.json");
-            FileOutputStream fo = new FileOutputStream(new File(dir, "config.json"));
-            fo.write(o.toString().getBytes("UTF-8"));
-            fo.flush();
-            fo.close();
+            FileOutputStream fo = null;
+            try {
+                fo = new FileOutputStream(new File(dir, "config.json"));
+                fo.write(o.toString().getBytes("UTF-8"));
+                fo.flush();
+            } finally {
+                if (fo != null) { try { fo.close(); } catch (Throwable x) { } }
+            }
             if (old.exists()) {
                 old.delete();
             }
@@ -661,10 +669,14 @@ public final class ScriptPool {
             if (!d.exists()) {
                 d.mkdirs();
             }
-            FileOutputStream fo = new FileOutputStream(new File(d, fn));
-            fo.write(text.getBytes("UTF-8"));
-            fo.flush();
-            fo.close();
+            FileOutputStream fo = null;
+            try {
+                fo = new FileOutputStream(new File(d, fn));
+                fo.write(text.getBytes("UTF-8"));
+                fo.flush();
+            } finally {
+                if (fo != null) { try { fo.close(); } catch (Throwable x) { } }
+            }
             Meta m = meta(c, id);
             if (m != null) {
                 m.at = System.currentTimeMillis();
@@ -909,10 +921,14 @@ public final class ScriptPool {
         File tmp = new File(c.getFilesDir(), "dl_" + id + ".tmp");
         String result;
         try {
-            java.io.FileOutputStream fo = new java.io.FileOutputStream(tmp);
-            fo.write(bytes);
-            fo.flush();
-            fo.close();
+            java.io.FileOutputStream fo = null;
+            try {
+                fo = new java.io.FileOutputStream(tmp);
+                fo.write(bytes);
+                fo.flush();
+            } finally {
+                if (fo != null) { try { fo.close(); } catch (Throwable x) { } }
+            }
             boolean isZip = url.toLowerCase(Locale.ROOT).endsWith(".zip") || bytes.length > 4
                     && (bytes[0] == 0x50 && bytes[1] == 0x4b);
             if (isZip) {

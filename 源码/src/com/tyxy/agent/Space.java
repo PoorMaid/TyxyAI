@@ -69,14 +69,16 @@ public class Space {
         if (f == null || body == null) {
             return false;
         }
+        java.io.FileOutputStream fo = null;
         try {
-            java.io.FileOutputStream fo = new java.io.FileOutputStream(f, false);
+            fo = new java.io.FileOutputStream(f, false);
             fo.write(body.getBytes("UTF-8"));
             fo.getFD().sync();
-            fo.close();
             return true;
         } catch (Throwable t) {
             return false;
+        } finally {
+            if (fo != null) { try { fo.close(); } catch (Throwable x) { } }
         }
     }
 

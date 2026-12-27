@@ -843,13 +843,15 @@ public class Flow {
     }
 
     static void save(MainActivity c, String name, String text) {
+        FileOutputStream o = null;
         try {
             File f = new File(dir(c), safe(name) + ".txt");
-            FileOutputStream o = new FileOutputStream(f);
+            o = new FileOutputStream(f);
             o.write(text.getBytes("UTF-8"));
             o.flush();
-            o.close();
         } catch (Throwable t) {
+        } finally {
+            if (o != null) { try { o.close(); } catch (Throwable x) { } }
         }
     }
 
