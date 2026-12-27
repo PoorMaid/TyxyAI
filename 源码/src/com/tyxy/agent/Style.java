@@ -65,8 +65,11 @@ public class Style {
         b.setBackground(bg);
         b.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                if (back != null) {
-                    back.run();
+                try {
+                    if (back != null) {
+                        back.run();
+                    }
+                } catch (Throwable t) {
                 }
             }
         });
@@ -101,13 +104,17 @@ public class Style {
     public static void press(final View v) {
         v.setOnTouchListener(new View.OnTouchListener() {
             public boolean onTouch(View view, android.view.MotionEvent e) {
-                if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) {
-                    view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).start();
-                } else if (e.getAction() == android.view.MotionEvent.ACTION_UP
-                        || e.getAction() == android.view.MotionEvent.ACTION_CANCEL) {
-                    view.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+                try {
+                    if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                        view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).start();
+                    } else if (e.getAction() == android.view.MotionEvent.ACTION_UP
+                            || e.getAction() == android.view.MotionEvent.ACTION_CANCEL) {
+                        view.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+                    }
+                    return false;
+                } catch (Throwable t) {
+                    return false;
                 }
-                return false;
             }
         });
     }

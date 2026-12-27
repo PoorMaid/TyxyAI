@@ -69,7 +69,10 @@ public class WebPackActivity extends Activity {
             root.addView(Style.topBar(this, "网页应用打包", new Runnable() {
                 @Override
                 public void run() {
-                    finish();
+                    try {
+                        finish();
+                    } catch (Throwable x) {
+                    }
                 }
             }));
 
@@ -92,9 +95,12 @@ public class WebPackActivity extends Activity {
             pickDir.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    Intent i = new Intent(WebPackActivity.this, FileManActivity.class);
-                    i.putExtra("pick", "dir");
-                    startActivityForResult(i, REQ_DIR);
+                    try {
+                        Intent i = new Intent(WebPackActivity.this, FileManActivity.class);
+                        i.putExtra("pick", "dir");
+                        startActivityForResult(i, REQ_DIR);
+                    } catch (Throwable x) {
+                    }
                 }
             });
             dirPath = Style.label(this, "未选择（需含 index.html 的整个 HTML 工程目录）", 12f, Style.SUB);
@@ -125,10 +131,13 @@ public class WebPackActivity extends Activity {
             importIcon.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    Intent i = new Intent(WebPackActivity.this, FileManActivity.class);
-                    i.putExtra("pick", "file");
-                    i.putExtra("filter", "png,jpg,jpeg,webp");
-                    startActivityForResult(i, REQ_ICON);
+                    try {
+                        Intent i = new Intent(WebPackActivity.this, FileManActivity.class);
+                        i.putExtra("pick", "file");
+                        i.putExtra("filter", "png,jpg,jpeg,webp");
+                        startActivityForResult(i, REQ_ICON);
+                    } catch (Throwable x) {
+                    }
                 }
             });
             card.addView(importIcon, Style.lpw(-2, -2, 0, 10, 0, 0, 0f));
@@ -154,10 +163,13 @@ public class WebPackActivity extends Activity {
             pickKs.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    Intent i = new Intent(WebPackActivity.this, FileManActivity.class);
-                    i.putExtra("pick", "file");
-                    i.putExtra("filter", "p12,pfx,jks,bks,keystore");
-                    startActivityForResult(i, REQ_KS);
+                    try {
+                        Intent i = new Intent(WebPackActivity.this, FileManActivity.class);
+                        i.putExtra("pick", "file");
+                        i.putExtra("filter", "p12,pfx,jks,bks,keystore");
+                        startActivityForResult(i, REQ_KS);
+                    } catch (Throwable x) {
+                    }
                 }
             });
             ksPathView = Style.label(this, "未选择", 12f, Style.SUB);
@@ -177,7 +189,10 @@ public class WebPackActivity extends Activity {
             packBtn.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    startPack();
+                    try {
+                        startPack();
+                    } catch (Throwable x) {
+                    }
                 }
             });
             card.addView(packBtn, Style.lpw(-1, -2, 0, 16, 0, 0, 0f));
@@ -206,10 +221,13 @@ public class WebPackActivity extends Activity {
         btn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Intent i = new Intent(WebPackActivity.this, FileManActivity.class);
-                i.putExtra("pick", "file");
-                i.putExtra("filter", filter);
-                startActivityForResult(i, req);
+                try {
+                    Intent i = new Intent(WebPackActivity.this, FileManActivity.class);
+                    i.putExtra("pick", "file");
+                    i.putExtra("filter", filter);
+                    startActivityForResult(i, req);
+                } catch (Throwable x) {
+                }
             }
         });
         TextView view = Style.label(this, "未选择", 12f, Style.SUB);
@@ -237,9 +255,12 @@ public class WebPackActivity extends Activity {
         b.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                boolean now = !(Boolean) b.getTag();
-                b.setTag(now);
-                b.setText(label + "：" + (now ? "开" : "关"));
+                try {
+                    boolean now = !(Boolean) b.getTag();
+                    b.setTag(now);
+                    b.setText(label + "：" + (now ? "开" : "关"));
+                } catch (Throwable x) {
+                }
             }
         });
         return b;
@@ -280,9 +301,12 @@ public class WebPackActivity extends Activity {
             iv.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    iconChoice = idx;
-                    importedIcon = null;
-                    refreshIcons();
+                    try {
+                        iconChoice = idx;
+                        importedIcon = null;
+                        refreshIcons();
+                    } catch (Throwable x) {
+                    }
                 }
             });
             iconRow.addView(iv, Style.lpw(-2, -2, 0, 0, 10, 0, 0f));
@@ -340,17 +364,23 @@ public class WebPackActivity extends Activity {
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
-                            packBtn.setEnabled(true);
-                            status.setText("打包完成：" + path);
-                            refreshProducts();
+                            try {
+                                packBtn.setEnabled(true);
+                                status.setText("打包完成：" + path);
+                                refreshProducts();
+                            } catch (Throwable x) {
+                            }
                         }
                     });
                 } catch (final Throwable t) {
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
-                            packBtn.setEnabled(true);
-                            status.setText("打包失败：" + (t.getMessage() == null ? t : t.getMessage()));
+                            try {
+                                packBtn.setEnabled(true);
+                                status.setText("打包失败：" + (t.getMessage() == null ? t : t.getMessage()));
+                            } catch (Throwable x) {
+                            }
                         }
                     });
                 }
@@ -421,15 +451,21 @@ public class WebPackActivity extends Activity {
             install.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    installApk(f);
+                    try {
+                        installApk(f);
+                    } catch (Throwable x) {
+                    }
                 }
             });
             TextView del = Style.button(this, "删除", false);
             del.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    f.delete();
-                    refreshProducts();
+                    try {
+                        f.delete();
+                        refreshProducts();
+                    } catch (Throwable x) {
+                    }
                 }
             });
             row.addView(info, Style.lpw(-1, -2, 0, 0, 10, 0, 1f));

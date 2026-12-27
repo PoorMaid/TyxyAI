@@ -108,8 +108,11 @@ public class Sheet {
                     b.setPadding(Style.dp(a, 10), Style.dp(a, 9), Style.dp(a, 10), Style.dp(a, 9));
                     b.setOnClickListener(new View.OnClickListener() {
                         public void onClick(View x) {
-                            if (r != null) {
-                                r.run();
+                            try {
+                                if (r != null) {
+                                    r.run();
+                                }
+                            } catch (Throwable t) {
                             }
                         }
                     });
@@ -122,7 +125,10 @@ public class Sheet {
             if (c.open != null) {
                 card.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View x) {
-                        c.open.run();
+                        try {
+                            c.open.run();
+                        } catch (Throwable t) {
+                        }
                     }
                 });
                 Style.press(card);
@@ -242,31 +248,35 @@ public class Sheet {
             boolean on = false;
 
             public boolean onTouch(View v, MotionEvent e) {
-                int act = e.getAction();
-                if (act == MotionEvent.ACTION_DOWN) {
-                    y0 = e.getRawY();
-                    on = true;
-                    return true;
-                }
-                if (act == MotionEvent.ACTION_MOVE && on) {
-                    float dy = e.getRawY() - y0;
-                    if (dy < 0) {
-                        dy = 0;
+                try {
+                    int act = e.getAction();
+                    if (act == MotionEvent.ACTION_DOWN) {
+                        y0 = e.getRawY();
+                        on = true;
+                        return true;
                     }
-                    panel.setTranslationY(dy);
-                    return true;
-                }
-                if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
-                    float dy = e.getRawY() - y0;
-                    on = false;
-                    if (dy > th) {
-                        slideDown(panel, d);
-                    } else {
-                        panel.animate().translationY(0).setDuration(140).start();
+                    if (act == MotionEvent.ACTION_MOVE && on) {
+                        float dy = e.getRawY() - y0;
+                        if (dy < 0) {
+                            dy = 0;
+                        }
+                        panel.setTranslationY(dy);
+                        return true;
                     }
-                    return true;
+                    if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+                        float dy = e.getRawY() - y0;
+                        on = false;
+                        if (dy > th) {
+                            slideDown(panel, d);
+                        } else {
+                            panel.animate().translationY(0).setDuration(140).start();
+                        }
+                        return true;
+                    }
+                    return false;
+                } catch (Throwable t) {
+                    return false;
                 }
-                return false;
             }
         });
     }
@@ -279,17 +289,21 @@ public class Sheet {
         d.setCanceledOnTouchOutside(false);
         wrap.setOnTouchListener(new View.OnTouchListener() {
             public boolean onTouch(View v, MotionEvent e) {
-                if (e.getAction() != MotionEvent.ACTION_DOWN) {
+                try {
+                    if (e.getAction() != MotionEvent.ACTION_DOWN) {
+                        return false;
+                    }
+                    int[] loc = new int[2];
+                    root.getLocationOnScreen(loc);
+                    float y = e.getRawY();
+                    if (y < loc[1] - Style.dp(a, 6)) {
+                        slideDown(root, d);
+                        return true;
+                    }
+                    return false;
+                } catch (Throwable t) {
                     return false;
                 }
-                int[] loc = new int[2];
-                root.getLocationOnScreen(loc);
-                float y = e.getRawY();
-                if (y < loc[1] - Style.dp(a, 6)) {
-                    slideDown(root, d);
-                    return true;
-                }
-                return false;
             }
         });
         drag(gripV, root, d);
@@ -368,7 +382,10 @@ public class Sheet {
         c.setBackground(Style.round(0x0DFFFFFF, Style.dp(a, 14), 0, 0));
         c.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                d.dismiss();
+                try {
+                    d.dismiss();
+                } catch (Throwable t) {
+                }
             }
         });
         Style.press(c);
@@ -427,8 +444,11 @@ public class Sheet {
             TextView v = row(a, items[i], i == cur, false);
             v.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View x) {
-                    d.dismiss();
-                    cb.on(idx);
+                    try {
+                        d.dismiss();
+                        cb.on(idx);
+                    } catch (Throwable t) {
+                    }
                 }
             });
             box.addView(v, Style.lp(-1, -2, 0, i == 0 ? Style.dp(a, 2) : Style.dp(a, 2), 0, 0));
@@ -479,25 +499,31 @@ public class Sheet {
             row.addView(label);
             final Runnable paint = new Runnable() {
                 public void run() {
-                    boolean on = state != null && state[idx];
-                    mark.setText(on ? "✓" : "□");
-                    mark.setTextColor(off ? Style.SUB : (on ? Style.ACC : Style.SUB));
-                    row.setBackground(on ? Style.round(0x1C3DDC97, Style.dp(a, 14), Style.dp(a, 1), 0x333DDC97)
-                            : Style.round(0x00000000, Style.dp(a, 14), 0, 0));
+                    try {
+                        boolean on = state != null && state[idx];
+                        mark.setText(on ? "✓" : "□");
+                        mark.setTextColor(off ? Style.SUB : (on ? Style.ACC : Style.SUB));
+                        row.setBackground(on ? Style.round(0x1C3DDC97, Style.dp(a, 14), Style.dp(a, 1), 0x333DDC97)
+                                : Style.round(0x00000000, Style.dp(a, 14), 0, 0));
+                    } catch (Throwable t) {
+                    }
                 }
             };
             paint.run();
             row.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View x) {
-                    if (off) {
-                        return;
-                    }
-                    if (state != null) {
-                        state[idx] = !state[idx];
-                    }
-                    paint.run();
-                    if (onChanged != null) {
-                        onChanged.run();
+                    try {
+                        if (off) {
+                            return;
+                        }
+                        if (state != null) {
+                            state[idx] = !state[idx];
+                        }
+                        paint.run();
+                        if (onChanged != null) {
+                            onChanged.run();
+                        }
+                    } catch (Throwable t) {
                     }
                 }
             });
@@ -515,8 +541,11 @@ public class Sheet {
                 b.setTextSize(12f);
                 b.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View x) {
-                        if (r != null) {
-                            r.run();
+                        try {
+                            if (r != null) {
+                                r.run();
+                            }
+                        } catch (Throwable t) {
                         }
                     }
                 });
@@ -578,7 +607,10 @@ public class Sheet {
         ok.setPadding(0, Style.dp(a, 13), 0, Style.dp(a, 13));
         ok.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                d.dismiss();
+                try {
+                    d.dismiss();
+                } catch (Throwable t) {
+                }
             }
         });
         Style.press(ok);
@@ -643,7 +675,10 @@ public class Sheet {
         no.setPadding(0, Style.dp(a, 13), 0, Style.dp(a, 13));
         no.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                d.dismiss();
+                try {
+                    d.dismiss();
+                } catch (Throwable t) {
+                }
             }
         });
         Style.press(no);
@@ -657,9 +692,12 @@ public class Sheet {
         yes.setPadding(0, Style.dp(a, 13), 0, Style.dp(a, 13));
         yes.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                d.dismiss();
-                if (ok != null) {
-                    ok.run();
+                try {
+                    d.dismiss();
+                    if (ok != null) {
+                        ok.run();
+                    }
+                } catch (Throwable t) {
                 }
             }
         });
@@ -674,8 +712,11 @@ public class Sheet {
     public static Dialog list(final Activity a, String title, String note, String[] items, int cur, final android.content.DialogInterface.OnClickListener l) {
         return list(a, title, note, items, cur, new Cb() {
             public void on(int i) {
-                if (l != null) {
-                    l.onClick(null, i);
+                try {
+                    if (l != null) {
+                        l.onClick(null, i);
+                    }
+                } catch (Throwable t) {
                 }
             }
         });

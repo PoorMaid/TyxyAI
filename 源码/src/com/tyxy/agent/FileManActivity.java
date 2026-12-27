@@ -107,7 +107,12 @@ public class FileManActivity extends Activity {
     void build() {
         LinearLayout page = Style.page(this);
         topBar = Style.topBar(this, "文件管理", new Runnable() {
-            public void run() { onBack(); }
+            public void run() {
+                try {
+                    onBack();
+                } catch (Throwable x) {
+                }
+            }
         });
         title = (TextView) topBar.getChildAt(1);
         page.addView(topBar, Style.lp(-1, -2, 0, 0, 0, 0));
@@ -121,7 +126,12 @@ public class FileManActivity extends Activity {
             msg.setSingleLine(false);
             TextView ask = Style.button(this, "去授权", true);
             ask.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View x) { Perm.ask(FileManActivity.this); }
+                public void onClick(View x) {
+                    try {
+                        Perm.ask(FileManActivity.this);
+                    } catch (Throwable t) {
+                    }
+                }
             });
             permBar.addView(msg, Style.lpw(-1, -2, 0, 0, Style.dp(this, 10), 0, 1f));
             permBar.addView(ask, Style.lp(-2, -2, 0, 0, 0, 0));
@@ -133,7 +143,12 @@ public class FileManActivity extends Activity {
         crumb = Style.label(this, "", 11.5f, Style.SUB);
         crumb.setPadding(Style.dp(this, 16), Style.dp(this, 4), 0, Style.dp(this, 6));
         crumb.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View x) { navDlg(); }
+            public void onClick(View x) {
+                try {
+                    navDlg();
+                } catch (Throwable t) {
+                }
+            }
         });
         Style.press(crumb);
         crumbRow.addView(crumb, Style.lpw(-1, -2, 0, 0, 0, 0, 1f));
@@ -141,14 +156,24 @@ public class FileManActivity extends Activity {
         upBtn.setTextSize(12f);
         Style.press(upBtn);
         upBtn.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View x) { goParent(); }
+            public void onClick(View x) {
+                try {
+                    goParent();
+                } catch (Throwable t) {
+                }
+            }
         });
         crumbRow.addView(upBtn, Style.lp(-2, -2, 0, 0, Style.dp(this, 10), 0));
         exitBtn = Style.button(this, "✕ 退出", false);
         exitBtn.setTextSize(12f);
         Style.press(exitBtn);
         exitBtn.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View x) { finish(); }
+            public void onClick(View x) {
+                try {
+                    finish();
+                } catch (Throwable t) {
+                }
+            }
         });
         crumbRow.addView(exitBtn, Style.lp(-2, -2, 0, 0, Style.dp(this, 10), 0));
         page.addView(crumbRow, Style.lp(-1, -2, 0, 0, 0, 0));
@@ -160,25 +185,45 @@ public class FileManActivity extends Activity {
         nav.setTextSize(12f);
         Style.press(nav);
         nav.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View x) { navDlg(); }
+            public void onClick(View x) {
+                try {
+                    navDlg();
+                } catch (Throwable t) {
+                }
+            }
         });
         TextView nb = Style.button(this, "新建", false);
         nb.setTextSize(12f);
         Style.press(nb);
         nb.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View x) { newHere(); }
+            public void onClick(View x) {
+                try {
+                    newHere();
+                } catch (Throwable t) {
+                }
+            }
         });
         TextView safBtn = Style.button(this, "授权目录", false);
         safBtn.setTextSize(12f);
         Style.press(safBtn);
         safBtn.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View x) { pickSafTree(); }
+            public void onClick(View x) {
+                try {
+                    pickSafTree();
+                } catch (Throwable t) {
+                }
+            }
         });
         TextView safMgr = Style.button(this, "授权管理", false);
         safMgr.setTextSize(12f);
         Style.press(safMgr);
         safMgr.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View x) { safMgrDlg(); }
+            public void onClick(View x) {
+                try {
+                    safMgrDlg();
+                } catch (Throwable t) {
+                }
+            }
         });
         opRow.addView(nav, Style.lp(-2, -2, 0, 0, 0, 0));
         opRow.addView(nb, Style.lp(-2, -2, 0, 0, Style.dp(this, 10), 0));
@@ -195,16 +240,26 @@ public class FileManActivity extends Activity {
         search.setSingleLine(true);
         search.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             public boolean onEditorAction(TextView v, int a, android.view.KeyEvent e) {
-                key = v.getText().toString().trim();
-                load();
-                return false;
+                try {
+                    key = v.getText().toString().trim();
+                    load();
+                    return false;
+                } catch (Throwable t) {
+                    return false;
+                }
             }
         });
         searchBar.addView(search, Style.lpw(-1, -2, 0, 0, Style.dp(this, 8), 0, 1f));
         TextView sbOk = Style.button(this, "过滤", false);
         Style.press(sbOk);
         sbOk.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View x) { key = search.getText().toString().trim(); load(); }
+            public void onClick(View x) {
+                try {
+                    key = search.getText().toString().trim();
+                    load();
+                } catch (Throwable t) {
+                }
+            }
         });
         searchBar.addView(sbOk, Style.lp(-2, -2, 0, 0, 0, 0));
         searchBar.setVisibility(View.VISIBLE);
@@ -227,7 +282,12 @@ public class FileManActivity extends Activity {
             b.setTextSize(11.5f);
             Style.press(b);
             b.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View x) { multiAct(fi); }
+                public void onClick(View x) {
+                    try {
+                        multiAct(fi);
+                    } catch (Throwable t) {
+                    }
+                }
             });
             multiBar.addView(b, Style.lpw(-2, -2, 0, 0, Style.dp(this, 8), 0, 1f));
         }
@@ -410,10 +470,20 @@ public class FileManActivity extends Activity {
                 .setTitle("授权目录打不开")
                 .setMessage(diag.toString())
                 .setPositiveButton("申请全文件访问", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { Perm.ask(FileManActivity.this); }
+                    public void onClick(DialogInterface d, int w) {
+                        try {
+                            Perm.ask(FileManActivity.this);
+                        } catch (Throwable t) {
+                        }
+                    }
                 })
                 .setNeutralButton("再试一次", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { pickSafTree(); }
+                    public void onClick(DialogInterface d, int w) {
+                        try {
+                            pickSafTree();
+                        } catch (Throwable t) {
+                        }
+                    }
                 })
                 .setNegativeButton("关闭", null)
                 .show();
@@ -456,7 +526,12 @@ public class FileManActivity extends Activity {
         new AlertDialog.Builder(this)
             .setTitle("已授权目录（" + list.size() + "）")
             .setItems(labels, new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface d, int w) { safItemDlg(list.get(w)); }
+                public void onClick(DialogInterface d, int w) {
+                    try {
+                        safItemDlg(list.get(w));
+                    } catch (Throwable t) {
+                    }
+                }
             })
             .setNegativeButton("关闭", null)
             .show();
@@ -471,9 +546,12 @@ public class FileManActivity extends Activity {
             .setTitle(safLabel(uriStr))
             .setItems(ops, new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
-                    if (reachable && w == 0) { goDir(p); return; }
-                    if ((reachable && w == 1) || (!reachable && w == 0)) { copyText(uriStr); return; }
-                    releaseSaf(uriStr);
+                    try {
+                        if (reachable && w == 0) { goDir(p); return; }
+                        if ((reachable && w == 1) || (!reachable && w == 0)) { copyText(uriStr); return; }
+                        releaseSaf(uriStr);
+                    } catch (Throwable t) {
+                    }
                 }
             })
             .setNegativeButton("取消", null)
@@ -543,17 +621,20 @@ public class FileManActivity extends Activity {
             .setTitle("跳转目录")
             .setItems(labels.toArray(new String[0]), new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
-                    String sel = paths.get(w);
-                    if ("__manual__".equals(sel)) { manualPath(); return; }
-                    if ("__favcur__".equals(sel)) { toggleFav(cur); load(); return; }
-                    if (sel.startsWith("__saf__")) {
-                        String uu = sel.substring(7);
-                        String pp = uriToPath(uu);
-                        if (pp.length() > 0 && new File(pp).isDirectory()) { goDir(pp); }
-                        else { toast("该授权目录无法按路径进入，去「授权管理」复制地址"); }
-                        return;
+                    try {
+                        String sel = paths.get(w);
+                        if ("__manual__".equals(sel)) { manualPath(); return; }
+                        if ("__favcur__".equals(sel)) { toggleFav(cur); load(); return; }
+                        if (sel.startsWith("__saf__")) {
+                            String uu = sel.substring(7);
+                            String pp = uriToPath(uu);
+                            if (pp.length() > 0 && new File(pp).isDirectory()) { goDir(pp); }
+                            else { toast("该授权目录无法按路径进入，去「授权管理」复制地址"); }
+                            return;
+                        }
+                        goDir(sel);
+                    } catch (Throwable t) {
                     }
-                    goDir(sel);
                 }
             })
             .setNegativeButton("关闭", null)
@@ -569,8 +650,11 @@ public class FileManActivity extends Activity {
             .setView(ed)
             .setPositiveButton("前往", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
-                    String p = ed.getText().toString().trim();
-                    goDir(p);
+                    try {
+                        String p = ed.getText().toString().trim();
+                        goDir(p);
+                    } catch (Throwable t) {
+                    }
                 }
             })
             .setNegativeButton("取消", null)
@@ -672,17 +756,33 @@ public class FileManActivity extends Activity {
             TextView more = Style.label(this, "⋯", 18f, Style.SUB);
             more.setPadding(Style.dp(this, 10), Style.dp(this, 12), Style.dp(this, 12), Style.dp(this, 12));
             more.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View x) { fileMenu(it.f); }
+                public void onClick(View x) {
+                    try {
+                        fileMenu(it.f);
+                    } catch (Throwable t) {
+                    }
+                }
             });
             Style.press(more);
             card.addView(more, Style.lp(-2, -2, 0, 0, 0, 0));
         }
 
         card.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View x) { rowClick(it); }
+            public void onClick(View x) {
+                try {
+                    rowClick(it);
+                } catch (Throwable t) {
+                }
+            }
         });
         card.setOnLongClickListener(new View.OnLongClickListener() {
-            public boolean onLongClick(View x) { rowLong(it); return true; }
+            public boolean onLongClick(View x) {
+                try {
+                    rowLong(it);
+                } catch (Throwable t) {
+                }
+                return true;
+            }
         });
         Style.press(card);
         return card;
@@ -812,7 +912,12 @@ public class FileManActivity extends Activity {
             .setTitle("执行脚本")
             .setMessage("将在终端新会话中执行：\n" + f.getName() + "\n脚本会直接在本机运行，确认继续？")
             .setPositiveButton("执行", new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface d, int w) { runSh(f); }
+                public void onClick(DialogInterface d, int w) {
+                    try {
+                        runSh(f);
+                    } catch (Throwable t) {
+                    }
+                }
             })
             .setNegativeButton("取消", null)
             .show();
@@ -886,7 +991,12 @@ public class FileManActivity extends Activity {
             .setView(ed);
         if (!readonly) {
             b.setPositiveButton("保存", new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface d, int w) { saveText(f, ed.getText().toString()); }
+                public void onClick(DialogInterface d, int w) {
+                    try {
+                        saveText(f, ed.getText().toString());
+                    } catch (Throwable t) {
+                    }
+                }
             });
         }
         b.setNegativeButton("关闭", null);
@@ -976,11 +1086,20 @@ public class FileManActivity extends Activity {
             .setTitle("选择目录")
             .setMessage("选择 " + d.getAbsolutePath() + " 作为目录？")
             .setPositiveButton("选这个", new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface x, int w) { deliverDir(d); }
+                public void onClick(DialogInterface x, int w) {
+                    try {
+                        deliverDir(d);
+                    } catch (Throwable t) {
+                    }
+                }
             })
             .setNegativeButton("进入", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface x, int w) {
-                    cur = d.getAbsolutePath(); load();
+                    try {
+                        cur = d.getAbsolutePath();
+                        load();
+                    } catch (Throwable t) {
+                    }
                 }
             })
             .show();
@@ -1057,15 +1176,18 @@ public class FileManActivity extends Activity {
             .setMessage("删除选中的 " + sel.size() + " 项？不可恢复。")
             .setPositiveButton("删除", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
-                    int n = 0;
-                    for (String p : sel) {
-                        File f = new File(p);
-                        if (f.isDirectory()) { Fs.rmdir(p, true); }
-                        else { f.delete(); }
-                        n++;
+                    try {
+                        int n = 0;
+                        for (String p : sel) {
+                            File f = new File(p);
+                            if (f.isDirectory()) { Fs.rmdir(p, true); }
+                            else { f.delete(); }
+                            n++;
+                        }
+                        toast("已删除 " + n + " 项");
+                        exitMulti();
+                    } catch (Throwable t) {
                     }
-                    toast("已删除 " + n + " 项");
-                    exitMulti();
                 }
             })
             .setNegativeButton("取消", null)
@@ -1086,24 +1208,30 @@ public class FileManActivity extends Activity {
             .setTitle("新建到当前目录")
             .setItems(ops, new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, final int w) {
-                    final boolean isDir = w == 1;
-                    final EditText ed = new EditText(FileManActivity.this);
-                    new AlertDialog.Builder(FileManActivity.this)
-                        .setTitle(isDir ? "新建目录" : "新建文件")
-                        .setView(ed)
-                        .setPositiveButton("确定", new DialogInterface.OnClickListener() {
-                            public void onClick(DialogInterface x, int z) {
-                                String nm = ed.getText().toString().trim();
-                                if (nm.length() == 0 || nm.contains("/")) { toast("名字不合法"); return; }
-                                File f = new File(cur, nm);
-                                if (f.exists()) { toast("同名已存在"); return; }
-                                boolean ok = isDir ? f.mkdirs() : touch(f);
-                                toast(ok ? "已新建 " + nm : "创建失败");
-                                load();
-                            }
-                        })
-                        .setNegativeButton("取消", null)
-                        .show();
+                    try {
+                        final boolean isDir = w == 1;
+                        final EditText ed = new EditText(FileManActivity.this);
+                        new AlertDialog.Builder(FileManActivity.this)
+                            .setTitle(isDir ? "新建目录" : "新建文件")
+                            .setView(ed)
+                            .setPositiveButton("确定", new DialogInterface.OnClickListener() {
+                                public void onClick(DialogInterface x, int z) {
+                                    try {
+                                        String nm = ed.getText().toString().trim();
+                                        if (nm.length() == 0 || nm.contains("/")) { toast("名字不合法"); return; }
+                                        File f = new File(cur, nm);
+                                        if (f.exists()) { toast("同名已存在"); return; }
+                                        boolean ok = isDir ? f.mkdirs() : touch(f);
+                                        toast(ok ? "已新建 " + nm : "创建失败");
+                                        load();
+                                    } catch (Throwable t) {
+                                    }
+                                }
+                            })
+                            .setNegativeButton("取消", null)
+                            .show();
+                    } catch (Throwable t) {
+                    }
                 }
             })
             .show();
@@ -1125,14 +1253,17 @@ public class FileManActivity extends Activity {
         .setTitle(ff.getName())
         .setItems(ops, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
-                if (w == 0) openFile(ff);
-                else if (w == 1) copyText(ff.getAbsolutePath());
-                else if (w == 2) infoDlg(ff);
-                else if (w == 3) renameDlg(ff);
-                else if (w == 4) { clipMode = "copy"; clip.clear(); clip.add(ff.getAbsolutePath()); }
-                else if (w == 5) { clipMode = "cut"; clip.clear(); clip.add(ff.getAbsolutePath()); }
-                else if (w == 6) confirmDelete(java.util.Collections.singletonList(ff.getAbsolutePath()));
-                else if (w == 7) toast(Share.share(FileManActivity.this, ff.getAbsolutePath(), "", "", "发给谁"));
+                try {
+                    if (w == 0) openFile(ff);
+                    else if (w == 1) copyText(ff.getAbsolutePath());
+                    else if (w == 2) infoDlg(ff);
+                    else if (w == 3) renameDlg(ff);
+                    else if (w == 4) { clipMode = "copy"; clip.clear(); clip.add(ff.getAbsolutePath()); }
+                    else if (w == 5) { clipMode = "cut"; clip.clear(); clip.add(ff.getAbsolutePath()); }
+                    else if (w == 6) confirmDelete(java.util.Collections.singletonList(ff.getAbsolutePath()));
+                    else if (w == 7) toast(Share.share(FileManActivity.this, ff.getAbsolutePath(), "", "", "发给谁"));
+                } catch (Throwable t) {
+                }
             }
         })
         .show();
@@ -1154,15 +1285,23 @@ public class FileManActivity extends Activity {
                         + "\n\n" + md + (sha.length() > 0 ? "\n" + sha : "");
                 com.tyxy.agent.core.Pool.ui(new Runnable() {
                     public void run() {
-                        if (hold[0] != null) { try { hold[0].dismiss(); } catch (Throwable x) { } }
-                        new AlertDialog.Builder(FileManActivity.this)
-                            .setTitle("文件信息")
-                            .setMessage(body)
-                            .setPositiveButton("复制信息", new DialogInterface.OnClickListener() {
-                                public void onClick(DialogInterface d, int w) { copyText(body); }
-                            })
-                            .setNegativeButton("关闭", null)
-                            .show();
+                        try {
+                            if (hold[0] != null) { try { hold[0].dismiss(); } catch (Throwable x) { } }
+                            new AlertDialog.Builder(FileManActivity.this)
+                                .setTitle("文件信息")
+                                .setMessage(body)
+                                .setPositiveButton("复制信息", new DialogInterface.OnClickListener() {
+                                    public void onClick(DialogInterface d, int w) {
+                                        try {
+                                            copyText(body);
+                                        } catch (Throwable t) {
+                                        }
+                                    }
+                                })
+                                .setNegativeButton("关闭", null)
+                                .show();
+                        } catch (Throwable t) {
+                        }
                     }
                 });
             }
@@ -1177,12 +1316,15 @@ public class FileManActivity extends Activity {
             .setView(ed)
             .setPositiveButton("确定", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
-                    String nm = ed.getText().toString().trim();
-                    if (nm.length() == 0 || nm.contains("/")) { toast("名字不合法"); return; }
-                    File dst = new File(f.getParentFile(), nm);
-                    if (dst.exists()) { toast("同名已存在"); return; }
-                    if (f.renameTo(dst)) toast("已改名"); else toast("改名失败");
-                    refresh();
+                    try {
+                        String nm = ed.getText().toString().trim();
+                        if (nm.length() == 0 || nm.contains("/")) { toast("名字不合法"); return; }
+                        File dst = new File(f.getParentFile(), nm);
+                        if (dst.exists()) { toast("同名已存在"); return; }
+                        if (f.renameTo(dst)) toast("已改名"); else toast("改名失败");
+                        refresh();
+                    } catch (Throwable t) {
+                    }
                 }
             })
             .setNegativeButton("取消", null)
