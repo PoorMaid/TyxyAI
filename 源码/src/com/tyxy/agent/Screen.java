@@ -736,6 +736,7 @@ public class Screen {
                             if (b.getWidth() > 0 && b.getHeight() > 0) {
                                 return b;
                             }
+                            b.recycle();
                         } finally {
                             img.close();
                         }
@@ -844,6 +845,7 @@ public class Screen {
                         Bitmap b = Bitmap.wrapHardwareBuffer(r.getHardwareBuffer(), r.getColorSpace());
                         if (b != null) {
                             out[0] = b.copy(Bitmap.Config.ARGB_8888, false);
+                            b.recycle();
                         }
                     } catch (Throwable t) {
                     }

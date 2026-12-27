@@ -543,6 +543,8 @@ public class Gadgets {
     }
 
     public static String img(String path, String out, int w, int h, int rotate, String crop, int q, String fmt, String wm) {
+        Bitmap bm = null;
+        Bitmap step = null;
         try {
             if (path == null || path.trim().length() == 0) {
                 return "error: 要 path=\"图片路径\"";
@@ -603,7 +605,7 @@ public class Gadgets {
             }
             d.inSampleSize = sample;
             d.inPreferredConfig = Bitmap.Config.ARGB_8888;
-            Bitmap bm = BitmapFactory.decodeFile(src.getAbsolutePath(), d);
+            bm = BitmapFactory.decodeFile(src.getAbsolutePath(), d);
             if (bm == null) {
                 return "error: 解码失败";
             }
@@ -614,7 +616,7 @@ public class Gadgets {
             if (wantW > 0 && wantH > 0 && (wantW != bm.getWidth() || wantH != bm.getHeight())) {
                 m.postScale(wantW / (float) bm.getWidth(), wantH / (float) bm.getHeight());
             }
-            Bitmap step = bm;
+            step = bm;
             if (!m.isIdentity()) {
                 step = Bitmap.createBitmap(bm, 0, 0, bm.getWidth(), bm.getHeight(), m, true);
             }
@@ -680,13 +682,16 @@ public class Gadgets {
             }
             String res = "原图 " + ow + "x" + oh + " " + size(src.length()) + "\n"
                     + "输出 " + step.getWidth() + "x" + step.getHeight() + " " + size(of.length()) + "\n" + of.getAbsolutePath();
-            if (step != bm) {
-                step.recycle();
-            }
-            bm.recycle();
             return res;
         } catch (Throwable t) {
             return "error: " + t;
+        } finally {
+            if (step != null && step != bm && !step.isRecycled()) {
+                step.recycle();
+            }
+            if (bm != null && !bm.isRecycled()) {
+                bm.recycle();
+            }
         }
     }
 

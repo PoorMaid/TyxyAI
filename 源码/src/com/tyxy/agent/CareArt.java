@@ -66,6 +66,7 @@ public class CareArt extends View {
             va.cancel();
             va = null;
         }
+        drop();
     }
 
     void build(int w, int h) {
