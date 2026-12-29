@@ -43,6 +43,7 @@ public class SelfTest {
             p10(r);
             p11(r, c);
             p12(r);
+            p13(r, c);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -575,6 +576,54 @@ public class SelfTest {
         ok(r, "断点注入块非空", rb.indexOf("RESUME") >= 0 && rb.indexOf("接着") >= 0, rb);
         com.tyxy.agent.core.Resume.clear(c);
         ok(r, "断点清空后注入块为空", com.tyxy.agent.core.Resume.block(c).length() == 0, "");
+    }
+
+    static void p13(R r, Context c) {
+        ok(r, "Pool 拒绝计数可读", com.tyxy.agent.core.Pool.rejects() >= 0, String.valueOf(com.tyxy.agent.core.Pool.rejects()));
+        ok(r, "Pool 最近拒绝记录不为 null", com.tyxy.agent.core.Pool.rejectLast() != null, "");
+        ok(r, "Busy 守卫计数非负", com.tyxy.agent.core.Busy.busyCount() >= 0, "");
+        java.io.File base = new java.io.File(c.getCacheDir(), "st-fs");
+        Fs.wipe(base);
+        base.mkdirs();
+        java.io.File a = new java.io.File(base, "a.txt");
+        java.io.File sub = new java.io.File(base, "sub");
+        sub.mkdirs();
+        java.io.File b = new java.io.File(sub, "b.txt");
+        Fs.atomicWrite(a.getAbsolutePath(), "AAA");
+        Fs.atomicWrite(b.getAbsolutePath(), "BBBB");
+        long[] bytes = new long[1];
+        int[] files = new int[1];
+        Fs.sizeOf(base, null, bytes, files);
+        ok(r, "递归统计文件数", files[0] == 2, String.valueOf(files[0]));
+        ok(r, "递归统计字节数", bytes[0] == 7, String.valueOf(bytes[0]));
+        ok(r, "原子写无临时残留", !new java.io.File(base, "a.txt.writing").exists(), "");
+        java.io.File zip = new java.io.File(c.getCacheDir(), "st-pack.zip");
+        Fs.wipe(zip);
+        int[] cnt = new int[]{0};
+        long[] zb = new long[1];
+        String zr = Fs.zipMany(java.util.Collections.singletonList(base), zip, null, cnt, zb);
+        ok(r, "打包成功", zr != null && zr.indexOf("error") != 0, zr);
+        ok(r, "打包文件计数", cnt[0] == 2, String.valueOf(cnt[0]));
+        int hit = 0;
+        java.util.zip.ZipFile zf = null;
+        try {
+            zf = new java.util.zip.ZipFile(zip);
+            java.util.Enumeration<? extends java.util.zip.ZipEntry> en = zf.entries();
+            while (en.hasMoreElements()) {
+                String nm = en.nextElement().getName();
+                if (nm.endsWith("/a.txt") || nm.endsWith("/sub/b.txt")) hit++;
+            }
+        } catch (Throwable t) {
+            hit = -1;
+        } finally {
+            if (zf != null) try { zf.close(); } catch (Throwable t) { }
+        }
+        ok(r, "包内条目正确", hit == 2, String.valueOf(hit));
+        ok(r, "同名自动改名", !Fs.unique(base, "a.txt").equals("a.txt"), Fs.unique(base, "a.txt"));
+        String md5 = Fs.hash(a.getAbsolutePath(), "md5", (Fs.Stop) null);
+        ok(r, "可取消哈希可用", md5 != null && md5.indexOf("md5") == 0, md5);
+        Fs.wipe(zip);
+        Fs.wipe(base);
     }
 
     static void p12(R r) {

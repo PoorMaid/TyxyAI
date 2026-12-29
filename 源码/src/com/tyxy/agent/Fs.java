@@ -501,4 +501,190 @@ public class Fs {
         }
         return "替换了 " + n + " 处，原文件备份在 " + bak.getName();
     }
+
+    public static String zipDir(File src, File out, Stop st, int[] cnt, long[] bytes) {
+        java.util.List<File> one = new java.util.ArrayList<File>();
+        one.add(src);
+        return zipMany(one, out, st, cnt, bytes);
+    }
+
+    public static String zipMany(java.util.List<File> srcs, File out, Stop st, int[] cnt, long[] bytes) {
+        if (srcs == null || srcs.isEmpty() || out == null) {
+            return "error: 没有要打包的东西";
+        }
+        File p = out.getParentFile();
+        if (p != null && !p.exists() && !p.mkdirs()) {
+            return "error: 目标目录建不了 " + p.getAbsolutePath();
+        }
+        File tmp = new File(out.getAbsolutePath() + ".part");
+        wipe(tmp);
+        java.util.zip.ZipOutputStream z = null;
+        try {
+            z = new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(tmp), 65536));
+            z.setLevel(6);
+            int n = 0;
+            for (int i = 0; i < srcs.size(); i++) {
+                File f = srcs.get(i);
+                if (f == null || !f.exists()) {
+                    continue;
+                }
+                if (st != null && st.cancelled()) {
+                    break;
+                }
+                n += pack(z, f, f.getName(), st, cnt, bytes);
+            }
+            z.finish();
+            z.close();
+            z = null;
+            if (st != null && st.cancelled()) {
+                wipe(tmp);
+                return "error: 已取消";
+            }
+            if (out.exists()) {
+                wipe(out);
+            }
+            if (!tmp.renameTo(out)) {
+                if (!copy(tmp, out, new long[]{0})) {
+                    wipe(tmp);
+                    return "error: 落盘失败";
+                }
+                wipe(tmp);
+            }
+            return "已打包 " + n + " 个文件到 " + out.getAbsolutePath() + "（" + (out.length() / 1024) + "KB）";
+        } catch (Throwable t) {
+            wipe(tmp);
+            return "error: " + t.getClass().getSimpleName() + (t.getMessage() == null ? "" : " " + t.getMessage());
+        } finally {
+            if (z != null) {
+                try { z.close(); } catch (Throwable x) { }
+            }
+        }
+    }
+
+    static int pack(java.util.zip.ZipOutputStream z, File f, String name, Stop st, int[] cnt, long[] bytes) throws Exception {
+        if (f == null) {
+            return 0;
+        }
+        if (st != null && st.cancelled()) {
+            throw new java.io.IOException("cancelled");
+        }
+        String nm = name == null ? "" : name;
+        if (f.isDirectory()) {
+            File[] ch = f.listFiles();
+            int n = 0;
+            if (ch == null || ch.length == 0) {
+                if (nm.length() > 0) {
+                    z.putNextEntry(new java.util.zip.ZipEntry(nm + "/"));
+                    z.closeEntry();
+                }
+                return 0;
+            }
+            java.util.Arrays.sort(ch, new java.util.Comparator<File>() {
+                public int compare(File a, File b) {
+                    return a.getName().compareToIgnoreCase(b.getName());
+                }
+            });
+            for (int i = 0; i < ch.length; i++) {
+                n += pack(z, ch[i], nm.length() == 0 ? ch[i].getName() : nm + "/" + ch[i].getName(), st, cnt, bytes);
+            }
+            return n;
+        }
+        if (nm.length() == 0) {
+            nm = f.getName();
+        }
+        java.util.zip.ZipEntry e = new java.util.zip.ZipEntry(nm);
+        e.setTime(f.lastModified());
+        z.putNextEntry(e);
+        FileInputStream in = null;
+        try {
+            in = new FileInputStream(f);
+            byte[] buf = new byte[65536];
+            int r;
+            while ((r = in.read(buf)) > 0) {
+                z.write(buf, 0, r);
+                if (bytes != null) {
+                    bytes[0] += r;
+                }
+                if (st != null && st.cancelled()) {
+                    throw new java.io.IOException("cancelled");
+                }
+            }
+        } finally {
+            if (in != null) try { in.close(); } catch (Throwable x) { }
+        }
+        z.closeEntry();
+        if (cnt != null && cnt.length > 0) {
+            cnt[0]++;
+        }
+        return 1;
+    }
+
+    public static boolean sizeOf(File f, Stop st, long[] bytes, int[] files) {
+        if (f == null || !f.exists()) {
+            return false;
+        }
+        if (st != null && st.cancelled()) {
+            return false;
+        }
+        if (f.isDirectory()) {
+            File[] ch = f.listFiles();
+            if (ch == null) {
+                return false;
+            }
+            for (int i = 0; i < ch.length; i++) {
+                if (st != null && st.cancelled()) {
+                    return false;
+                }
+                sizeOf(ch[i], st, bytes, files);
+            }
+            return true;
+        }
+        if (bytes != null && bytes.length > 0) {
+            bytes[0] += f.length();
+        }
+        if (files != null && files.length > 0) {
+            files[0]++;
+        }
+        return true;
+    }
+
+    public static String hash(String path, String alg, Stop st) {
+        return hash(path, alg, st, null);
+    }
+
+    public static String hash(String path, String alg, Stop st, long[] bytes) {
+        try {
+            String a = alg == null || alg.trim().length() == 0 ? "md5" : alg.trim().toLowerCase(java.util.Locale.US);
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance(a);
+            File f = new File(path == null ? "" : path.trim());
+            if (!f.exists()) {
+                return "error: 文件不存在 " + f.getAbsolutePath();
+            }
+            if (f.isDirectory()) {
+                return "error: 这是目录，先指定一个文件";
+            }
+            FileInputStream in = null;
+            try {
+                in = new FileInputStream(f);
+                byte[] buf = new byte[65536];
+                int n;
+                long total = 0;
+                while ((n = in.read(buf)) > 0) {
+                    md.update(buf, 0, n);
+                    total += n;
+                    if (bytes != null && bytes.length > 0) {
+                        bytes[0] = total;
+                    }
+                    if (st != null && st.cancelled()) {
+                        return "error: 已取消";
+                    }
+                }
+                return a + " " + hex(md.digest()) + "  " + total + " 字节";
+            } finally {
+                if (in != null) try { in.close(); } catch (Throwable x) { }
+            }
+        } catch (Throwable t) {
+            return "error: " + t.getClass().getSimpleName() + " " + t.getMessage();
+        }
+    }
 }

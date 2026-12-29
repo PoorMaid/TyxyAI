@@ -37,13 +37,37 @@ public final class Pool {
             4, 8, 30L, TimeUnit.SECONDS,
             new LinkedBlockingQueue<Runnable>(128),
             factory("tyxy-bg-"),
-            new ThreadPoolExecutor.CallerRunsPolicy());
+            new Spill());
 
     private static final ExecutorService SERIAL = new ThreadPoolExecutor(
             1, 1, 0L, TimeUnit.MILLISECONDS,
             new LinkedBlockingQueue<Runnable>(64),
             factory("tyxy-serial-"),
-            new ThreadPoolExecutor.CallerRunsPolicy());
+            new Spill());
+
+    static final AtomicInteger REJECT = new AtomicInteger();
+    static volatile String rejectLast = "";
+
+    static final class Spill implements java.util.concurrent.RejectedExecutionHandler {
+        public void rejectedExecution(Runnable r, ThreadPoolExecutor p) {
+            REJECT.incrementAndGet();
+            rejectLast = brief(r);
+            try {
+                Thread t = new Thread(r, "tyxy-spill-" + SEQ.incrementAndGet());
+                t.setDaemon(true);
+                t.start();
+            } catch (Throwable x) {
+            }
+        }
+    }
+
+    public static int rejects() {
+        return REJECT.get();
+    }
+
+    public static String rejectLast() {
+        return rejectLast;
+    }
 
     private static final Handler UI = new Handler(Looper.getMainLooper());
 
@@ -155,6 +179,9 @@ public final class Pool {
         long now = System.currentTimeMillis();
         StringBuilder b = new StringBuilder();
         b.append("后台线程 ").append(LIVE.size()).append(" 个（峰值 ").append(peak).append("）");
+        if (REJECT.get() > 0) {
+            b.append("\n池满兜底 ").append(REJECT.get()).append(" 次（最近 ").append(rejectLast).append("）");
+        }
         for (Map.Entry<Long, T> en : LIVE.entrySet()) {
             T e = en.getValue();
             b.append("\n· ").append(e.name).append("　").append((now - e.at) / 1000L).append("s　").append(e.task);

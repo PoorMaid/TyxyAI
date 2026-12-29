@@ -349,7 +349,7 @@ public class FileManActivity extends Activity {
         multiBar.setOrientation(LinearLayout.HORIZONTAL);
         multiBar.setPadding(Style.dp(this, 10), Style.dp(this, 8), Style.dp(this, 10), Style.dp(this, 8));
         multiBar.setBackgroundColor(Style.BG2);
-        String[] acts = {"全选", "复制", "剪切", "粘贴", "删除", "分享", "退出"};
+        String[] acts = {"全选", "复制", "剪切", "粘贴", "删除", "压缩", "更多"};
         for (int i = 0; i < acts.length; i++) {
             final int fi = i;
             TextView b = Style.button(this, acts[i], i == 0);
@@ -774,7 +774,8 @@ public class FileManActivity extends Activity {
                 "刷新当前目录",
                 isFav(cur) ? "取消收藏当前目录" : "收藏当前目录",
                 "复制当前路径",
-                "在本目录查找大文件"
+                "在本目录查找大文件",
+                "把当前目录打包成 zip"
         };
         new AlertDialog.Builder(this)
             .setTitle("更多")
@@ -794,6 +795,7 @@ public class FileManActivity extends Activity {
                             toast(isFav(cur) ? "已收藏" : "已取消收藏");
                         } else if (w == 5) copyText(cur);
                         else if (w == 6) bigFiles();
+                        else if (w == 7) zipHere();
                     } catch (Throwable t) {
                     }
                 }
@@ -1155,8 +1157,6 @@ public class FileManActivity extends Activity {
     void exitMulti() {
         multi = false;
         checked.clear();
-        clip.clear();
-        clipMode = "";
         multiBar.setVisibility(View.GONE);
         if (pickBar != null && (pick.equals("dir") || (allowMulti && pick.length() > 0))) {
             pickBar.setVisibility(View.VISIBLE);
@@ -1431,54 +1431,55 @@ public class FileManActivity extends Activity {
                     if (zf != null) try { zf.close(); } catch (Throwable t) { }
                 }
                 if (fail.length() > 0 && cnt == 0 && !existed) Fs.wipe(target);
-                final String msg = fail.length() > 0
+                String msg = fail.length() > 0
                         ? "解压未完成（" + fail + "），已写出 " + cnt + " 项"
                         : "已解压 " + cnt + " 项到 " + target.getName();
-                com.tyxy.agent.core.Pool.ui(new Runnable() {
-                    public void run() {
-                        try { toast(msg); } catch (Throwable t) {}
-                    }
-                });
+                h.note(msg);
+                if (fail.length() > 0) h.fail(msg);
             }
-        }, new Runnable() {
-            public void run() {
-                load();
+        }, new Busy.Done() {
+            public void done(Busy.Outcome o) {
+                afterBusy(o);
             }
-        });
+        }, "停止");
     }
 
     void bigFiles() {
         final String base = cur;
+        final String[] body = new String[]{""};
         Busy.run(this, "扫描大文件…", new Busy.Job() {
             public void run(Busy.Handle h) {
-                final ArrayList<File> big = new ArrayList<File>();
+                ArrayList<File> big = new ArrayList<File>();
                 scanBig(new File(base), big, h, 60);
-                final StringBuilder sb = new StringBuilder();
+                StringBuilder sb = new StringBuilder();
                 if (big.isEmpty()) sb.append("本目录及下级没有超过 20MB 的文件");
                 for (int i = 0; i < big.size(); i++) {
                     File f = big.get(i);
                     sb.append(sizeText(f.length())).append("  ").append(f.getAbsolutePath()).append('\n');
                 }
-                final String body = sb.toString();
-                com.tyxy.agent.core.Pool.ui(new Runnable() {
-                    public void run() {
-                        try {
-                            new AlertDialog.Builder(FileManActivity.this)
-                                .setTitle("大文件（前 60 项）")
-                                .setMessage(body)
-                                .setPositiveButton("复制清单", new DialogInterface.OnClickListener() {
-                                    public void onClick(DialogInterface d, int w) {
-                                        try { copyText(body); } catch (Throwable t) {}
-                                    }
-                                })
-                                .setNegativeButton("关闭", null)
-                                .show();
-                        } catch (Throwable t) {
-                        }
-                    }
-                });
+                body[0] = sb.toString();
+                h.note(big.isEmpty() ? "没有发现大文件" : "找到 " + big.size() + " 个大文件");
             }
-        }, null, "停止");
+        }, new Busy.Done() {
+            public void done(Busy.Outcome o) {
+                if (o.cancelled) { toast("已取消扫描"); return; }
+                if (!o.ok) { toast(o.msg); return; }
+                final String text = body[0];
+                try {
+                    new AlertDialog.Builder(FileManActivity.this)
+                        .setTitle("大文件（前 60 项）")
+                        .setMessage(text)
+                        .setPositiveButton("复制清单", new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface d, int w) {
+                                try { copyText(text); } catch (Throwable t) {}
+                            }
+                        })
+                        .setNegativeButton("关闭", null)
+                        .show();
+                } catch (Throwable t) {
+                }
+            }
+        }, "停止");
     }
 
     void scanBig(File d, ArrayList<File> out, Busy.Handle h, int cap) {
@@ -1622,10 +1623,33 @@ public class FileManActivity extends Activity {
             return;
         }
         if (which == 3) { pasteHere(); return; }
+        if (which == 4) {
+            if (sel.isEmpty()) { toast("先勾选要操作的项"); return; }
+            confirmDelete(sel);
+            return;
+        }
+        if (which == 5) {
+            if (sel.isEmpty()) { toast("先勾选要打包的项"); return; }
+            zipSel(sel);
+            return;
+        }
         if (sel.isEmpty()) { toast("先勾选要操作的项"); return; }
-        if (which == 4) { confirmDelete(sel); return; }
-        if (which == 5) { sharePaths(sel); return; }
-        if (which == 6) exitMulti();
+        String[] ops = {"批量重命名", "分享", "退出多选"};
+        new AlertDialog.Builder(this)
+            .setTitle("勾选了 " + sel.size() + " 项")
+            .setItems(ops, new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    try {
+                        List<String> now = new ArrayList<String>(checked);
+                        if (w == 0) batchRename(now);
+                        else if (w == 1) sharePaths(now);
+                        else exitMulti();
+                    } catch (Throwable t) {
+                    }
+                }
+            })
+            .setNegativeButton("关闭", null)
+            .show();
     }
 
     void pasteHere() {
@@ -1658,11 +1682,11 @@ public class FileManActivity extends Activity {
         final ArrayList<String> items = new ArrayList<String>(clip);
         final String mode = clipMode;
         final String onto = cur;
+        final int[] cutDone = new int[1];
         Busy.run(this, "准备粘贴 " + items.size() + " 项", new Busy.Job() {
             public void run(Busy.Handle h) {
                 int[] cnt = new int[]{0, 0, 0};
                 long[] bytes = new long[1];
-                int cutDone = 0;
                 Fs.Stop st = new Fs.Stop() {
                     public boolean cancelled() {
                         return h.cancelled();
@@ -1683,31 +1707,22 @@ public class FileManActivity extends Activity {
                         }
                         String r = Fs.mv(src.getAbsolutePath(), dst.getAbsolutePath());
                         if (r != null && r.startsWith("error")) cnt[2]++;
-                        else { cnt[0]++; cutDone++; }
+                        else { cnt[0]++; cutDone[0]++; }
                     } else {
                         Fs.cpInto(src, new File(onto), clash, cnt, st, bytes);
                     }
                 }
-                final String msg = "粘贴完成：成功 " + cnt[0] + " 项"
+                String msg = "粘贴完成：成功 " + cnt[0] + " 项"
                         + (cnt[1] > 0 ? " · 跳过 " + cnt[1] : "")
                         + (cnt[2] > 0 ? " · 失败 " + cnt[2] : "")
                         + (bytes[0] > 0 ? " · " + sizeText(bytes[0]) : "");
-                final boolean cutClear = "cut".equals(mode) && cutDone > 0;
-                com.tyxy.agent.core.Pool.ui(new Runnable() {
-                    public void run() {
-                        try {
-                            toast(msg);
-                            if (cutClear) { clip.clear(); clipMode = ""; }
-                            if (multi) exitMulti();
-                            else load();
-                        } catch (Throwable t) {
-                        }
-                    }
-                });
+                h.note(msg);
+                if (cnt[2] > 0) h.fail(msg);
             }
-        }, new Runnable() {
-            public void run() {
-                load();
+        }, new Busy.Done() {
+            public void done(Busy.Outcome o) {
+                if (cutDone[0] > 0) { clip.clear(); clipMode = ""; }
+                afterBusy(o);
             }
         }, "停止");
     }
@@ -1751,21 +1766,13 @@ public class FileManActivity extends Activity {
                     if (good) ok++;
                     else fail++;
                 }
-                final String msg = "已删除 " + ok + " 项" + (fail > 0 ? " · 失败 " + fail : "");
-                com.tyxy.agent.core.Pool.ui(new Runnable() {
-                    public void run() {
-                        try {
-                            toast(msg);
-                            if (multi) exitMulti();
-                            else load();
-                        } catch (Throwable t) {
-                        }
-                    }
-                });
+                String msg = "已删除 " + ok + " 项" + (fail > 0 ? " · 失败 " + fail : "");
+                h.note(msg);
+                if (fail > 0) h.fail(msg);
             }
-        }, new Runnable() {
-            public void run() {
-                load();
+        }, new Busy.Done() {
+            public void done(Busy.Outcome o) {
+                afterBusy(o);
             }
         }, "停止");
     }
@@ -1874,16 +1881,17 @@ public class FileManActivity extends Activity {
                                         return h.cancelled();
                                     }
                                 }, bytes);
-                                final String msg = cnt[0] > 0
+                                String msg = cnt[0] > 0
                                         ? "已复制到 " + dst + "（" + sizeText(bytes[0]) + "）"
                                         : "复制失败（目标不可写或空间不足）";
-                                com.tyxy.agent.core.Pool.ui(new Runnable() {
-                                    public void run() {
-                                        try { toast(msg); load(); } catch (Throwable t) {}
-                                    }
-                                });
+                                h.note(msg);
+                                if (cnt[0] == 0) h.fail(msg);
                             }
-                        }, null, "停止");
+                        }, new Busy.Done() {
+                            public void done(Busy.Outcome o) {
+                                afterBusy(o);
+                            }
+                        }, "停止");
                     } catch (Throwable t) {
                     }
                 }
@@ -1894,48 +1902,65 @@ public class FileManActivity extends Activity {
 
     void infoDlg(final File f) {
         final boolean dir = f.isDirectory();
-        final AlertDialog[] hold = new AlertDialog[1];
-        AlertDialog.Builder p = new AlertDialog.Builder(this)
-            .setTitle("文件信息").setMessage("正在计算哈希…").setCancelable(true);
-        hold[0] = p.show();
-        com.tyxy.agent.core.Pool.bg(new Runnable() {
-            public void run() {
-                String md = dir ? "目录不计算哈希" : Fs.hash(f.getAbsolutePath(), null, "md5");
-                String sha = dir ? "" : Fs.hash(f.getAbsolutePath(), null, "sha1");
-                String kids = "";
+        final int[] files = new int[1];
+        final long[] bytes = new long[1];
+        final long sizeNow = dir ? 0 : f.length();
+        Busy.run(this, "读 " + f.getName() + " 的信息…", new Busy.Job() {
+            public void run(Busy.Handle h) {
+                Fs.Stop st = new Fs.Stop() {
+                    public boolean cancelled() {
+                        return h.cancelled();
+                    }
+                };
+                String md = "";
+                String sha = "";
                 if (dir) {
-                    File[] ch = f.listFiles();
-                    kids = "\n子项：" + (ch == null ? "读不到" : String.valueOf(ch.length)) + " 项";
+                    h.note("统计目录大小…");
+                    bytes[0] = 0;
+                    Fs.sizeOf(f, st, bytes, files);
+                    if (h.cancelled()) return;
+                } else {
+                    h.note("算 md5…");
+                    md = Fs.hash(f.getAbsolutePath(), "md5", st);
+                    if (h.cancelled()) return;
+                    if (md.startsWith("error")) { h.fail(md.substring(7)); return; }
+                    h.note("算 sha1…");
+                    sha = Fs.hash(f.getAbsolutePath(), "sha1", st);
+                    if (h.cancelled()) return;
                 }
+                String kids = dir ? "\n子项：" + files[0] + " 个文件" : "";
                 String perm = (f.canRead() ? "可读 " : "不可读 ") + (f.canWrite() ? "可写" : "只读");
-                final String body = "路径：" + f.getAbsolutePath()
-                        + "\n大小：" + (dir ? "目录" : sizeText(f.length()))
+                String body = "路径：" + f.getAbsolutePath()
+                        + "\n大小：" + (dir ? sizeText(bytes[0]) + "（含下级）" : sizeText(sizeNow))
                         + "\n修改：" + timeText(f.lastModified())
                         + "\n权限：" + perm + kids
-                        + "\n\n" + md + (sha.length() > 0 ? "\n" + sha : "");
-                com.tyxy.agent.core.Pool.ui(new Runnable() {
-                    public void run() {
-                        try {
-                            if (hold[0] != null) { try { hold[0].dismiss(); } catch (Throwable x) { } }
-                            new AlertDialog.Builder(FileManActivity.this)
-                                .setTitle("文件信息")
-                                .setMessage(body)
-                                .setPositiveButton("复制信息", new DialogInterface.OnClickListener() {
-                                    public void onClick(DialogInterface d, int w) {
-                                        try {
-                                            copyText(body);
-                                        } catch (Throwable t) {
-                                        }
-                                    }
-                                })
-                                .setNegativeButton("关闭", null)
-                                .show();
-                        } catch (Throwable t) {
-                        }
-                    }
-                });
+                        + (md.length() > 0 ? "\n\n" + md : "")
+                        + (sha.length() > 0 ? "\n" + sha : "");
+                h.note(body);
             }
-        }, "fileman-hash");
+        }, new Busy.Done() {
+            public void done(Busy.Outcome o) {
+                if (o.cancelled) { toast("已取消"); return; }
+                if (!o.ok) { toast(o.msg); return; }
+                final String body = o.msg;
+                try {
+                    new AlertDialog.Builder(FileManActivity.this)
+                        .setTitle("文件信息")
+                        .setMessage(body)
+                        .setPositiveButton("复制信息", new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface d, int w) {
+                                try {
+                                    copyText(body);
+                                } catch (Throwable t) {
+                                }
+                            }
+                        })
+                        .setNegativeButton("关闭", null)
+                        .show();
+                } catch (Throwable t) {
+                }
+            }
+        }, "停止");
     }
 
     void renameDlg(final File f) {
@@ -1965,6 +1990,259 @@ public class FileManActivity extends Activity {
         android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         cm.setPrimaryClip(ClipData.newPlainText("file", s));
         toast("已复制");
+    }
+
+    void say(Busy.Outcome o) {
+        if (o == null) {
+            return;
+        }
+        if (o.cancelled) {
+            toast("已取消，已处理的项保留");
+            return;
+        }
+        String m = o.msg == null ? "" : o.msg.trim();
+        if (o.ok) toast(m.length() > 0 ? m : "完成");
+        else toast(m.length() > 0 ? m : "操作失败");
+    }
+
+    void afterBusy(Busy.Outcome o) {
+        say(o);
+        if (multi) exitMulti();
+        else load();
+    }
+
+    void zipSel(final List<String> sel) {
+        if (sel == null || sel.isEmpty()) {
+            toast("先勾选要打包的项");
+            return;
+        }
+        String base = sel.size() == 1 ? new File(sel.get(0)).getName() : new File(cur).getName();
+        final File out = new File(cur, Fs.unique(new File(cur), base + ".zip"));
+        new AlertDialog.Builder(this)
+            .setTitle("打包成 zip")
+            .setMessage("把勾选的 " + sel.size() + " 项打包到\n" + out.getAbsolutePath() + "？")
+            .setPositiveButton("开始", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    try {
+                        doZip(sel, out);
+                    } catch (Throwable t) {
+                    }
+                }
+            })
+            .setNegativeButton("取消", null)
+            .show();
+    }
+
+    void zipHere() {
+        File d = new File(cur);
+        File up = d.getParentFile();
+        if (!d.isDirectory()) {
+            toast("当前不是目录");
+            return;
+        }
+        if (up == null || !up.exists()) {
+            toast("已在存储根目录，没有上级可放压缩包");
+            return;
+        }
+        final File out = new File(up, Fs.unique(up, d.getName() + ".zip"));
+        final ArrayList<String> one = new ArrayList<String>();
+        one.add(d.getAbsolutePath());
+        new AlertDialog.Builder(this)
+            .setTitle("打包当前目录")
+            .setMessage("把整个「" + d.getName() + "」打包到\n" + out.getAbsolutePath() + "？")
+            .setPositiveButton("开始", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface dd, int w) {
+                    try {
+                        doZip(one, out);
+                    } catch (Throwable t) {
+                    }
+                }
+            })
+            .setNegativeButton("取消", null)
+            .show();
+    }
+
+    void doZip(final List<String> sel, final File out) {
+        final ArrayList<File> srcs = new ArrayList<File>();
+        for (String p : sel) {
+            File f = new File(p);
+            if (f.exists()) srcs.add(f);
+        }
+        if (srcs.isEmpty()) {
+            toast("要打包的项都不存在了");
+            return;
+        }
+        Busy.run(this, "打包 " + srcs.size() + " 项", new Busy.Job() {
+            public void run(Busy.Handle h) {
+                int[] cnt = new int[]{0};
+                long[] bytes = new long[1];
+                Fs.Stop st = new Fs.Stop() {
+                    public boolean cancelled() {
+                        return h.cancelled();
+                    }
+                };
+                String r = Fs.zipMany(srcs, out, st, cnt, bytes);
+                if (r.startsWith("error")) {
+                    String why = r.substring(7);
+                    h.note(why);
+                    h.fail(why);
+                    return;
+                }
+                h.note(r);
+            }
+        }, new Busy.Done() {
+            public void done(Busy.Outcome o) {
+                afterBusy(o);
+            }
+        }, "停止");
+    }
+
+    String renameTarget(String pattern, String name, int idx, int total) {
+        String nm = name == null ? "" : name;
+        String stem = nm;
+        String ext = "";
+        int d = nm.lastIndexOf('.');
+        if (d > 0 && d < nm.length() - 1) {
+            stem = nm.substring(0, d);
+            ext = nm.substring(d);
+        }
+        String num = String.valueOf(idx);
+        int w = String.valueOf(total).length();
+        while (num.length() < w) {
+            num = "0" + num;
+        }
+        String p = pattern == null ? "" : pattern;
+        String out = p.replace("{n}", num).replace("{name}", stem).replace("{ext}", ext.length() > 1 ? ext.substring(1) : "");
+        if (out.trim().length() == 0) out = stem;
+        if (ext.length() > 0 && !out.toLowerCase(Locale.ROOT).endsWith(ext.toLowerCase(Locale.ROOT))) {
+            out = out + ext;
+        }
+        return out.trim();
+    }
+
+    void previewRename(List<String> list, String pattern, TextView pv) {
+        StringBuilder sb = new StringBuilder();
+        int show = Math.min(list.size(), 4);
+        for (int i = 0; i < show; i++) {
+            String nm = new File(list.get(i)).getName();
+            sb.append(nm).append("  →  ").append(renameTarget(pattern, nm, i + 1, list.size())).append('\n');
+        }
+        if (list.size() > show) sb.append("… 共 ").append(list.size()).append(" 项\n");
+        sb.append("{name}=原名  {n}=序号  {ext}=扩展名");
+        pv.setText(sb.toString());
+    }
+
+    void batchRename(final List<String> sel) {
+        if (sel == null || sel.isEmpty()) {
+            toast("先勾选要改名的项");
+            return;
+        }
+        final ArrayList<String> list = new ArrayList<String>(sel);
+        Collections.sort(list, new Comparator<String>() {
+            public int compare(String a, String b) {
+                return new File(a).getName().compareToIgnoreCase(new File(b).getName());
+            }
+        });
+        final EditText ed = new EditText(this);
+        ed.setSingleLine(true);
+        ed.setText("新名字{n}");
+        final TextView pv = new TextView(this);
+        pv.setTextSize(12f);
+        pv.setTextColor(0xFFB9C4CF);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(ed, Style.lp(-1, -2, 18, 8, 18, 0));
+        box.addView(pv, Style.lp(-1, -2, 18, 4, 18, 10));
+        ed.addTextChangedListener(new android.text.TextWatcher() {
+            public void afterTextChanged(android.text.Editable e) {
+                try {
+                    previewRename(list, ed.getText().toString(), pv);
+                } catch (Throwable t) {
+                }
+            }
+            public void beforeTextChanged(CharSequence c, int a, int b, int d) {
+            }
+            public void onTextChanged(CharSequence c, int a, int b, int d) {
+            }
+        });
+        new AlertDialog.Builder(this)
+            .setTitle("批量重命名 " + list.size() + " 项")
+            .setView(box)
+            .setPositiveButton("执行", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    try {
+                        doRename(list, ed.getText().toString());
+                    } catch (Throwable t) {
+                    }
+                }
+            })
+            .setNegativeButton("取消", null)
+            .show();
+        previewRename(list, ed.getText().toString(), pv);
+    }
+
+    void doRename(final List<String> list, final String pattern) {
+        if (pattern == null || pattern.trim().length() == 0) {
+            toast("模板不能为空");
+            return;
+        }
+        final ArrayList<File> src = new ArrayList<File>();
+        final ArrayList<File> dst = new ArrayList<File>();
+        final HashSet<String> used = new HashSet<String>();
+        for (int i = 0; i < list.size(); i++) {
+            File f = new File(list.get(i));
+            String t = renameTarget(pattern, f.getName(), i + 1, list.size());
+            if (t.length() == 0 || t.contains("/")) {
+                toast("第 " + (i + 1) + " 项名字不合法：" + t);
+                return;
+            }
+            File to = new File(f.getParentFile(), t);
+            if (to.getAbsolutePath().equals(f.getAbsolutePath())) continue;
+            if (to.exists() || used.contains(to.getAbsolutePath())) {
+                toast("名字撞车：" + t + "，换模板或先挪走同名项");
+                return;
+            }
+            used.add(to.getAbsolutePath());
+            src.add(f);
+            dst.add(to);
+        }
+        if (src.isEmpty()) {
+            toast("新名字和原名一样，没有可改的");
+            return;
+        }
+        new AlertDialog.Builder(this)
+            .setTitle("确认改名")
+            .setMessage("将改名 " + src.size() + " 项，确定？")
+            .setPositiveButton("确定", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    try {
+                        Busy.run(FileManActivity.this, "批量重命名 " + src.size() + " 项", new Busy.Job() {
+                            public void run(Busy.Handle h) {
+                                int ok = 0;
+                                int fail = 0;
+                                for (int i = 0; i < src.size(); i++) {
+                                    if (h.cancelled()) break;
+                                    File a = src.get(i);
+                                    File b = dst.get(i);
+                                    h.note(Busy.progress("改名中", i + 1, src.size()) + " · " + a.getName());
+                                    if (a.renameTo(b)) ok++;
+                                    else fail++;
+                                }
+                                String msg = "改名完成：成功 " + ok + " 项" + (fail > 0 ? " · 失败 " + fail : "");
+                                h.note(msg);
+                                if (fail > 0) h.fail(msg);
+                            }
+                        }, new Busy.Done() {
+                            public void done(Busy.Outcome o) {
+                                afterBusy(o);
+                            }
+                        }, "停止");
+                    } catch (Throwable t) {
+                    }
+                }
+            })
+            .setNegativeButton("取消", null)
+            .show();
     }
 
     void toast(String s) {
