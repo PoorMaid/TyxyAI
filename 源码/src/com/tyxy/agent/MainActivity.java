@@ -1546,21 +1546,7 @@ public class MainActivity extends Activity {
             }
 
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams p) {
-                if (chooser != null) {
-                    chooser.onReceiveValue(null);
-                }
-                chooser = cb;
-                try {
-                    Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-                    i.addCategory(Intent.CATEGORY_OPENABLE);
-                    i.setType("*/*");
-                    startActivityForResult(Intent.createChooser(i, "选文件"), REQ_FILE);
-                } catch (Throwable t) {
-                    chooser = null;
-                    appendLog("打不开文件选择器：" + t);
-                    return false;
-                }
-                return true;
+                return webPick(cb, p);
             }
 
             public void onPermissionRequest(android.webkit.PermissionRequest request) {
@@ -4130,21 +4116,7 @@ public class MainActivity extends Activity {
             }
 
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams p) {
-                if (chooser != null) {
-                    chooser.onReceiveValue(null);
-                }
-                chooser = cb;
-                try {
-                    Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-                    i.addCategory(Intent.CATEGORY_OPENABLE);
-                    i.setType("*/*");
-                    startActivityForResult(Intent.createChooser(i, "选文件"), REQ_FILE);
-                } catch (Throwable t) {
-                    chooser = null;
-                    appendLog("打不开文件选择器：" + t);
-                    return false;
-                }
-                return true;
+                return webPick(cb, p);
             }
 
             public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
@@ -10622,6 +10594,69 @@ public class MainActivity extends Activity {
         i.putExtra("pick", "file");
         if (filter != null && filter.length() > 0) i.putExtra("filter", filter);
         startActivityForResult(i, req);
+    }
+
+    boolean webPick(ValueCallback<Uri[]> cb, android.webkit.WebChromeClient.FileChooserParams p) {
+        if (chooser != null) {
+            try {
+                chooser.onReceiveValue(null);
+            } catch (Throwable t) {
+            }
+        }
+        chooser = cb;
+        boolean multi = false;
+        String filter = "";
+        String type = "*/*";
+        try {
+            if (p != null && p.getMode() == android.webkit.WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) {
+                multi = true;
+            }
+            if (p != null) {
+                String[] acc = p.getAcceptTypes();
+                if (acc != null) {
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < acc.length; i++) {
+                        String a = acc[i] == null ? "" : acc[i].trim();
+                        if (a.length() == 0) continue;
+                        if (a.indexOf('/') >= 0 && a.indexOf('*') >= 0) {
+                            if (type.equals("*/*")) type = a;
+                        } else if (a.startsWith(".")) {
+                            if (sb.length() > 0) sb.append(",");
+                            sb.append(a.substring(1).toLowerCase(Locale.ROOT));
+                        } else if (a.indexOf('/') >= 0 && type.equals("*/*")) {
+                            type = a;
+                        }
+                    }
+                    filter = sb.toString();
+                    if (filter.length() == 0 && !type.equals("*/*")) {
+                        filter = FileMime.mimeExt(type);
+                    }
+                }
+            }
+        } catch (Throwable t) {
+        }
+        Intent mine = new Intent(this, FileManActivity.class);
+        mine.putExtra("pick", "file");
+        if (filter.length() > 0) mine.putExtra("filter", filter);
+        if (multi) mine.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        try {
+            startActivityForResult(mine, REQ_FILE);
+            return true;
+        } catch (Throwable t) {
+            appendLog("本应用文件管理器打不开，改用系统选择器：" + t.getClass().getSimpleName());
+        }
+        try {
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType(type);
+            if (multi) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            startActivityForResult(Intent.createChooser(i, "选文件"), REQ_FILE);
+            return true;
+        } catch (Throwable t) {
+            chooser = null;
+            appendLog("打不开文件选择器：" + t);
+            return false;
+        }
     }
 
     View pathRow(final EditText et, final int req, final String filter, String btnText) {
@@ -26677,11 +26712,26 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, res, data);
         if (req == REQ_FILE) {
             Uri[] out = null;
-            if (res == RESULT_OK && data != null && data.getData() != null) {
-                out = new Uri[]{data.getData()};
+            if (res == RESULT_OK && data != null) {
+                java.util.ArrayList<Uri> got = new java.util.ArrayList<Uri>();
+                try {
+                    android.content.ClipData cd = data.getClipData();
+                    if (cd != null) {
+                        for (int i = 0; i < cd.getItemCount(); i++) {
+                            android.content.ClipData.Item it = cd.getItemAt(i);
+                            if (it != null && it.getUri() != null) got.add(it.getUri());
+                        }
+                    }
+                } catch (Throwable t) {
+                }
+                if (got.isEmpty() && data.getData() != null) got.add(data.getData());
+                if (!got.isEmpty()) out = got.toArray(new Uri[got.size()]);
             }
             if (chooser != null) {
-                chooser.onReceiveValue(out);
+                try {
+                    chooser.onReceiveValue(out);
+                } catch (Throwable t) {
+                }
                 chooser = null;
             }
             return;

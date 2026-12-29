@@ -173,8 +173,97 @@ public class Fs {
         return copy(a, b, size) ? "已复制到 " + b.getAbsolutePath() + "（" + (size[0] / 1024) + "KB）" : "error: 复制失败";
     }
 
-    static boolean copy(File a, File b, long[] size) {
+    public interface Stop {
+        boolean cancelled();
+    }
+
+    public static String unique(File dir, String name) {
+        if (dir == null) {
+            return name == null ? "" : name;
+        }
+        String base = name == null || name.length() == 0 ? "未命名" : name;
+        if (!new File(dir, base).exists()) {
+            return base;
+        }
+        String stem = base;
+        String ext = "";
+        int d = base.lastIndexOf('.');
+        if (d > 0 && d < base.length() - 1) {
+            stem = base.substring(0, d);
+            ext = base.substring(d);
+        }
+        for (int i = 1; i < 9999; i++) {
+            String n = stem + " (" + i + ")" + ext;
+            if (!new File(dir, n).exists()) {
+                return n;
+            }
+        }
+        return stem + " (" + System.currentTimeMillis() + ")" + ext;
+    }
+
+    public static void wipe(File f) {
         try {
+            if (f == null || !f.exists()) {
+                return;
+            }
+            if (f.isDirectory()) {
+                File[] ch = f.listFiles();
+                if (ch != null) {
+                    for (int i = 0; i < ch.length; i++) {
+                        wipe(ch[i]);
+                    }
+                }
+            }
+            f.delete();
+        } catch (Throwable t) {
+        }
+    }
+
+    public static final int CLASH_SKIP = 0;
+    public static final int CLASH_OVER = 1;
+    public static final int CLASH_RENAME = 2;
+
+    public static int cpInto(File src, File dir, int clash, int[] cnt, Stop st, long[] bytes) {
+        if (src == null || dir == null || cnt == null) {
+            return -1;
+        }
+        if (!dir.exists() && !dir.mkdirs()) {
+            if (cnt.length > 2) cnt[2]++;
+            return -1;
+        }
+        File dst = new File(dir, src.getName());
+        if (dst.exists()) {
+            if (clash == CLASH_SKIP) {
+                if (cnt.length > 1) cnt[1]++;
+                return 0;
+            }
+            if (clash == CLASH_OVER) {
+                wipe(dst);
+            } else {
+                dst = new File(dir, unique(dir, src.getName()));
+            }
+        }
+        long[] size = new long[]{0};
+        boolean ok = copy(src, dst, size, st);
+        if (bytes != null) bytes[0] += size[0];
+        if (ok) {
+            cnt[0]++;
+            return 1;
+        }
+        if (cnt.length > 2) cnt[2]++;
+        wipe(dst);
+        return -1;
+    }
+
+    static boolean copy(File a, File b, long[] size) {
+        return copy(a, b, size, null);
+    }
+
+    static boolean copy(File a, File b, long[] size, Stop st) {
+        try {
+            if (st != null && st.cancelled()) {
+                return false;
+            }
             if (a.isDirectory()) {
                 if (!b.mkdirs() && !b.exists()) {
                     return false;
@@ -184,7 +273,10 @@ public class Fs {
                     return true;
                 }
                 for (int i = 0; i < list.length; i++) {
-                    if (!copy(list[i], new File(b, list[i].getName()), size)) {
+                    if (st != null && st.cancelled()) {
+                        return false;
+                    }
+                    if (!copy(list[i], new File(b, list[i].getName()), size, st)) {
                         return false;
                     }
                 }
@@ -199,12 +291,21 @@ public class Fs {
             try {
                 in = new FileInputStream(a);
                 out = new FileOutputStream(b);
-                byte[] buf = new byte[8192];
+                byte[] buf = new byte[65536];
                 int n;
+                int tick = 0;
                 while ((n = in.read(buf)) > 0) {
                     out.write(buf, 0, n);
                     size[0] += n;
+                    tick++;
+                    if (tick % 32 == 0) {
+                        out.flush();
+                        if (st != null && st.cancelled()) {
+                            return false;
+                        }
+                    }
                 }
+                out.flush();
                 return true;
             } finally {
                 if (out != null) try { out.close(); } catch (Throwable x) { }
@@ -213,6 +314,51 @@ public class Fs {
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    public static String atomicWrite(String path, String text) {
+        File f = new File(path == null ? "" : path.trim());
+        File dir = f.getParentFile();
+        if (dir == null) {
+            return "error: 路径不合法";
+        }
+        if (!dir.exists() && !dir.mkdirs()) {
+            return "error: 目录建不了 " + dir.getAbsolutePath();
+        }
+        File tmp = new File(dir, f.getName() + ".writing");
+        FileOutputStream out = null;
+        try {
+            out = new FileOutputStream(tmp, false);
+            out.write((text == null ? "" : text).getBytes("UTF-8"));
+            out.flush();
+        } catch (Throwable t) {
+            wipe(tmp);
+            return "error: 写临时文件失败 " + t;
+        } finally {
+            if (out != null) try { out.close(); } catch (Throwable x) { }
+        }
+        if (f.exists() && f.isFile()) {
+            File bak = new File(dir, f.getName() + ".bak");
+            try {
+                if (bak.exists()) wipe(bak);
+                copy(f, bak, new long[]{0});
+            } catch (Throwable t) {
+            }
+        }
+        if (tmp.renameTo(f)) {
+            return "ok";
+        }
+        wipe(f);
+        boolean moved = tmp.renameTo(f);
+        if (!moved) {
+            try {
+                copy(tmp, f, new long[]{0});
+                wipe(tmp);
+                moved = f.exists();
+            } catch (Throwable t) {
+            }
+        }
+        return moved ? "ok" : "error: 落盘失败";
     }
 
     public static String mv(String from, String to) {

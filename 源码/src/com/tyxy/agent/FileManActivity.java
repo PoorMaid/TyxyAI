@@ -2,6 +2,7 @@ package com.tyxy.agent;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -31,6 +32,7 @@ import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
+import com.tyxy.agent.core.Busy;
 import com.tyxy.agent.core.Installer;
 
 public class FileManActivity extends Activity {
@@ -40,6 +42,15 @@ public class FileManActivity extends Activity {
         boolean dir;
         Item(File f, boolean dir) { this.f = f; this.dir = dir; }
     }
+
+    static final int SORT_NAME_ASC = 0;
+    static final int SORT_NAME_DESC = 1;
+    static final int SORT_TIME_DESC = 2;
+    static final int SORT_TIME_ASC = 3;
+    static final int SORT_SIZE_DESC = 4;
+    static final int SORT_SIZE_ASC = 5;
+    static final String[] SORT_NAMES = {"名称 A→Z", "名称 Z→A", "时间 新→旧", "时间 旧→新", "大小 大→小", "大小 小→大"};
+    static final String[] SORT_SHORT = {"名称↓", "名称↑", "新→旧", "旧→新", "大→小", "小→大"};
 
     String cur;
     String key = "";
@@ -51,15 +62,26 @@ public class FileManActivity extends Activity {
     String clipMode = "";
     String pick = "";
     String pickFilter = "";
+    boolean allowMulti = false;
+    boolean showHidden = true;
+    int sortMode = SORT_NAME_ASC;
+    boolean deepMode = false;
+    String deepKey = "";
+    String deepFrom = "";
+    final ArrayList<Item> deepResult = new ArrayList<Item>();
+    final java.util.HashMap<String, TextView> ckViews = new java.util.HashMap<String, TextView>();
+    TextView pickTip;
 
     LinearLayout list;
     TextView crumb;
     TextView title;
     TextView upBtn;
     TextView exitBtn;
+    TextView sortBtn;
     EditText search;
     LinearLayout topBar;
     LinearLayout multiBar;
+    LinearLayout pickBar;
     LinearLayout searchBar;
     ScrollView scroll;
     boolean storedDenied = false;
@@ -67,7 +89,7 @@ public class FileManActivity extends Activity {
     static final String[] TEXT_EXT = {
         "txt", "md", "json", "js", "webmini", "yml", "yaml", "xml", "csv", "log",
         "ini", "conf", "properties", "sh", "bash", "css", "py", "java", "kt", "c",
-        "h", "go", "rs", "toml", "cfg", "env", "sql", "bat", "lua", "yml"
+        "h", "go", "rs", "toml", "cfg", "env", "sql", "bat", "lua"
     };
 
     @Override
@@ -90,17 +112,28 @@ public class FileManActivity extends Activity {
         if (Intent.ACTION_OPEN_DOCUMENT_TREE.equals(act)) {
             if (pick.length() == 0) pick = "dir";
         }
+        allowMulti = it.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
 
         if (!Perm.allFiles(this)) {
             storedDenied = true;
         }
 
-        File start = Environment.getExternalStorageDirectory();
-        if (start == null || !start.isDirectory()) {
-            File alt = new File("/storage/emulated/0");
-            cur = alt.isDirectory() ? alt.getAbsolutePath() : "/storage";
+        showHidden = sp().getBoolean("fmHidden", true);
+        sortMode = sp().getInt("fmSort", SORT_NAME_ASC);
+        if (sortMode < 0 || sortMode >= SORT_NAMES.length) sortMode = SORT_NAME_ASC;
+
+        String last = sp().getString("fmLast", "");
+        File lf = last == null ? null : new File(last);
+        if (lf != null && last.length() > 0 && lf.isDirectory() && lf.canRead()) {
+            cur = lf.getAbsolutePath();
         } else {
-            cur = start.getAbsolutePath();
+            File start = Environment.getExternalStorageDirectory();
+            if (start == null || !start.isDirectory()) {
+                File alt = new File("/storage/emulated/0");
+                cur = alt.isDirectory() ? alt.getAbsolutePath() : "/storage";
+            } else {
+                cur = start.getAbsolutePath();
+            }
         }
         loadFavs();
         build();
@@ -121,8 +154,8 @@ public class FileManActivity extends Activity {
         page.addView(topBar, Style.lp(-1, -2, 0, 0, 0, 0));
 
         if (storedDenied) {
-            android.widget.LinearLayout permBar = new android.widget.LinearLayout(this);
-            permBar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            LinearLayout permBar = new LinearLayout(this);
+            permBar.setOrientation(LinearLayout.HORIZONTAL);
             permBar.setGravity(Gravity.CENTER_VERTICAL);
             permBar.setPadding(Style.dp(this, 16), Style.dp(this, 10), Style.dp(this, 16), Style.dp(this, 10));
             TextView msg = Style.label(this, "仅应用内可访问：未授予全部存储权限，外置存储 / SD 卡 / U 盘读不到。", 12f, Style.SUB);
@@ -141,8 +174,8 @@ public class FileManActivity extends Activity {
             page.addView(permBar, Style.lp(-1, -2, 0, 0, 0, 0));
         }
 
-        android.widget.LinearLayout crumbRow = new android.widget.LinearLayout(this);
-        crumbRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        LinearLayout crumbRow = new LinearLayout(this);
+        crumbRow.setOrientation(LinearLayout.HORIZONTAL);
         crumb = Style.label(this, "", 11.5f, Style.SUB);
         crumb.setPadding(Style.dp(this, 16), Style.dp(this, 4), 0, Style.dp(this, 6));
         crumb.setOnClickListener(new View.OnClickListener() {
@@ -181,8 +214,8 @@ public class FileManActivity extends Activity {
         crumbRow.addView(exitBtn, Style.lp(-2, -2, 0, 0, Style.dp(this, 10), 0));
         page.addView(crumbRow, Style.lp(-1, -2, 0, 0, 0, 0));
 
-        android.widget.LinearLayout opRow = new android.widget.LinearLayout(this);
-        opRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        LinearLayout opRow = new LinearLayout(this);
+        opRow.setOrientation(LinearLayout.HORIZONTAL);
         opRow.setPadding(Style.dp(this, 16), 0, Style.dp(this, 16), Style.dp(this, 6));
         TextView nav = Style.button(this, "目录", false);
         nav.setTextSize(12f);
@@ -206,32 +239,32 @@ public class FileManActivity extends Activity {
                 }
             }
         });
-        TextView safBtn = Style.button(this, "授权目录", false);
-        safBtn.setTextSize(12f);
-        Style.press(safBtn);
-        safBtn.setOnClickListener(new View.OnClickListener() {
+        sortBtn = Style.button(this, "排序", false);
+        sortBtn.setTextSize(12f);
+        Style.press(sortBtn);
+        sortBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View x) {
                 try {
-                    pickSafTree();
+                    sortDlg();
                 } catch (Throwable t) {
                 }
             }
         });
-        TextView safMgr = Style.button(this, "授权管理", false);
-        safMgr.setTextSize(12f);
-        Style.press(safMgr);
-        safMgr.setOnClickListener(new View.OnClickListener() {
+        TextView more = Style.button(this, "更多 ⋯", false);
+        more.setTextSize(12f);
+        Style.press(more);
+        more.setOnClickListener(new View.OnClickListener() {
             public void onClick(View x) {
                 try {
-                    safMgrDlg();
+                    moreDlg();
                 } catch (Throwable t) {
                 }
             }
         });
         opRow.addView(nav, Style.lp(-2, -2, 0, 0, 0, 0));
         opRow.addView(nb, Style.lp(-2, -2, 0, 0, Style.dp(this, 10), 0));
-        opRow.addView(safBtn, Style.lp(-2, -2, 0, 0, Style.dp(this, 10), 0));
-        opRow.addView(safMgr, Style.lp(-2, -2, 0, 0, Style.dp(this, 10), 0));
+        opRow.addView(sortBtn, Style.lp(-2, -2, 0, 0, Style.dp(this, 10), 0));
+        opRow.addView(more, Style.lp(-2, -2, 0, 0, Style.dp(this, 10), 0));
         page.addView(opRow, Style.lp(-1, -2, 0, 0, 0, 0));
 
         searchBar = new LinearLayout(this);
@@ -245,6 +278,7 @@ public class FileManActivity extends Activity {
             public boolean onEditorAction(TextView v, int a, android.view.KeyEvent e) {
                 try {
                     key = v.getText().toString().trim();
+                    deepMode = false;
                     load();
                     return false;
                 } catch (Throwable t) {
@@ -259,12 +293,24 @@ public class FileManActivity extends Activity {
             public void onClick(View x) {
                 try {
                     key = search.getText().toString().trim();
+                    deepMode = false;
                     load();
                 } catch (Throwable t) {
                 }
             }
         });
         searchBar.addView(sbOk, Style.lp(-2, -2, 0, 0, 0, 0));
+        TextView sbDeep = Style.button(this, "搜下级", false);
+        Style.press(sbDeep);
+        sbDeep.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View x) {
+                try {
+                    deepSearch();
+                } catch (Throwable t) {
+                }
+            }
+        });
+        searchBar.addView(sbDeep, Style.lp(-2, -2, 0, 0, Style.dp(this, 8), 0));
         searchBar.setVisibility(View.VISIBLE);
         page.addView(searchBar, Style.lp(-1, -2, 0, 0, 0, 0));
 
@@ -273,6 +319,31 @@ public class FileManActivity extends Activity {
         list.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(list, Style.lp(-1, -2, 0, 0, 0, 0));
         page.addView(scroll, Style.lp(-1, -1, 0, 0, 0, 0));
+
+        pickBar = new LinearLayout(this);
+        pickBar.setOrientation(LinearLayout.HORIZONTAL);
+        pickBar.setPadding(Style.dp(this, 10), Style.dp(this, 8), Style.dp(this, 10), Style.dp(this, 8));
+        pickBar.setBackgroundColor(Style.BG2);
+        String[] pacts = pick.equals("dir")
+                ? new String[]{"选当前目录", "上级", "退出"}
+                : new String[]{"全选", "清空", "选好", "退出"};
+        for (int i = 0; i < pacts.length; i++) {
+            final int fi = i;
+            TextView b = Style.button(this, pacts[i], pick.equals("dir") ? i == 0 : i == 2);
+            b.setTextSize(12f);
+            Style.press(b);
+            b.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View x) {
+                    try {
+                        pickAct(fi);
+                    } catch (Throwable t) {
+                    }
+                }
+            });
+            pickBar.addView(b, Style.lpw(-2, -2, 0, 0, Style.dp(this, 8), 0, 1f));
+        }
+        pickBar.setVisibility(pick.equals("dir") || (pick.length() > 0 && allowMulti) ? View.VISIBLE : View.GONE);
+        page.addView(pickBar, Style.lp(-1, -2, 0, 0, 0, 0));
 
         multiBar = new LinearLayout(this);
         multiBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -313,6 +384,28 @@ public class FileManActivity extends Activity {
                 }
             }
         }
+        return out;
+    }
+
+    List<File> commonDirs() {
+        List<File> out = new ArrayList<File>();
+        String[] names = {"DIRECTORY_DOWNLOADS", "DIRECTORY_DCIM", "DIRECTORY_PICTURES",
+                "DIRECTORY_MOVIES", "DIRECTORY_MUSIC", "DIRECTORY_DOCUMENTS"};
+        for (String n : names) {
+            try {
+                File f = null;
+                if (n.equals("DIRECTORY_DOWNLOADS")) f = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                else if (n.equals("DIRECTORY_DCIM")) f = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM);
+                else if (n.equals("DIRECTORY_PICTURES")) f = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES);
+                else if (n.equals("DIRECTORY_MOVIES")) f = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES);
+                else if (n.equals("DIRECTORY_MUSIC")) f = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC);
+                else f = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS);
+                if (f != null && f.isDirectory() && !out.contains(f)) out.add(f);
+            } catch (Throwable t) {
+            }
+        }
+        File own = getExternalFilesDir(null);
+        if (own != null && own.isDirectory() && !out.contains(own)) out.add(own);
         return out;
     }
 
@@ -357,6 +450,13 @@ public class FileManActivity extends Activity {
         sp().edit().putString("fmFavs", sb.toString()).apply();
     }
 
+    void remember() {
+        try {
+            sp().edit().putString("fmLast", cur).apply();
+        } catch (Throwable t) {
+        }
+    }
+
     boolean isFav(String path) {
         return favs.contains(path);
     }
@@ -371,9 +471,12 @@ public class FileManActivity extends Activity {
         if (path == null) return;
         File f = new File(path);
         if (!f.isDirectory()) { toast("不是目录：" + path); return; }
+        if (!f.canRead()) { toast("这个目录读不了（权限或已删除）"); return; }
         cur = f.getAbsolutePath();
         key = "";
+        deepMode = false;
         if (search != null) search.setText("");
+        remember();
         load();
     }
 
@@ -387,20 +490,23 @@ public class FileManActivity extends Activity {
     }
 
     void goParent() {
+        if (deepMode) { deepMode = false; load(); return; }
         if (isAtRoot()) { toast("已经在最上层"); return; }
         File parent = new File(cur).getParentFile();
         if (parent == null) { finish(); return; }
         cur = parent.getAbsolutePath();
         key = "";
         if (search != null) search.setText("");
+        remember();
         load();
     }
 
     void refreshNavState() {
         if (upBtn == null) return;
-        boolean root = isAtRoot();
-        upBtn.setEnabled(!root);
-        upBtn.setAlpha(root ? 0.4f : 1f);
+        boolean root = isAtRoot() && !deepMode;
+        upBtn.setEnabled(true);
+        upBtn.setAlpha(root && !deepMode ? 0.4f : 1f);
+        if (sortBtn != null) sortBtn.setText(SORT_SHORT[sortMode]);
     }
 
     static final int REQ_SAF = 107;
@@ -520,7 +626,7 @@ public class FileManActivity extends Activity {
 
     void safMgrDlg() {
         if (safUris.isEmpty()) {
-            toast("还没有授权目录，点「授权目录」选一个");
+            toast("还没有授权目录，点「更多 → 授权目录」选一个");
             return;
         }
         final ArrayList<String> list = new ArrayList<String>(safUris);
@@ -577,17 +683,10 @@ public class FileManActivity extends Activity {
         Uri u = data.getData();
         int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
         boolean persisted = false;
-        if (tree) {
-            try {
-                getContentResolver().takePersistableUriPermission(u, flags);
-                persisted = true;
-            } catch (Throwable t) { }
-        } else {
-            try {
-                getContentResolver().takePersistableUriPermission(u, flags);
-                persisted = true;
-            } catch (Throwable t) { }
-        }
+        try {
+            getContentResolver().takePersistableUriPermission(u, flags);
+            persisted = true;
+        } catch (Throwable t) { }
         String s = u.toString();
         if (!safUris.contains(s)) safUris.add(s);
         saveSaf();
@@ -602,6 +701,12 @@ public class FileManActivity extends Activity {
         for (File r : rs) {
             paths.add(r.getAbsolutePath());
             labels.add("📂 " + r.getName());
+        }
+        for (File r : commonDirs()) {
+            if (!paths.contains(r.getAbsolutePath())) {
+                paths.add(r.getAbsolutePath());
+                labels.add("📌 " + r.getAbsolutePath().replace("/storage/emulated/0/", "内部存储/"));
+            }
         }
         for (String f : favs) {
             if (!paths.contains(f)) {
@@ -627,15 +732,68 @@ public class FileManActivity extends Activity {
                     try {
                         String sel = paths.get(w);
                         if ("__manual__".equals(sel)) { manualPath(); return; }
-                        if ("__favcur__".equals(sel)) { toggleFav(cur); load(); return; }
+                        if ("__favcur__".equals(sel)) { toggleFav(cur); toast(isFav(cur) ? "已收藏" : "已取消收藏"); return; }
                         if (sel.startsWith("__saf__")) {
                             String uu = sel.substring(7);
                             String pp = uriToPath(uu);
                             if (pp.length() > 0 && new File(pp).isDirectory()) { goDir(pp); }
-                            else { toast("该授权目录无法按路径进入，去「授权管理」复制地址"); }
+                            else { toast("该授权目录无法按路径进入，去「更多 → 授权管理」复制地址"); }
                             return;
                         }
                         goDir(sel);
+                    } catch (Throwable t) {
+                    }
+                }
+            })
+            .setNegativeButton("关闭", null)
+            .show();
+    }
+
+    void sortDlg() {
+        new AlertDialog.Builder(this)
+            .setTitle("排序方式")
+            .setItems(SORT_NAMES, new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    try {
+                        sortMode = w;
+                        sp().edit().putInt("fmSort", sortMode).apply();
+                        load();
+                    } catch (Throwable t) {
+                    }
+                }
+            })
+            .setNegativeButton("取消", null)
+            .show();
+    }
+
+    void moreDlg() {
+        final String[] ops = {
+                "授权目录",
+                "授权管理",
+                showHidden ? "隐藏以 . 开头的隐藏文件" : "显示隐藏文件",
+                "刷新当前目录",
+                isFav(cur) ? "取消收藏当前目录" : "收藏当前目录",
+                "复制当前路径",
+                "在本目录查找大文件"
+        };
+        new AlertDialog.Builder(this)
+            .setTitle("更多")
+            .setItems(ops, new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    try {
+                        if (w == 0) pickSafTree();
+                        else if (w == 1) safMgrDlg();
+                        else if (w == 2) {
+                            showHidden = !showHidden;
+                            sp().edit().putBoolean("fmHidden", showHidden).apply();
+                            toast(showHidden ? "已显示隐藏文件" : "已隐藏 . 开头的文件");
+                            load();
+                        } else if (w == 3) load();
+                        else if (w == 4) {
+                            toggleFav(cur);
+                            toast(isFav(cur) ? "已收藏" : "已取消收藏");
+                        } else if (w == 5) copyText(cur);
+                        else if (w == 6) bigFiles();
                     } catch (Throwable t) {
                     }
                 }
@@ -673,33 +831,59 @@ public class FileManActivity extends Activity {
         for (File f : all) {
             if (f == null) continue;
             boolean isDir = f.isDirectory();
-            if (!isDir && pickFilter.length() > 0 && !extOk(f.getName(), pickFilter)) continue;
-            if (byKey && k.length() > 0 && !f.getName().toLowerCase(Locale.ROOT).contains(k)) continue;
+            String nm = f.getName();
+            if (!showHidden && nm.startsWith(".")) continue;
+            if (!isDir && pickFilter.length() > 0 && !extOk(nm, pickFilter)) continue;
+            if (byKey && k.length() > 0 && !nm.toLowerCase(Locale.ROOT).contains(k)) continue;
             items.add(new Item(f, isDir));
         }
         return items;
     }
 
+    void sortItems(List<Item> items) {
+        final int mode = sortMode;
+        Collections.sort(items, new Comparator<Item>() {
+            public int compare(Item a, Item b) {
+                if (a.dir != b.dir) return a.dir ? -1 : 1;
+                if (mode == SORT_NAME_DESC) return b.f.getName().compareToIgnoreCase(a.f.getName());
+                if (mode == SORT_TIME_DESC || mode == SORT_TIME_ASC) {
+                    long ta = a.f.lastModified();
+                    long tb = b.f.lastModified();
+                    if (ta != tb) return mode == SORT_TIME_DESC ? (ta > tb ? -1 : 1) : (ta < tb ? -1 : 1);
+                    return a.f.getName().compareToIgnoreCase(b.f.getName());
+                }
+                if (mode == SORT_SIZE_DESC || mode == SORT_SIZE_ASC) {
+                    long sa = a.dir ? 0 : a.f.length();
+                    long sb = b.dir ? 0 : b.f.length();
+                    if (sa != sb) return mode == SORT_SIZE_DESC ? (sa > sb ? -1 : 1) : (sa < sb ? -1 : 1);
+                    return a.f.getName().compareToIgnoreCase(b.f.getName());
+                }
+                return a.f.getName().compareToIgnoreCase(b.f.getName());
+            }
+        });
+    }
+
     void load() {
         if (title != null) title.setText("文件管理");
-    List<Item> items = collect(true);
-    Collections.sort(items, new Comparator<Item>() {
-        public int compare(Item a, Item b) {
-            if (a.dir != b.dir) return a.dir ? -1 : 1;
-            return a.f.getName().compareToIgnoreCase(b.f.getName());
+        if (deepMode) {
+            renderDeep();
+            crumb.setText("搜索「" + deepKey + "」· " + deepResult.size() + " 项");
+            refreshNavState();
+            return;
         }
-    });
-    render(items);
-    crumb.setText(crumbText());
-    refreshNavState();
+        List<Item> items = collect(true);
+        sortItems(items);
+        render(items);
+        crumb.setText(crumbText());
+        refreshNavState();
     }
 
     boolean extOk(String name, String filters) {
         String e = ext(name);
-    for (String s : filters.split(",")) {
-        if (e.equals(s.trim().toLowerCase(Locale.ROOT))) return true;
-    }
-    return false;
+        for (String s : filters.split(",")) {
+            if (e.equals(s.trim().toLowerCase(Locale.ROOT))) return true;
+        }
+        return false;
     }
 
     String ext(String name) {
@@ -709,39 +893,83 @@ public class FileManActivity extends Activity {
 
     String crumbText() {
         List<File> rs = roots();
-    for (File r : rs) {
-        if (cur.startsWith(r.getAbsolutePath())) {
-            String rel = cur.substring(r.getAbsolutePath().length());
-            return r.getName() + (rel.length() > 0 ? rel : "");
+        for (File r : rs) {
+            if (cur.startsWith(r.getAbsolutePath())) {
+                String rel = cur.substring(r.getAbsolutePath().length());
+                return r.getName() + (rel.length() > 0 ? rel : "");
+            }
         }
-    }
-    return cur;
+        return cur;
     }
 
     void render(List<Item> items) {
         list.removeAllViews();
-    if (pick.length() > 0) {
-        TextView tip = Style.label(this, pick.equals("dir") ? "点目录进入，底部可选择当前目录" : "点一个文件即可选中", 11.5f, Style.SUB);
-        tip.setPadding(Style.dp(this, 16), Style.dp(this, 8), Style.dp(this, 16), 0);
-        list.addView(tip, Style.lp(-1, -2, 0, 0, 0, 0));
-    }
-    if (items.isEmpty()) {
-        boolean denied = !Perm.allFiles(this);
-        TextView e = Style.label(this, denied ? "未授予全部存储权限，目录与文件可能读不到，点此去授权" : "这里是空的", 13f, Style.SUB);
-        e.setPadding(Style.dp(this, 16), Style.dp(this, 24), 0, 0);
-        if (denied) {
-            e.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View x) {
-                    try { Perm.ask(FileManActivity.this); } catch (Throwable t) {}
-                }
-            });
+        ckViews.clear();
+        pickTip = null;
+        if (pick.length() > 0 && !(allowMulti && pick.equals("file"))) {
+            TextView tip = Style.label(this, pick.equals("dir") ? "点目录进入，底部可选择当前目录" : "点一个文件即可选中", 11.5f, Style.SUB);
+            tip.setPadding(Style.dp(this, 16), Style.dp(this, 8), Style.dp(this, 16), 0);
+            list.addView(tip, Style.lp(-1, -2, 0, 0, 0, 0));
         }
-        list.addView(e, Style.lp(-1, -2, 0, 0, 0, 0));
-        return;
+        if (allowMulti && pick.equals("file")) {
+            pickTip = Style.label(this, pickTipText(), 11.5f, Style.SUB);
+            pickTip.setPadding(Style.dp(this, 16), Style.dp(this, 8), Style.dp(this, 16), 0);
+            list.addView(pickTip, Style.lp(-1, -2, 0, 0, 0, 0));
+        }
+        if (items.isEmpty()) {
+            boolean denied = !Perm.allFiles(this);
+            String hint = denied ? "未授予全部存储权限，目录与文件可能读不到，点此去授权" : "这里是空的";
+            if (key != null && key.length() > 0) hint = "当前目录没有匹配「" + key + "」的项，可点「搜下级」递归找";
+            TextView e = Style.label(this, hint, 13f, Style.SUB);
+            e.setPadding(Style.dp(this, 16), Style.dp(this, 24), Style.dp(this, 16), 0);
+            e.setSingleLine(false);
+            if (denied) {
+                e.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View x) {
+                        try { Perm.ask(FileManActivity.this); } catch (Throwable t) {}
+                    }
+                });
+            }
+            list.addView(e, Style.lp(-1, -2, 0, 0, 0, 0));
+            return;
+        }
+        if (!showHidden) {
+            TextView tip = Style.label(this, "已隐藏 . 开头的文件，可在「更多」里切换", 11f, Style.SUB);
+            tip.setPadding(Style.dp(this, 16), Style.dp(this, 4), Style.dp(this, 16), 0);
+            list.addView(tip, Style.lp(-1, -2, 0, 0, 0, 0));
+        }
+        for (int i = 0; i < items.size(); i++) {
+            list.addView(row(items.get(i), i), Style.lp(-1, -2, 0, 0, 0, Style.dp(this, 8)));
+        }
     }
-    for (int i = 0; i < items.size(); i++) {
-        list.addView(row(items.get(i), i), Style.lp(-1, -2, 0, 0, 0, Style.dp(this, 8)));
-    }
+
+    void renderDeep() {
+        list.removeAllViews();
+        ckViews.clear();
+        pickTip = null;
+        TextView back = Style.label(this, "← 返回 " + deepFrom + "（共 " + deepResult.size() + " 项结果）", 12f, Style.ACC);
+        back.setPadding(Style.dp(this, 16), Style.dp(this, 10), Style.dp(this, 16), Style.dp(this, 6));
+        back.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View x) {
+                try {
+                    deepMode = false;
+                    load();
+                } catch (Throwable t) {
+                }
+            }
+        });
+        Style.press(back);
+        list.addView(back, Style.lp(-1, -2, 0, 0, 0, 0));
+        if (deepResult.isEmpty()) {
+            TextView e = Style.label(this, "没有找到名字包含「" + deepKey + "」的文件或目录", 13f, Style.SUB);
+            e.setPadding(Style.dp(this, 16), Style.dp(this, 20), Style.dp(this, 16), 0);
+            e.setSingleLine(false);
+            list.addView(e, Style.lp(-1, -2, 0, 0, 0, 0));
+            return;
+        }
+        for (int i = 0; i < deepResult.size(); i++) {
+            list.addView(row(deepResult.get(i), i), Style.lp(-1, -2, 0, 0, 0, Style.dp(this, 8)));
+        }
     }
 
     View row(final Item it, int idx) {
@@ -760,14 +988,28 @@ public class FileManActivity extends Activity {
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
         mid.addView(t, Style.lp(-1, -2, 0, 0, 0, 0));
-        String sub = it.dir ? dirSub(it.f) : sizeText(it.f.length()) + " · " + timeText(it.f.lastModified());
-        TextView s = Style.label(this, sub, 11.5f, Style.SUB);
+        String sub;
+        if (it.dir) {
+            sub = dirSub(it.f);
+        } else {
+            sub = sizeText(it.f.length()) + " · " + timeText(it.f.lastModified());
+        }
+        if (deepMode) {
+            File p = it.f.getParentFile();
+            sub = (p == null ? "" : p.getAbsolutePath()) + " · " + sub;
+        }
+        TextView s = Style.label(this, sub, 11f, Style.SUB);
+        s.setSingleLine(true);
+        s.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         mid.addView(s, Style.lp(-1, -2, 0, Style.dp(this, 3), 0, 0));
         card.addView(mid, Style.lpw(-1, -2, 0, 0, 0, 0, 1f));
 
-        if (multi) {
-            TextView ck = Style.label(this, checked.contains(it.f.getAbsolutePath()) ? "☑" : "☐", 16f, Style.ACC);
+        boolean picking = allowMulti && pick.equals("file") && !multi;
+        if (multi || picking) {
+            final String path = it.f.getAbsolutePath();
+            TextView ck = Style.label(this, checked.contains(path) ? "☑" : "☐", 16f, Style.ACC);
             ck.setPadding(Style.dp(this, 8), Style.dp(this, 12), Style.dp(this, 12), Style.dp(this, 12));
+            ckViews.put(path, ck);
             card.addView(ck, Style.lp(-2, -2, 0, 0, 0, 0));
         } else {
             TextView more = Style.label(this, "⋯", 18f, Style.SUB);
@@ -820,13 +1062,14 @@ public class FileManActivity extends Activity {
 
     boolean isTextExt(String name) {
         String e = ext(name);
-        for (String t : TEXT_EXT) if (e.equals(t)) return true;
+        for (int i = 0; i < TEXT_EXT.length; i++) if (e.equals(TEXT_EXT[i])) return true;
         return false;
     }
 
     String dirSub(File d) {
         File[] ch = d.listFiles();
         int n = ch == null ? 0 : ch.length;
+        if (!d.canRead()) return "读不了（权限）";
         return n + " 项";
     }
 
@@ -839,20 +1082,24 @@ public class FileManActivity extends Activity {
     }
 
     void rowClick(Item it) {
-        if (multi) {
+        boolean picking = allowMulti && pick.equals("file") && !multi;
+        if (multi || (picking && !it.dir)) {
             toggle(it.f.getAbsolutePath());
             return;
         }
         if (it.f == null || !it.f.exists()) { toast("该项已不存在"); return; }
         if (it.dir) {
             if (!it.f.isDirectory()) { toast("不是目录：" + it.f.getName()); return; }
+            if (deepMode) { goDir(it.f.getAbsolutePath()); return; }
             if (pick.equals("dir")) {
                 askPickDir(it.f);
                 return;
             }
             cur = it.f.getAbsolutePath();
             key = "";
+            deepMode = false;
             if (search != null) search.setText("");
+            remember();
             load();
             return;
         }
@@ -866,57 +1113,149 @@ public class FileManActivity extends Activity {
     void rowLong(Item it) {
         if (pick.length() > 0) return;
         if (!multi) enterMulti();
-    toggle(it.f.getAbsolutePath());
+        toggle(it.f.getAbsolutePath());
+    }
+
+    String pickTipText() {
+        if (checked.isEmpty()) return "点文件勾选，可多选；选好点底部「选好」交出去";
+        return "已勾选 " + checked.size() + " 项，点底部「选好」交出去";
     }
 
     void toggle(String path) {
-        if (checked.contains(path)) checked.remove(path);
-        else checked.add(path);
-    refresh();
+        boolean on;
+        if (checked.contains(path)) {
+            checked.remove(path);
+            on = false;
+        } else {
+            checked.add(path);
+            on = true;
+        }
+        TextView ck = ckViews.get(path);
+        if (ck != null) {
+            try {
+                ck.setText(on ? "☑" : "☐");
+            } catch (Throwable t) {
+            }
+        }
+        if (pickTip != null) {
+            try {
+                pickTip.setText(pickTipText());
+            } catch (Throwable t) {
+            }
+        }
     }
 
     void enterMulti() {
         multi = true;
-    checked.clear();
-    multiBar.setVisibility(View.VISIBLE);
+        checked.clear();
+        multiBar.setVisibility(View.VISIBLE);
+        if (pickBar != null) pickBar.setVisibility(View.GONE);
     }
 
     void exitMulti() {
         multi = false;
-    checked.clear();
-    clip.clear();
-    clipMode = "";
-    multiBar.setVisibility(View.GONE);
-    refresh();
+        checked.clear();
+        clip.clear();
+        clipMode = "";
+        multiBar.setVisibility(View.GONE);
+        if (pickBar != null && (pick.equals("dir") || (allowMulti && pick.length() > 0))) {
+            pickBar.setVisibility(View.VISIBLE);
+        }
+        refresh();
     }
 
     void refresh() {
-    load();
+        load();
+    }
+
+    void pickAct(int which) {
+        if (pick.equals("dir")) {
+            if (which == 0) deliverDir(new File(cur));
+            else if (which == 1) goParent();
+            else finish();
+            return;
+        }
+        if (which == 0) {
+            for (Item it : collect(true)) {
+                if (!it.dir) checked.add(it.f.getAbsolutePath());
+            }
+            render(collect(true));
+            return;
+        }
+        if (which == 1) {
+            checked.clear();
+            render(collect(true));
+            return;
+        }
+        if (which == 2) { deliverSelected(); return; }
+        finish();
+    }
+
+    void deliverSelected() {
+        ArrayList<Uri> uris = new ArrayList<Uri>();
+        ArrayList<String> paths = new ArrayList<String>();
+        for (String p : checked) {
+            File f = new File(p);
+            if (f.isFile() && f.canRead()) {
+                uris.add(FileProv.uriOf(p));
+                paths.add(p);
+            }
+        }
+        if (uris.isEmpty()) { toast("先勾选要交出去的文件"); return; }
+        Intent data = new Intent();
+        data.setData(uris.get(0));
+        try {
+            ClipData cd = ClipData.newUri(getContentResolver(), "files", uris.get(0));
+            for (int i = 1; i < uris.size(); i++) cd.addItem(new ClipData.Item(uris.get(i)));
+            data.setClipData(cd);
+        } catch (Throwable t) {
+        }
+        data.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        String type = FileMime.of(paths.get(0));
+        for (int i = 1; i < paths.size(); i++) {
+            if (!FileMime.of(paths.get(i)).equals(type)) { type = "*/*"; break; }
+        }
+        data.setType(type);
+        data.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+        StringBuilder sb = new StringBuilder();
+        for (String p : paths) {
+            if (sb.length() > 0) sb.append(",");
+            sb.append(p);
+        }
+        data.putExtra("path", sb.toString());
+        data.putExtra("paths", new ArrayList<String>(paths));
+        data.putExtra("count", paths.size());
+        setResult(RESULT_OK, data);
+        finish();
+    }
+
+    List<Item> currentItems() {
+        return collect(false);
     }
 
     void openFile(File f) {
         String e = ext(f.getName());
-    if (e.equals("html") || e.equals("htm")) {
-        openInBrowser("file://" + f.getAbsolutePath());
-        return;
-    }
-    if (e.equals("sh") || e.equals("bash")) {
-        confirmRunSh(f);
-        return;
-    }
-    if (e.equals("zip")) {
-        unzip(f);
-        return;
-    }
-    if (e.equals("apk")) {
-        installApk(f);
-        return;
-    }
-    if (isTextExt(f.getName())) {
-        editText(f);
-        return;
-    }
-    Share.view(this, f.getAbsolutePath());
+        if (e.equals("html") || e.equals("htm")) {
+            openInBrowser("file://" + f.getAbsolutePath());
+            return;
+        }
+        if (e.equals("sh") || e.equals("bash")) {
+            confirmRunSh(f);
+            return;
+        }
+        if (e.equals("zip")) {
+            unzip(f);
+            return;
+        }
+        if (e.equals("apk")) {
+            installApk(f);
+            return;
+        }
+        if (isTextExt(f.getName())) {
+            editText(f);
+            return;
+        }
+        Share.view(this, f.getAbsolutePath());
     }
 
     void openInBrowser(String url) {
@@ -1035,68 +1374,170 @@ public class FileManActivity extends Activity {
     }
 
     void saveText(File f, String text) {
-        File bak = new File(f.getParentFile(), f.getName() + ".bak");
-        FileInputStream old = null;
-        FileOutputStream ob = null;
-        FileOutputStream out = null;
-        try {
-            old = new FileInputStream(f);
-            ob = new FileOutputStream(bak);
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = old.read(buf)) > 0) ob.write(buf, 0, n);
-            out = new FileOutputStream(f, false);
-            out.write(text.getBytes("UTF-8"));
-            toast("已保存（备份 " + bak.getName() + "）");
-        } catch (Throwable t) {
-            toast("写不回：" + t);
-        } finally {
-            if (old != null) try { old.close(); } catch (Throwable x) { }
-            if (ob != null) try { ob.close(); } catch (Throwable x) { }
-            if (out != null) try { out.close(); } catch (Throwable x) { }
+        String r = Fs.atomicWrite(f.getAbsolutePath(), text);
+        if (r.startsWith("ok")) {
+            toast("已保存（原文件备份为 " + f.getName() + ".bak）");
+            load();
+        } else {
+            toast("写不回：" + r);
         }
     }
 
-    void unzip(File f) {
-        File target = new File(f.getParentFile(), f.getName().replaceAll("\\.zip$", ""));
-        boolean existed = target.exists();
-        if (!existed) target.mkdirs();
-        ZipFile zf = null;
-        try {
-            zf = new ZipFile(f);
-            java.util.Enumeration<? extends ZipEntry> en = zf.entries();
-            int cnt = 0;
-            String root = target.getCanonicalPath();
-            while (en.hasMoreElements()) {
-                ZipEntry e = en.nextElement();
-                File out = new File(target, e.getName());
-                String op = out.getCanonicalPath();
-                if (!op.startsWith(root + File.separator) && !op.equals(root)) {
-                    continue;
-                }
-                if (e.isDirectory()) { out.mkdirs(); continue; }
-                File parent = out.getParentFile();
-                if (parent != null && !parent.exists()) parent.mkdirs();
-                java.io.InputStream in = null;
-                FileOutputStream o = null;
+    void unzip(final File f) {
+        final File target = new File(f.getParentFile(), f.getName().replaceAll("\\.zip$", ""));
+        Busy.run(this, "解压 " + f.getName() + "…", new Busy.Job() {
+            public void run(Busy.Handle h) {
+                boolean existed = target.exists();
+                if (!existed) target.mkdirs();
+                ZipFile zf = null;
+                int cnt = 0;
+                String fail = "";
                 try {
-                    in = zf.getInputStream(e);
-                    o = new FileOutputStream(out);
-                    byte[] buf = new byte[8192];
-                    int n;
-                    while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
-                    cnt++;
+                    zf = new ZipFile(f);
+                    java.util.Enumeration<? extends ZipEntry> en = zf.entries();
+                    String root = target.getCanonicalPath();
+                    int total = zf.size();
+                    while (en.hasMoreElements()) {
+                        if (h.cancelled()) { fail = "已取消"; break; }
+                        ZipEntry e = en.nextElement();
+                        File out = new File(target, e.getName());
+                        String op = out.getCanonicalPath();
+                        if (!op.startsWith(root + File.separator) && !op.equals(root)) {
+                            continue;
+                        }
+                        h.note(Busy.progress("解压中", cnt, total) + " · " + e.getName());
+                        if (e.isDirectory()) { out.mkdirs(); continue; }
+                        File parent = out.getParentFile();
+                        if (parent != null && !parent.exists()) parent.mkdirs();
+                        java.io.InputStream in = null;
+                        FileOutputStream o = null;
+                        try {
+                            in = zf.getInputStream(e);
+                            o = new FileOutputStream(out);
+                            byte[] buf = new byte[65536];
+                            int n;
+                            while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+                            cnt++;
+                        } catch (Throwable t) {
+                            fail = t.getClass().getSimpleName() + " " + t.getMessage();
+                        } finally {
+                            if (in != null) try { in.close(); } catch (Throwable x) { }
+                            if (o != null) try { o.close(); } catch (Throwable x) { }
+                        }
+                    }
+                } catch (Throwable t) {
+                    fail = t.getClass().getSimpleName() + " " + t.getMessage();
                 } finally {
-                    if (in != null) try { in.close(); } catch (Throwable x) { }
-                    if (o != null) try { o.close(); } catch (Throwable x) { }
+                    if (zf != null) try { zf.close(); } catch (Throwable t) { }
+                }
+                if (fail.length() > 0 && cnt == 0 && !existed) Fs.wipe(target);
+                final String msg = fail.length() > 0
+                        ? "解压未完成（" + fail + "），已写出 " + cnt + " 项"
+                        : "已解压 " + cnt + " 项到 " + target.getName();
+                com.tyxy.agent.core.Pool.ui(new Runnable() {
+                    public void run() {
+                        try { toast(msg); } catch (Throwable t) {}
+                    }
+                });
+            }
+        }, new Runnable() {
+            public void run() {
+                load();
+            }
+        });
+    }
+
+    void bigFiles() {
+        final String base = cur;
+        Busy.run(this, "扫描大文件…", new Busy.Job() {
+            public void run(Busy.Handle h) {
+                final ArrayList<File> big = new ArrayList<File>();
+                scanBig(new File(base), big, h, 60);
+                final StringBuilder sb = new StringBuilder();
+                if (big.isEmpty()) sb.append("本目录及下级没有超过 20MB 的文件");
+                for (int i = 0; i < big.size(); i++) {
+                    File f = big.get(i);
+                    sb.append(sizeText(f.length())).append("  ").append(f.getAbsolutePath()).append('\n');
+                }
+                final String body = sb.toString();
+                com.tyxy.agent.core.Pool.ui(new Runnable() {
+                    public void run() {
+                        try {
+                            new AlertDialog.Builder(FileManActivity.this)
+                                .setTitle("大文件（前 60 项）")
+                                .setMessage(body)
+                                .setPositiveButton("复制清单", new DialogInterface.OnClickListener() {
+                                    public void onClick(DialogInterface d, int w) {
+                                        try { copyText(body); } catch (Throwable t) {}
+                                    }
+                                })
+                                .setNegativeButton("关闭", null)
+                                .show();
+                        } catch (Throwable t) {
+                        }
+                    }
+                });
+            }
+        }, null, "停止");
+    }
+
+    void scanBig(File d, ArrayList<File> out, Busy.Handle h, int cap) {
+        if (d == null || out.size() >= cap || h.cancelled()) return;
+        File[] ch = d.listFiles();
+        if (ch == null) return;
+        for (int i = 0; i < ch.length; i++) {
+            if (out.size() >= cap || h.cancelled()) return;
+            File f = ch[i];
+            if (f == null) continue;
+            if (f.isDirectory()) {
+                if (f.getName().equals("Android") && d.getName().equals("0")) continue;
+                scanBig(f, out, h, cap);
+            } else if (f.length() > 20L * 1024 * 1024) {
+                out.add(f);
+            }
+        }
+    }
+
+    void deepSearch() {
+        final String k = search == null ? "" : search.getText().toString().trim();
+        if (k.length() == 0) { toast("先在上面输入要搜的名字，再点「搜下级」"); return; }
+        final String base = cur;
+        Busy.run(this, "在 " + new File(base).getName() + " 下搜索「" + k + "」…", new Busy.Job() {
+            public void run(Busy.Handle h) {
+                ArrayList<Item> found = new ArrayList<Item>();
+                walk(new File(base), k.toLowerCase(Locale.ROOT), found, h, 0, 400);
+                deepResult.clear();
+                deepResult.addAll(found);
+                deepKey = k;
+                deepFrom = base;
+                deepMode = true;
+                String msg = found.size() >= 400 ? "结果已到上限 400 项，缩小目录或换个关键字" : "";
+                if (msg.length() > 0) h.note(msg);
+            }
+        }, new Runnable() {
+            public void run() {
+                load();
+            }
+        }, "停止");
+    }
+
+    void walk(File d, String k, ArrayList<Item> out, Busy.Handle h, int depth, int cap) {
+        if (d == null || depth > 12 || out.size() >= cap || h.cancelled()) return;
+        File[] ch = d.listFiles();
+        if (ch == null) return;
+        for (int i = 0; i < ch.length; i++) {
+            if (out.size() >= cap || h.cancelled()) return;
+            File f = ch[i];
+            if (f == null) continue;
+            String nm = f.getName();
+            if (!showHidden && nm.startsWith(".")) continue;
+            boolean isDir = f.isDirectory();
+            if (nm.toLowerCase(Locale.ROOT).contains(k)) {
+                if (isDir || pickFilter.length() == 0 || extOk(nm, pickFilter)) {
+                    out.add(new Item(f, isDir));
                 }
             }
-            toast("已解压 " + cnt + " 项到 " + target.getName());
-        } catch (Throwable t) {
-            if (!existed) deleteDir(target);
-            toast("解压失败（可能是加密压缩包，内置解压不支持密码）：" + t);
-        } finally {
-            if (zf != null) try { zf.close(); } catch (Throwable t) { }
+            if (isDir) walk(f, k, out, h, depth + 1, cap);
         }
     }
 
@@ -1116,6 +1557,7 @@ public class FileManActivity extends Activity {
                 public void onClick(DialogInterface x, int w) {
                     try {
                         cur = d.getAbsolutePath();
+                        remember();
                         load();
                     } catch (Throwable t) {
                     }
@@ -1126,10 +1568,17 @@ public class FileManActivity extends Activity {
 
     void deliverFile(File f) {
         if (f == null || !f.exists() || !f.canRead()) { toast("文件不可读：" + (f == null ? "" : f.getName())); return; }
-        android.net.Uri u = FileProv.uriOf(f.getAbsolutePath());
+        Uri u = FileProv.uriOf(f.getAbsolutePath());
         Intent data = new Intent();
         data.setData(u);
-        data.putExtra(android.content.Intent.EXTRA_STREAM, u);
+        data.setType(FileMime.of(f.getAbsolutePath()));
+        data.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            ClipData cd = ClipData.newUri(getContentResolver(), "file", u);
+            data.setClipData(cd);
+        } catch (Throwable t) {
+        }
+        data.putExtra(Intent.EXTRA_STREAM, u);
         data.putExtra("path", f.getAbsolutePath());
         data.putExtra("uri", u.toString());
         setResult(RESULT_OK, data);
@@ -1138,9 +1587,11 @@ public class FileManActivity extends Activity {
 
     void deliverDir(File d) {
         if (d == null || !d.exists() || !d.isDirectory()) { toast("目录不可用"); return; }
-        android.net.Uri u = FileProv.uriOf(d.getAbsolutePath());
+        Uri u = FileProv.uriOf(d.getAbsolutePath());
         Intent data = new Intent();
         data.setData(u);
+        data.setType("vnd.android.document/directory");
+        data.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         data.putExtra("path", d.getAbsolutePath());
         data.putExtra("uri", u.toString());
         setResult(RESULT_OK, data);
@@ -1154,55 +1605,123 @@ public class FileManActivity extends Activity {
             refresh();
             return;
         }
+        if (which == 1) {
+            if (sel.isEmpty()) { toast("先勾选要操作的项"); return; }
+            clipMode = "copy";
+            clip.clear();
+            clip.addAll(sel);
+            toast("已复制 " + sel.size() + " 项，进到目标目录点「粘贴」");
+            return;
+        }
+        if (which == 2) {
+            if (sel.isEmpty()) { toast("先勾选要操作的项"); return; }
+            clipMode = "cut";
+            clip.clear();
+            clip.addAll(sel);
+            toast("已剪切 " + sel.size() + " 项，进到目标目录点「粘贴」");
+            return;
+        }
+        if (which == 3) { pasteHere(); return; }
         if (sel.isEmpty()) { toast("先勾选要操作的项"); return; }
-        if (which == 1) { clipMode = "copy"; clip.clear(); clip.addAll(sel); toast("已复制 " + sel.size() + " 项"); }
-        else if (which == 2) { clipMode = "cut"; clip.clear(); clip.addAll(sel); toast("已剪切 " + sel.size() + " 项"); }
-        else if (which == 3) pasteHere();
-        else if (which == 4) confirmDelete(sel);
-        else if (which == 5) sharePaths(sel);
-        else if (which == 6) exitMulti();
-    }
-
-    List<Item> currentItems() {
-        return collect(false);
+        if (which == 4) { confirmDelete(sel); return; }
+        if (which == 5) { sharePaths(sel); return; }
+        if (which == 6) exitMulti();
     }
 
     void pasteHere() {
-        if (clip.isEmpty()) { toast("剪贴板是空的"); return; }
-        int ok = 0;
+        if (clip.isEmpty()) { toast("还没有复制或剪切任何东西"); return; }
+        int clash = 0;
         for (String p : clip) {
             File src = new File(p);
-            if (!src.exists()) continue;
-            File dst = new File(cur, src.getName());
-            if (dst.exists()) { continue; }
-    if ("cut".equals(clipMode)) {
-                Fs.mv(p, dst.getAbsolutePath());
-            } else {
-                Fs.cp(p, dst.getAbsolutePath());
-            }
-            ok++;
+            if (src.exists() && new File(cur, src.getName()).exists()) clash++;
         }
-        if ("cut".equals(clipMode)) { clip.clear(); clipMode = ""; }
-        toast("粘贴完成 " + ok + " 项");
-        refresh();
+        if (clash > 0) {
+            String[] ops = {"跳过同名", "覆盖同名", "自动改名保留两份"};
+            new AlertDialog.Builder(this)
+                .setTitle(clash + " 项同名，怎么处理")
+                .setItems(ops, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        try {
+                            doPaste(w == 0 ? Fs.CLASH_SKIP : (w == 1 ? Fs.CLASH_OVER : Fs.CLASH_RENAME));
+                        } catch (Throwable t) {
+                        }
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+            return;
+        }
+        doPaste(Fs.CLASH_RENAME);
+    }
+
+    void doPaste(final int clash) {
+        final ArrayList<String> items = new ArrayList<String>(clip);
+        final String mode = clipMode;
+        final String onto = cur;
+        Busy.run(this, "准备粘贴 " + items.size() + " 项", new Busy.Job() {
+            public void run(Busy.Handle h) {
+                int[] cnt = new int[]{0, 0, 0};
+                long[] bytes = new long[1];
+                int cutDone = 0;
+                Fs.Stop st = new Fs.Stop() {
+                    public boolean cancelled() {
+                        return h.cancelled();
+                    }
+                };
+                for (int i = 0; i < items.size(); i++) {
+                    if (h.cancelled()) break;
+                    String p = items.get(i);
+                    File src = new File(p);
+                    h.note(Busy.progress("粘贴中", i + 1, items.size()) + " · " + src.getName());
+                    if (!src.exists()) { cnt[2]++; continue; }
+                    if ("cut".equals(mode)) {
+                        File dst = new File(onto, src.getName());
+                        if (dst.exists()) {
+                            if (clash == Fs.CLASH_SKIP) { cnt[1]++; continue; }
+                            if (clash == Fs.CLASH_OVER) Fs.wipe(dst);
+                            else dst = new File(onto, Fs.unique(new File(onto), src.getName()));
+                        }
+                        String r = Fs.mv(src.getAbsolutePath(), dst.getAbsolutePath());
+                        if (r != null && r.startsWith("error")) cnt[2]++;
+                        else { cnt[0]++; cutDone++; }
+                    } else {
+                        Fs.cpInto(src, new File(onto), clash, cnt, st, bytes);
+                    }
+                }
+                final String msg = "粘贴完成：成功 " + cnt[0] + " 项"
+                        + (cnt[1] > 0 ? " · 跳过 " + cnt[1] : "")
+                        + (cnt[2] > 0 ? " · 失败 " + cnt[2] : "")
+                        + (bytes[0] > 0 ? " · " + sizeText(bytes[0]) : "");
+                final boolean cutClear = "cut".equals(mode) && cutDone > 0;
+                com.tyxy.agent.core.Pool.ui(new Runnable() {
+                    public void run() {
+                        try {
+                            toast(msg);
+                            if (cutClear) { clip.clear(); clipMode = ""; }
+                            if (multi) exitMulti();
+                            else load();
+                        } catch (Throwable t) {
+                        }
+                    }
+                });
+            }
+        }, new Runnable() {
+            public void run() {
+                load();
+            }
+        }, "停止");
     }
 
     void confirmDelete(final List<String> sel) {
+        int dirs = 0;
+        for (String p : sel) if (new File(p).isDirectory()) dirs++;
         new AlertDialog.Builder(this)
             .setTitle("删除")
-            .setMessage("删除选中的 " + sel.size() + " 项？不可恢复。")
+            .setMessage("删除选中的 " + sel.size() + " 项" + (dirs > 0 ? "（其中 " + dirs + " 个目录会连子项一起删）" : "") + "？不可恢复。")
             .setPositiveButton("删除", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
                     try {
-                        int n = 0;
-                        for (String p : sel) {
-                            File f = new File(p);
-                            if (f.isDirectory()) { Fs.rmdir(p, true); }
-                            else { f.delete(); }
-                            n++;
-                        }
-                        toast("已删除 " + n + " 项");
-                        exitMulti();
+                        doDelete(sel);
                     } catch (Throwable t) {
                     }
                 }
@@ -1211,12 +1730,52 @@ public class FileManActivity extends Activity {
             .show();
     }
 
+    void doDelete(final List<String> sel) {
+        Busy.run(this, "删除 " + sel.size() + " 项", new Busy.Job() {
+            public void run(Busy.Handle h) {
+                int ok = 0;
+                int fail = 0;
+                for (int i = 0; i < sel.size(); i++) {
+                    if (h.cancelled()) break;
+                    String p = sel.get(i);
+                    h.note(Busy.progress("删除中", i + 1, sel.size()) + " · " + new File(p).getName());
+                    File f = new File(p);
+                    if (!f.exists()) { fail++; continue; }
+                    boolean good;
+                    if (f.isDirectory()) {
+                        String r = Fs.rmdir(p, true);
+                        good = r == null || !r.startsWith("error");
+                    } else {
+                        good = f.delete();
+                    }
+                    if (good) ok++;
+                    else fail++;
+                }
+                final String msg = "已删除 " + ok + " 项" + (fail > 0 ? " · 失败 " + fail : "");
+                com.tyxy.agent.core.Pool.ui(new Runnable() {
+                    public void run() {
+                        try {
+                            toast(msg);
+                            if (multi) exitMulti();
+                            else load();
+                        } catch (Throwable t) {
+                        }
+                    }
+                });
+            }
+        }, new Runnable() {
+            public void run() {
+                load();
+            }
+        }, "停止");
+    }
+
     void sharePaths(List<String> sel) {
-    StringBuilder sb = new StringBuilder();
-    for (String p : sel) sb.append(p).append(",");
-    String paths = sb.toString();
-    String r = Share.share(this, paths, "", "", "发给谁");
-    toast(r);
+        StringBuilder sb = new StringBuilder();
+        for (String p : sel) sb.append(p).append(",");
+        String paths = sb.toString();
+        String r = Share.share(this, paths, "", "", "发给谁");
+        toast(r);
     }
 
     void newHere() {
@@ -1265,25 +1824,72 @@ public class FileManActivity extends Activity {
 
     void fileMenu(File f) {
         final File ff = f;
-    String[] ops = {"打开", "复制完整路径", "查看信息 / 哈希", "改名", "复制", "剪切", "删除", "分享"};
-    new AlertDialog.Builder(this)
-        .setTitle(ff.getName())
-        .setItems(ops, new DialogInterface.OnClickListener() {
-            public void onClick(DialogInterface d, int w) {
-                try {
-                    if (w == 0) openFile(ff);
-                    else if (w == 1) copyText(ff.getAbsolutePath());
-                    else if (w == 2) infoDlg(ff);
-                    else if (w == 3) renameDlg(ff);
-                    else if (w == 4) { clipMode = "copy"; clip.clear(); clip.add(ff.getAbsolutePath()); }
-                    else if (w == 5) { clipMode = "cut"; clip.clear(); clip.add(ff.getAbsolutePath()); }
-                    else if (w == 6) confirmDelete(java.util.Collections.singletonList(ff.getAbsolutePath()));
-                    else if (w == 7) toast(Share.share(FileManActivity.this, ff.getAbsolutePath(), "", "", "发给谁"));
-                } catch (Throwable t) {
+        final boolean dir = ff.isDirectory();
+        final String[] ops = dir
+                ? new String[]{"进入", "复制完整路径", "查看信息", "改名", "复制", "剪切", "删除", "分享"}
+                : new String[]{"打开", "复制完整路径", "查看信息 / 哈希", "改名", "复制", "剪切", "删除", "分享", "复制到别的目录"};
+        new AlertDialog.Builder(this)
+            .setTitle(ff.getName())
+            .setItems(ops, new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    try {
+                        if (w == 0) {
+                            if (dir) cur = ff.getAbsolutePath();
+                            else openFile(ff);
+                            if (dir) { remember(); load(); }
+                        } else if (w == 1) copyText(ff.getAbsolutePath());
+                        else if (w == 2) infoDlg(ff);
+                        else if (w == 3) renameDlg(ff);
+                        else if (w == 4) { clipMode = "copy"; clip.clear(); clip.add(ff.getAbsolutePath()); toast("已复制，进目标目录点「粘贴」"); }
+                        else if (w == 5) { clipMode = "cut"; clip.clear(); clip.add(ff.getAbsolutePath()); toast("已剪切，进目标目录点「粘贴」"); }
+                        else if (w == 6) confirmDelete(java.util.Collections.singletonList(ff.getAbsolutePath()));
+                        else if (w == 7) toast(Share.share(FileManActivity.this, ff.getAbsolutePath(), "", "", "发给谁"));
+                        else if (w == 8) copyHere(ff);
+                    } catch (Throwable t) {
+                    }
                 }
-            }
-        })
-        .show();
+            })
+            .show();
+    }
+
+    void copyHere(final File src) {
+        final EditText ed = new EditText(this);
+        ed.setText(cur);
+        ed.setSingleLine(true);
+        new AlertDialog.Builder(this)
+            .setTitle("把 " + src.getName() + " 复制到")
+            .setView(ed)
+            .setPositiveButton("复制", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    try {
+                        final String dst = ed.getText().toString().trim();
+                        File dir = new File(dst);
+                        if (!dir.isDirectory()) { toast("目标不是目录：" + dst); return; }
+                        Busy.run(FileManActivity.this, "复制中…", new Busy.Job() {
+                            public void run(Busy.Handle h) {
+                                int[] cnt = new int[]{0, 0, 0};
+                                long[] bytes = new long[1];
+                                Fs.cpInto(src, new File(dst), Fs.CLASH_RENAME, cnt, new Fs.Stop() {
+                                    public boolean cancelled() {
+                                        return h.cancelled();
+                                    }
+                                }, bytes);
+                                final String msg = cnt[0] > 0
+                                        ? "已复制到 " + dst + "（" + sizeText(bytes[0]) + "）"
+                                        : "复制失败（目标不可写或空间不足）";
+                                com.tyxy.agent.core.Pool.ui(new Runnable() {
+                                    public void run() {
+                                        try { toast(msg); load(); } catch (Throwable t) {}
+                                    }
+                                });
+                            }
+                        }, null, "停止");
+                    } catch (Throwable t) {
+                    }
+                }
+            })
+            .setNegativeButton("取消", null)
+            .show();
     }
 
     void infoDlg(final File f) {
@@ -1296,9 +1902,16 @@ public class FileManActivity extends Activity {
             public void run() {
                 String md = dir ? "目录不计算哈希" : Fs.hash(f.getAbsolutePath(), null, "md5");
                 String sha = dir ? "" : Fs.hash(f.getAbsolutePath(), null, "sha1");
+                String kids = "";
+                if (dir) {
+                    File[] ch = f.listFiles();
+                    kids = "\n子项：" + (ch == null ? "读不到" : String.valueOf(ch.length)) + " 项";
+                }
+                String perm = (f.canRead() ? "可读 " : "不可读 ") + (f.canWrite() ? "可写" : "只读");
                 final String body = "路径：" + f.getAbsolutePath()
                         + "\n大小：" + (dir ? "目录" : sizeText(f.length()))
                         + "\n修改：" + timeText(f.lastModified())
+                        + "\n权限：" + perm + kids
                         + "\n\n" + md + (sha.length() > 0 ? "\n" + sha : "");
                 com.tyxy.agent.core.Pool.ui(new Runnable() {
                     public void run() {
@@ -1350,16 +1963,8 @@ public class FileManActivity extends Activity {
 
     void copyText(String s) {
         android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        cm.setPrimaryClip(android.content.ClipData.newPlainText("file", s));
+        cm.setPrimaryClip(ClipData.newPlainText("file", s));
         toast("已复制");
-    }
-
-    void deleteDir(File f) {
-    if (f.isDirectory()) {
-        File[] ch = f.listFiles();
-        if (ch != null) for (File c : ch) deleteDir(c);
-    }
-    f.delete();
     }
 
     void toast(String s) {
@@ -1368,15 +1973,24 @@ public class FileManActivity extends Activity {
 
     void onBack() {
         if (multi) { exitMulti(); return; }
-    if (searchBar.getVisibility() == View.VISIBLE) { searchBar.setVisibility(View.GONE); return; }
-    File curF = new File(cur);
-    List<File> rs = roots();
-    for (File r : rs) {
-        if (cur.equals(r.getAbsolutePath())) { finish(); return; }
-    }
-    File parent = curF.getParentFile();
-    if (parent != null) { cur = parent.getAbsolutePath(); load(); }
-    else finish();
+        if (deepMode) { deepMode = false; load(); return; }
+        if (searchBar.getVisibility() == View.VISIBLE && key != null && key.length() > 0) {
+            key = "";
+            search.setText("");
+            load();
+            return;
+        }
+        File curF = new File(cur);
+        List<File> rs = roots();
+        for (File r : rs) {
+            if (cur.equals(r.getAbsolutePath())) { finish(); return; }
+        }
+        File parent = curF.getParentFile();
+        if (parent != null) {
+            cur = parent.getAbsolutePath();
+            remember();
+            load();
+        } else finish();
     }
 
     @Override
