@@ -1,0 +1,323 @@
+package com.tyxy.agent.core;
+
+import android.content.Context;
+import android.content.pm.PackageInfo;
+import android.os.Build;
+import android.os.Environment;
+
+import com.tyxy.agent.Fs;
+
+import java.io.File;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.Locale;
+
+public final class Health {
+
+    public static final long HEAP_HARD = 85L;
+    public static final long HEAP_SOFT = 70L;
+    public static final long FILES_WARN = 200L * 1024L * 1024L;
+    public static final long CACHE_WARN = 120L * 1024L * 1024L;
+    public static final long FREE_MIN = 800L * 1024L * 1024L;
+    public static final int THREAD_WARN = 48;
+    public static final int TASK_WARN = 24;
+    public static final int TICK_WARN = 14;
+    public static final int BUSY_TIP = 1;
+
+    public static final class Snap {
+
+        public String ver = "";
+        public long code;
+        public String model = "";
+        public int sdk;
+        public String abi = "";
+        public long heapUsed;
+        public long heapMax;
+        public long dataFree;
+        public long dataTotal;
+        public long filesBytes;
+        public int filesCount;
+        public long cacheBytes;
+        public int cacheCount;
+        public int threads;
+        public int tasks;
+        public int poolActive;
+        public int poolPeak;
+        public int poolReject;
+        public int ticks;
+        public boolean tickPaused;
+        public int busy;
+        public boolean scanned;
+        public long at;
+        public final ArrayList<String> warns = new ArrayList<String>();
+        public final ArrayList<String> tips = new ArrayList<String>();
+
+        public long heapPct() {
+            if (heapMax <= 0L) {
+                return 0L;
+            }
+            return heapUsed * 100L / heapMax;
+        }
+
+        public long storeBytes() {
+            return filesBytes + cacheBytes;
+        }
+
+        public String head() {
+            return "v" + ver + " (" + code + ") · " + model + " · API " + sdk + " · " + abi;
+        }
+
+        public String mem() {
+            return Size.human(heapUsed) + " / " + Size.human(heapMax) + "（" + heapPct() + "%）";
+        }
+
+        public String disk() {
+            if (dataTotal <= 0L) {
+                return "未知";
+            }
+            return Size.human(dataFree) + " 可用 / " + Size.human(dataTotal);
+        }
+
+        public String store() {
+            if (!scanned) {
+                return "还没扫（点体检里的扫描）";
+            }
+            return "files " + Size.human(filesBytes) + "（" + filesCount + " 个文件）· cache "
+                    + Size.human(cacheBytes) + "（" + cacheCount + " 个文件）";
+        }
+
+        public String run() {
+            return "线程 " + threads + " · 常驻任务 " + tasks + " · 池活跃 " + poolActive
+                    + " · 池峰值 " + poolPeak + " · 池满兜底 " + poolReject + " 次";
+        }
+
+        public String timers() {
+            return ticks + " 个" + (tickPaused ? "（已挂起）" : "（运行中）");
+        }
+
+        public int level() {
+            if (!warns.isEmpty()) {
+                return 2;
+            }
+            if (!tips.isEmpty()) {
+                return 1;
+            }
+            return 0;
+        }
+
+        public String tag() {
+            int l = level();
+            return l == 2 ? "要处理" : (l == 1 ? "还行" : "正常");
+        }
+    }
+
+    private Health() {
+    }
+
+    public static Snap collect(Context c) {
+        Snap s = new Snap();
+        s.at = System.currentTimeMillis();
+        s.model = Build.MODEL == null ? "?" : Build.MODEL;
+        s.sdk = Build.VERSION.SDK_INT;
+        try {
+            String[] ab = Build.SUPPORTED_ABIS;
+            s.abi = ab != null && ab.length > 0 ? ab[0] : "?";
+        } catch (Throwable t) {
+            s.abi = "?";
+        }
+        if (c != null) {
+            try {
+                PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+                s.ver = pi.versionName == null ? "?" : pi.versionName;
+                if (Build.VERSION.SDK_INT >= 28) {
+                    s.code = pi.getLongVersionCode();
+                } else {
+                    s.code = pi.versionCode;
+                }
+            } catch (Throwable t) {
+            }
+        }
+        Runtime rt = Runtime.getRuntime();
+        s.heapMax = rt.maxMemory();
+        s.heapUsed = rt.totalMemory() - rt.freeMemory();
+        try {
+            File d = Environment.getDataDirectory();
+            s.dataFree = d.getUsableSpace();
+            s.dataTotal = d.getTotalSpace();
+        } catch (Throwable t) {
+        }
+        s.threads = Thread.activeCount();
+        try {
+            s.tasks = Tasks.namesSize();
+        } catch (Throwable t) {
+        }
+        try {
+            s.poolActive = Pool.count();
+            s.poolPeak = Pool.peak();
+            s.poolReject = Pool.rejects();
+        } catch (Throwable t) {
+        }
+        try {
+            s.ticks = Tick.count();
+            s.tickPaused = Tick.paused();
+        } catch (Throwable t) {
+        }
+        try {
+            s.busy = Busy.busyCount();
+        } catch (Throwable t) {
+        }
+        judge(s);
+        return s;
+    }
+
+    public static boolean scanStorage(Context c, Snap s, Fs.Stop st) {
+        if (c == null || s == null) {
+            return false;
+        }
+        long[] b = new long[1];
+        int[] n = new int[1];
+        File files = c.getFilesDir();
+        File cache = c.getCacheDir();
+        File ext = null;
+        try {
+            ext = c.getExternalFilesDir(null);
+        } catch (Throwable t) {
+        }
+        Fs.sizeOf(files, st, b, n);
+        if (ext != null && !ext.getAbsolutePath().equals(files == null ? "" : files.getAbsolutePath())) {
+            Fs.sizeOf(ext, st, b, n);
+        }
+        s.filesBytes = b[0];
+        s.filesCount = n[0];
+        b[0] = 0L;
+        n[0] = 0;
+        Fs.sizeOf(cache, st, b, n);
+        s.cacheBytes = b[0];
+        s.cacheCount = n[0];
+        s.scanned = true;
+        judge(s);
+        return st == null || !st.cancelled();
+    }
+
+    public static void judge(Snap s) {
+        if (s == null) {
+            return;
+        }
+        s.warns.clear();
+        s.tips.clear();
+        long pct = s.heapPct();
+        if (pct >= HEAP_HARD) {
+            s.warns.add("内存吃紧：已用 " + s.mem() + "，再长的对话或大文件容易失败");
+        } else if (pct >= HEAP_SOFT) {
+            s.tips.add("内存用到 " + s.mem() + "，可以顺手清一下太长的对话");
+        }
+        if (s.poolReject > 0) {
+            s.warns.add("线程池满过 " + s.poolReject + " 次，重活被兜底线程接走了（结果正确，但会更慢）");
+        }
+        if (s.dataFree > 0L && s.dataFree < FREE_MIN) {
+            s.warns.add("数据区只剩 " + Size.human(s.dataFree) + "，下载和打包可能写不下");
+        }
+        if (s.scanned) {
+            if (s.filesBytes >= FILES_WARN) {
+                s.warns.add("应用数据占了 " + Size.human(s.filesBytes) + "（" + s.filesCount + " 个文件），建议清理脚本缓存与存档");
+            }
+            if (s.cacheBytes >= CACHE_WARN) {
+                s.warns.add("缓存占了 " + Size.human(s.cacheBytes) + "，" + (s.cacheCount > 0 ? "有些是旧页面和旧包" : "") + "可以清");
+            }
+        }
+        if (s.threads >= THREAD_WARN) {
+            s.warns.add("线程数 " + s.threads + " 偏多，长时间用容易涨内存");
+        }
+        if (s.tasks >= TASK_WARN) {
+            s.tips.add("常驻任务 " + s.tasks + " 个，任务页里停掉不用的会轻一点");
+        }
+        if (s.ticks >= TICK_WARN) {
+            s.tips.add("界面定时器 " + s.ticks + " 个，超过 " + TICK_WARN + " 个就该看看有没有重复挂的");
+        }
+        if (s.tickPaused) {
+            s.tips.add("界面定时器当前挂起（后台状态），回到前台会自动恢复");
+        }
+        if (s.busy >= BUSY_TIP) {
+            s.tips.add("有 " + s.busy + " 个阻塞任务在跑，等它结束再动同一批文件");
+        }
+        if (s.poolPeak > 0 && s.poolActive >= s.poolPeak && s.poolReject == 0) {
+            s.tips.add("池子正好跑满（峰值 " + s.poolPeak + "），再提交会排一下队");
+        }
+    }
+
+    public static String line(Snap s) {
+        if (s == null) {
+            return "";
+        }
+        return "运行体检 " + s.tag() + " · 内存 " + s.heapPct() + "% · 数据区剩 "
+                + (s.dataTotal > 0L ? Size.human(s.dataFree) : "?") + " · 定时器 " + s.ticks
+                + " · 池兜底 " + s.poolReject + " 次";
+    }
+
+    public static String text(Snap s) {
+        if (s == null) {
+            return "";
+        }
+        StringBuilder b = new StringBuilder();
+        b.append("运行体检 · ").append(s.tag()).append('\n');
+        b.append("版本：").append(s.head()).append('\n');
+        b.append("内存：").append(s.mem()).append('\n');
+        b.append("数据区：").append(s.disk()).append('\n');
+        b.append("占用：").append(s.store()).append('\n');
+        b.append("线程：").append(s.run()).append('\n');
+        b.append("界面定时器：").append(s.timers()).append('\n');
+        b.append("阻塞任务：").append(s.busy).append(" 个\n");
+        b.append("时间：").append(stamp(s.at)).append('\n');
+        if (!s.warns.isEmpty()) {
+            b.append("\n要处理：\n");
+            for (int i = 0; i < s.warns.size(); i++) {
+                b.append("- ").append(s.warns.get(i)).append('\n');
+            }
+        }
+        if (!s.tips.isEmpty()) {
+            b.append("\n可以更好：\n");
+            for (int i = 0; i < s.tips.size(); i++) {
+                b.append("- ").append(s.tips.get(i)).append('\n');
+            }
+        }
+        if (s.warns.isEmpty() && s.tips.isEmpty()) {
+            b.append("\n没发现问题。\n");
+        }
+        return b.toString();
+    }
+
+    public static String stamp(long at) {
+        long v = at <= 0L ? System.currentTimeMillis() : at;
+        try {
+            return new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date(v));
+        } catch (Throwable t) {
+            return "" + v;
+        }
+    }
+
+    public static String name(long at) {
+        long v = at <= 0L ? System.currentTimeMillis() : at;
+        try {
+            return "health-" + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date(v)) + ".txt";
+        } catch (Throwable t) {
+            return "health-" + v + ".txt";
+        }
+    }
+
+    public static File export(Context c, Snap s) {
+        if (c == null || s == null) {
+            return null;
+        }
+        File dir = c.getFilesDir();
+        if (dir == null) {
+            return null;
+        }
+        File f = new File(dir, name(s.at));
+        String r = Fs.atomicWrite(f.getAbsolutePath(), text(s));
+        if (r != null && r.startsWith("error")) {
+            return null;
+        }
+        return f;
+    }
+}

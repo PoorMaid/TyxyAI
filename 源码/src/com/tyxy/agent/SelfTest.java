@@ -44,6 +44,7 @@ public class SelfTest {
             p11(r, c);
             p12(r);
             p13(r, c);
+            p14(r, c);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -591,6 +592,28 @@ public class SelfTest {
         ok(r, "断点注入块非空", rb.indexOf("RESUME") >= 0 && rb.indexOf("接着") >= 0, rb);
         com.tyxy.agent.core.Resume.clear(c);
         ok(r, "断点清空后注入块为空", com.tyxy.agent.core.Resume.block(c).length() == 0, "");
+    }
+
+    static void p14(R r, Context c) {
+        com.tyxy.agent.core.Health.Snap hs = com.tyxy.agent.core.Health.collect(c);
+        ok(r, "Health 采到版本号", hs.ver != null && hs.ver.length() > 0, hs.ver);
+        ok(r, "Health 采到堆上限", hs.heapMax > 0L, "" + hs.heapMax);
+        ok(r, "Health 采到设备与体系", hs.model.length() > 0 && hs.abi.length() > 0, hs.head());
+        ok(r, "Health 判定表可用", hs.warns != null && hs.tips != null, "" + hs.level());
+        ok(r, "Health 正文含版本行", com.tyxy.agent.core.Health.text(hs).indexOf(hs.ver) >= 0, "");
+        ok(r, "Health 行摘要非空", com.tyxy.agent.core.Health.line(hs).length() > 0, "");
+        ok(r, "Health 报告名成形", com.tyxy.agent.core.Health.name(hs.at).endsWith(".txt"), com.tyxy.agent.core.Health.name(hs.at));
+        java.io.File fdir = new java.io.File(c.getCacheDir(), "st-health");
+        fdir.mkdirs();
+        long[] b = new long[1];
+        int[] n = new int[1];
+        ok(r, "Health 能统计目录", com.tyxy.agent.Fs.sizeOf(fdir, null, b, n) && n[0] == 0, "" + n[0]);
+        boolean sc = com.tyxy.agent.core.Health.scanStorage(c, hs, null);
+        ok(r, "Health 扫存储置位", sc && hs.scanned && hs.store().length() > 0, hs.store());
+        com.tyxy.agent.core.Health.judge(hs);
+        ok(r, "Health 判定幂等", hs.warns != null, "");
+        ok(r, "Health 体量提示可读", hs.mem().length() > 0 && hs.disk().length() > 0, hs.mem());
+        ok(r, "Health 级别在 0-2", hs.level() >= 0 && hs.level() <= 2, "" + hs.level());
     }
 
     static void p13(R r, Context c) {

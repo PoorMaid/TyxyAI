@@ -11732,6 +11732,7 @@ public class MainActivity extends Activity {
             return com.tyxy.agent.core.Tasks.threads()
                     + "\n\n——— 短任务线程（Pool）———\n" + com.tyxy.agent.core.Pool.text()
                     + "\n\n——— 界面定时器（Tick）———\n" + com.tyxy.agent.core.Tick.text()
+                    + "\n\n——— 体检摘要———\n" + com.tyxy.agent.core.Health.text(com.tyxy.agent.core.Health.collect(this))
                     + "\n\n跑超过 30 秒的：\n" + (com.tyxy.agent.core.Pool.slow(30).length() == 0
                     ? "（没有，都是短任务）" : com.tyxy.agent.core.Pool.slow(30));
         }
@@ -15201,6 +15202,11 @@ public class MainActivity extends Activity {
                         });
                     }
                 }),
+                snav("运行体检", "内存 · 线程 · 定时器 · 占用，一次看全", new Runnable() {
+                    public void run() {
+                        act(42);
+                    }
+                }),
                 snav("查工具", "按名字或用途搜这 90 多个工具，省得背", new Runnable() {
                     public void run() {
                         toolsDlg();
@@ -16196,6 +16202,8 @@ public class MainActivity extends Activity {
             return "应用管理（本机应用 / 已装应用操作）";
         } else if (id == 40) {
             return "文件管理（本机 / SD 卡 / U 盘浏览与操作）";
+        } else if (id == 42) {
+            healthDlg();
         } else if (id == 41) {
             return "网页应用打包（HTML 目录 → APK）";
         } else if (id == 19) {
@@ -16298,7 +16306,7 @@ public class MainActivity extends Activity {
         } else if (id == 11) {
             statDlg();
         } else if (id == 12) {
-            diagPack();
+            diagPackAsync();
         } else if (id == 13) {
             try {
                 android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
@@ -16479,7 +16487,7 @@ public class MainActivity extends Activity {
                 });
     }
 
-    String diagPack() {
+    String diagPackRun() {
         java.util.zip.ZipOutputStream zos = null;
         try {
             java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US);
@@ -16513,22 +16521,123 @@ public class MainActivity extends Activity {
             cnt++;
             zos.putNextEntry(new java.util.zip.ZipEntry("info.txt"));
             zos.write(("version=" + verName() + "\nmodel=" + android.os.Build.MODEL + "\nsdk=" + android.os.Build.VERSION.SDK_INT
-                    + "\nabi=" + android.os.Build.SUPPORTED_ABIS[0] + "\nurl=" + (lastUrl == null ? "" : lastUrl) + "\n").getBytes("UTF-8"));
+                    + "\nabi=" + android.os.Build.SUPPORTED_ABIS[0] + "\nurl=" + (lastUrl == null ? "" : lastUrl) + "\n\n"
+                    + com.tyxy.agent.core.Health.text(com.tyxy.agent.core.Health.collect(this))).getBytes("UTF-8"));
             zos.closeEntry();
             zos.finish();
             zos.close();
-            chatAdd("系统", "诊断包已导出（" + cnt + " 个文件）：\n" + out.getAbsolutePath() + "\n内含事件流、任务进度、环境画像、模板与最近界面日志，可在关于页通过反馈邮箱联系作者，便于定位问题。");
-            clipSet(out.getAbsolutePath());
-            Toast.makeText(this, "已复制路径", Toast.LENGTH_SHORT).show();
             return out.getAbsolutePath() + "\n" + cnt + " 个文件";
         } catch (Throwable t) {
-            chatAdd("系统", "导出失败：" + t + "\n（多半是没有「所有文件访问」权限，去「存储」给它再试）");
             return "导出失败：" + t;
         } finally {
             if (zos != null) {
                 try { zos.close(); } catch (Throwable x) { }
             }
         }
+    }
+
+    String diagPack() {
+        String r = diagPackRun();
+        if (r.startsWith("导出失败")) {
+            chatAdd("系统", r + "\n（多半是没有「所有文件访问」权限，去「存储」给它再试）");
+            return r;
+        }
+        String p = r.indexOf('\n') > 0 ? r.substring(0, r.indexOf('\n')) : r;
+        chatAdd("系统", "诊断包已导出：" + r + "\n" + p + "\n内含事件流、任务进度、环境画像、模板、运行体检与最近界面日志。");
+        clipSet(p);
+        Toast.makeText(this, "已复制路径", Toast.LENGTH_SHORT).show();
+        return r;
+    }
+
+    void diagPackAsync() {
+        final String[] res = new String[1];
+        com.tyxy.agent.core.Busy.Handle hd = com.tyxy.agent.core.Busy.run(this, "打包诊断信息…", new com.tyxy.agent.core.Busy.Job() {
+            public void run(com.tyxy.agent.core.Busy.Handle h) {
+                h.note("收集事件流、任务、环境、模板…");
+                res[0] = diagPackRun();
+                if (h.cancelled()) {
+                    h.fail("已取消");
+                }
+            }
+        }, new com.tyxy.agent.core.Busy.Done() {
+            public void done(com.tyxy.agent.core.Busy.Outcome o) {
+                if (o.cancelled) {
+                    return;
+                }
+                String r = res[0] == null ? "" : res[0];
+                if (!o.ok || r.length() == 0 || r.startsWith("导出失败")) {
+                    chatAdd("系统", "导出失败：" + o.msg + "\n（多半是没有「所有文件访问」权限，去「存储」给它再试）");
+                    return;
+                }
+                String p = r.indexOf('\n') > 0 ? r.substring(0, r.indexOf('\n')) : r;
+                chatAdd("系统", "诊断包已导出：" + r + "\n" + p + "\n内含事件流、任务进度、环境画像、模板、运行体检与最近界面日志。");
+                clipSet(p);
+                toastMsg("已复制路径");
+            }
+        }, "取消");
+        if (hd == null) {
+            chatAdd("系统", "上一个操作还没结束，等它完成再试");
+        }
+    }
+
+    void healthDlg() {
+        final com.tyxy.agent.core.Health.Snap[] sp = new com.tyxy.agent.core.Health.Snap[1];
+        com.tyxy.agent.core.Busy.Handle hd = com.tyxy.agent.core.Busy.run(this, "正在体检…", new com.tyxy.agent.core.Busy.Job() {
+            public void run(com.tyxy.agent.core.Busy.Handle h) {
+                h.note("读内存、线程、定时器…");
+                com.tyxy.agent.core.Health.Snap sn = com.tyxy.agent.core.Health.collect(MainActivity.this);
+                h.note("统计应用数据与缓存占用…");
+                com.tyxy.agent.core.Health.scanStorage(MainActivity.this, sn, new Fs.Stop() {
+                    public boolean cancelled() {
+                        return h.cancelled();
+                    }
+                });
+                com.tyxy.agent.core.Health.judge(sn);
+                sp[0] = sn;
+                if (h.cancelled()) {
+                    h.fail("已取消");
+                }
+            }
+        }, new com.tyxy.agent.core.Busy.Done() {
+            public void done(com.tyxy.agent.core.Busy.Outcome o) {
+                if (o.cancelled) {
+                    return;
+                }
+                if (sp[0] == null) {
+                    toastMsg("体检没完成：" + o.msg);
+                    return;
+                }
+                healthShow(sp[0]);
+            }
+        }, "取消");
+        if (hd == null) {
+            chatAdd("系统", "上一个操作还没结束，等它完成再试");
+        }
+    }
+
+    void healthShow(final com.tyxy.agent.core.Health.Snap sn) {
+        new AlertDialog.Builder(this)
+                .setTitle("运行体检 · " + sn.tag())
+                .setMessage(com.tyxy.agent.core.Health.text(sn))
+                .setPositiveButton("导出", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        java.io.File f = com.tyxy.agent.core.Health.export(MainActivity.this, sn);
+                        if (f == null) {
+                            toastMsg("导出失败，换个位置再试");
+                            return;
+                        }
+                        clipSet(f.getAbsolutePath());
+                        toastMsg("已导出并复制路径：" + com.tyxy.agent.core.Size.human(f.length()));
+                    }
+                })
+                .setNeutralButton("复制", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        clipSet(com.tyxy.agent.core.Health.text(sn));
+                        toastMsg("体检报告已复制");
+                    }
+                })
+                .setNegativeButton("关闭", null)
+                .show();
     }
 
     int zipDir(java.util.zip.ZipOutputStream zos, java.io.File d, String prefix) {
