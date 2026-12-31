@@ -18,10 +18,20 @@ public final class Unzip {
     public static final long DEF_MAX_BYTES = 3L * 1024L * 1024L * 1024L;
     public static final long DEF_MAX_ENTRY = 512L * 1024L * 1024L;
     public static final int DEF_MAX_FILES = 20000;
+    public static final long SCRIPT_MAX_ENTRY = 4L * 1024L * 1024L;
+    public static final long SCRIPT_MAX_BYTES = 64L * 1024L * 1024L;
+    public static final int SCRIPT_MAX_FILES = 3000;
 
     public interface P {
 
         void at(String name, int done, int total);
+    }
+
+    public static final class Bytes {
+
+        public byte[] data;
+        public boolean tooBig;
+        public boolean err;
     }
 
     public static final class Opts {
@@ -261,6 +271,63 @@ public final class Unzip {
             }
         }
         return in;
+    }
+
+    public static String why(Info in, long maxBytes, int maxFiles) {
+        if (in == null) {
+            return "读不到包";
+        }
+        if (!in.ok()) {
+            return in.err;
+        }
+        if (in.encrypted) {
+            return "包里有加密条目（需要密码），本版不解";
+        }
+        if (maxFiles > 0 && in.entries > maxFiles) {
+            return "包里有 " + in.entries + " 项，超过上限 " + maxFiles + " 项";
+        }
+        if (maxBytes > 0 && in.unpacked > maxBytes) {
+            return "包解开要 " + Size.human(in.unpacked) + "，超过上限 " + Size.human(maxBytes);
+        }
+        return "";
+    }
+
+    public static Bytes read(ZipFile zf, ZipEntry e, long cap) {
+        Bytes b = new Bytes();
+        if (zf == null || e == null) {
+            b.err = true;
+            return b;
+        }
+        long lim = cap > 0L ? cap : SCRIPT_MAX_ENTRY;
+        InputStream in = null;
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        try {
+            in = zf.getInputStream(e);
+            byte[] buf = new byte[8192];
+            int n;
+            long got = 0L;
+            while ((n = in.read(buf)) > 0) {
+                got += n;
+                if (got > lim) {
+                    b.tooBig = true;
+                    b.data = null;
+                    return b;
+                }
+                bo.write(buf, 0, n);
+            }
+            b.data = bo.toByteArray();
+            return b;
+        } catch (Throwable t) {
+            b.err = true;
+            return b;
+        } finally {
+            if (in != null) {
+                try {
+                    in.close();
+                } catch (Throwable x) {
+                }
+            }
+        }
     }
 
     static Charset pick(String want, String guess) {

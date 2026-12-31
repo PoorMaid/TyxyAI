@@ -16488,51 +16488,41 @@ public class MainActivity extends Activity {
     }
 
     String diagPackRun() {
-        java.util.zip.ZipOutputStream zos = null;
         try {
             java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US);
             String nm = "lizard-diag-" + f.format(new java.util.Date()) + ".zip";
-            java.io.File out = new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), nm);
-            java.io.File dir = out.getParentFile();
-            if (dir != null && !dir.exists()) {
-                dir.mkdirs();
+            java.util.ArrayList<java.io.File> dirs = new java.util.ArrayList<java.io.File>();
+            String[] sub = new String[]{"evt", "task", "env", "tpl"};
+            for (int i = 0; i < sub.length; i++) {
+                dirs.add(new java.io.File(getFilesDir(), sub[i]));
             }
-            java.io.FileOutputStream fo;
-            try {
-                fo = new java.io.FileOutputStream(out);
-            } catch (Throwable te) {
+            java.util.LinkedHashMap<String, byte[]> texts = new java.util.LinkedHashMap<String, byte[]>();
+            texts.put("log.txt", ("LIZARD DIAG\n" + Run.text() + "\n\n" + logBuf.toString()).getBytes("UTF-8"));
+            texts.put("info.txt", ("version=" + verName() + "\nmodel=" + android.os.Build.MODEL
+                    + "\nsdk=" + android.os.Build.VERSION.SDK_INT
+                    + "\nabi=" + android.os.Build.SUPPORTED_ABIS[0]
+                    + "\nurl=" + (lastUrl == null ? "" : lastUrl) + "\n\n"
+                    + com.tyxy.agent.core.Health.text(com.tyxy.agent.core.Health.collect(this))).getBytes("UTF-8"));
+            java.io.File out = new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), nm);
+            int[] cnt = new int[1];
+            long[] by = new long[1];
+            String r = Fs.zipWrite(out, dirs, texts, 8L * 1024 * 1024, null, cnt, by);
+            if (r.startsWith("error")) {
                 java.io.File alt = getExternalFilesDir(null);
                 if (alt == null) {
                     alt = getFilesDir();
                 }
                 out = new java.io.File(alt, nm);
-                fo = new java.io.FileOutputStream(out);
+                cnt[0] = 0;
+                by[0] = 0L;
+                r = Fs.zipWrite(out, dirs, texts, 8L * 1024 * 1024, null, cnt, by);
+                if (r.startsWith("error")) {
+                    return "导出失败：" + r;
+                }
             }
-            zos = new java.util.zip.ZipOutputStream(fo);
-            int cnt = 0;
-            cnt += zipDir(zos, new java.io.File(getFilesDir(), "evt"), "evt");
-            cnt += zipDir(zos, new java.io.File(getFilesDir(), "task"), "task");
-            cnt += zipDir(zos, new java.io.File(getFilesDir(), "env"), "env");
-            cnt += zipDir(zos, new java.io.File(getFilesDir(), "tpl"), "tpl");
-            byte[] lb = ("LIZARD DIAG\n" + Run.text() + "\n\n" + logBuf.toString()).getBytes("UTF-8");
-            zos.putNextEntry(new java.util.zip.ZipEntry("log.txt"));
-            zos.write(lb);
-            zos.closeEntry();
-            cnt++;
-            zos.putNextEntry(new java.util.zip.ZipEntry("info.txt"));
-            zos.write(("version=" + verName() + "\nmodel=" + android.os.Build.MODEL + "\nsdk=" + android.os.Build.VERSION.SDK_INT
-                    + "\nabi=" + android.os.Build.SUPPORTED_ABIS[0] + "\nurl=" + (lastUrl == null ? "" : lastUrl) + "\n\n"
-                    + com.tyxy.agent.core.Health.text(com.tyxy.agent.core.Health.collect(this))).getBytes("UTF-8"));
-            zos.closeEntry();
-            zos.finish();
-            zos.close();
-            return out.getAbsolutePath() + "\n" + cnt + " 个文件";
+            return out.getAbsolutePath() + "\n" + cnt[0] + " 个文件";
         } catch (Throwable t) {
             return "导出失败：" + t;
-        } finally {
-            if (zos != null) {
-                try { zos.close(); } catch (Throwable x) { }
-            }
         }
     }
 
@@ -16638,43 +16628,6 @@ public class MainActivity extends Activity {
                 })
                 .setNegativeButton("关闭", null)
                 .show();
-    }
-
-    int zipDir(java.util.zip.ZipOutputStream zos, java.io.File d, String prefix) {
-        if (d == null || !d.isDirectory()) {
-            return 0;
-        }
-        java.io.File[] fs = d.listFiles();
-        if (fs == null) {
-            return 0;
-        }
-        int n = 0;
-        for (int i = 0; i < fs.length; i++) {
-            java.io.File f = fs[i];
-            if (!f.isFile() || f.length() > 8L * 1024 * 1024) {
-                continue;
-            }
-            try {
-                zos.putNextEntry(new java.util.zip.ZipEntry(prefix + "/" + f.getName()));
-                java.io.FileInputStream fi = null;
-                try {
-                    fi = new java.io.FileInputStream(f);
-                    byte[] buf = new byte[8192];
-                    int r;
-                    while ((r = fi.read(buf)) > 0) {
-                        zos.write(buf, 0, r);
-                    }
-                } finally {
-                    if (fi != null) {
-                        try { fi.close(); } catch (Throwable x) { }
-                    }
-                }
-                zos.closeEntry();
-                n++;
-            } catch (Throwable t) {
-            }
-        }
-        return n;
     }
 
     void clearChatDlg() {

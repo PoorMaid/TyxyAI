@@ -508,6 +508,127 @@ public class Fs {
         return zipMany(one, out, st, cnt, bytes);
     }
 
+    public static String zipWrite(File out, java.util.List<File> dirs, java.util.Map<String, byte[]> texts,
+                                  long maxEach, Stop st, int[] cnt, long[] bytes) {
+        if (out == null) {
+            return "error: 没有目标文件";
+        }
+        File p = out.getParentFile();
+        if (p != null && !p.exists() && !p.mkdirs()) {
+            return "error: 目录建不了 " + p.getAbsolutePath();
+        }
+        File tmp = new File(out.getAbsolutePath() + ".part");
+        wipe(tmp);
+        java.util.HashSet<String> used = new java.util.HashSet<String>();
+        java.util.zip.ZipOutputStream z = null;
+        try {
+            z = new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(tmp), 65536));
+            z.setLevel(6);
+            if (dirs != null) {
+                for (int i = 0; i < dirs.size(); i++) {
+                    File d = dirs.get(i);
+                    if (d == null || !d.isDirectory()) {
+                        continue;
+                    }
+                    if (st != null && st.cancelled()) {
+                        throw new java.io.IOException("cancelled");
+                    }
+                    String pre = d.getName();
+                    File[] fs = d.listFiles();
+                    if (fs == null) {
+                        continue;
+                    }
+                    for (int k = 0; k < fs.length; k++) {
+                        File f = fs[k];
+                        if (f == null || !f.isFile()) {
+                            continue;
+                        }
+                        if (st != null && st.cancelled()) {
+                            throw new java.io.IOException("cancelled");
+                        }
+                        if (maxEach > 0L && f.length() > maxEach) {
+                            continue;
+                        }
+                        String nm = pre + "/" + f.getName();
+                        if (!used.add(nm)) {
+                            continue;
+                        }
+                        java.io.FileInputStream in = null;
+                        try {
+                            z.putNextEntry(new java.util.zip.ZipEntry(nm));
+                            in = new java.io.FileInputStream(f);
+                            byte[] buf = new byte[8192];
+                            int n;
+                            while ((n = in.read(buf)) > 0) {
+                                z.write(buf, 0, n);
+                                if (bytes != null) {
+                                    bytes[0] += n;
+                                }
+                            }
+                            z.closeEntry();
+                        } finally {
+                            if (in != null) {
+                                try {
+                                    in.close();
+                                } catch (Throwable x) {
+                                }
+                            }
+                        }
+                        if (cnt != null) {
+                            cnt[0]++;
+                        }
+                    }
+                }
+            }
+            if (texts != null) {
+                for (java.util.Map.Entry<String, byte[]> e : texts.entrySet()) {
+                    if (st != null && st.cancelled()) {
+                        throw new java.io.IOException("cancelled");
+                    }
+                    String nm = e.getKey();
+                    byte[] b = e.getValue();
+                    if (nm == null || nm.length() == 0 || b == null || !used.add(nm)) {
+                        continue;
+                    }
+                    z.putNextEntry(new java.util.zip.ZipEntry(nm));
+                    z.write(b, 0, b.length);
+                    z.closeEntry();
+                    if (bytes != null) {
+                        bytes[0] += b.length;
+                    }
+                    if (cnt != null) {
+                        cnt[0]++;
+                    }
+                }
+            }
+            z.finish();
+            z.close();
+            z = null;
+            if (out.exists()) {
+                wipe(out);
+            }
+            if (!tmp.renameTo(out) && !copy(tmp, out, new long[]{0})) {
+                wipe(tmp);
+                return "error: 写不进 " + out.getAbsolutePath();
+            }
+            wipe(tmp);
+            return "ok: " + (cnt == null ? 0 : cnt[0]);
+        } catch (Throwable t) {
+            wipe(tmp);
+            if (st != null && st.cancelled()) {
+                return "error: 已取消";
+            }
+            return "error: " + t.getClass().getSimpleName();
+        } finally {
+            if (z != null) {
+                try {
+                    z.close();
+                } catch (Throwable x) {
+                }
+            }
+        }
+    }
+
     public static String zipMany(java.util.List<File> srcs, File out, Stop st, int[] cnt, long[] bytes) {
         if (srcs == null || srcs.isEmpty() || out == null) {
             return "error: 没有要打包的东西";

@@ -8,8 +8,6 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.util.Map;
 import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
-import java.util.zip.ZipOutputStream;
 
 public class Net {
 
@@ -95,63 +93,16 @@ public class Net {
         if (!s.exists()) {
             return "error: 源不存在 " + src;
         }
-        try {
-            File o = new File(out);
-            File p = o.getParentFile();
-            if (p != null && !p.exists()) {
-                p.mkdirs();
-            }
-            ZipOutputStream z = null;
-            try {
-                z = new ZipOutputStream(new FileOutputStream(o));
-                int[] cnt = new int[]{0};
-                long base = s.isDirectory() ? s.getAbsolutePath().length() + 1 : s.getAbsolutePath().length() - s.getName().length();
-                add(z, s, base, cnt);
-                return "已打包 " + out + "（" + cnt[0] + " 个文件，" + (o.length() / 1024) + "KB）";
-            } finally {
-                if (z != null) {
-                    try { z.close(); } catch (Throwable x) { }
-                }
-            }
-        } catch (Throwable t) {
-            return "error: 打包失败 " + t;
+        java.util.ArrayList<File> one = new java.util.ArrayList<File>();
+        one.add(s);
+        File o = new File(out);
+        int[] cnt = new int[1];
+        long[] by = new long[1];
+        String r = Fs.zipMany(one, o, null, cnt, by);
+        if (r.startsWith("error")) {
+            return "error: 打包失败 " + r;
         }
-    }
-
-    static void add(ZipOutputStream z, File f, long base, int[] cnt) throws Exception {
-        if (cnt[0] > 4000) {
-            return;
-        }
-        if (f.isDirectory()) {
-            File[] list = f.listFiles();
-            if (list == null) {
-                return;
-            }
-            for (int i = 0; i < list.length; i++) {
-                add(z, list[i], base, cnt);
-            }
-            return;
-        }
-        String name = f.getAbsolutePath().substring((int) base);
-        if (name.startsWith("/")) {
-            name = name.substring(1);
-        }
-        FileInputStream in = null;
-        try {
-            z.putNextEntry(new ZipEntry(name));
-            in = new FileInputStream(f);
-            byte[] b = new byte[8192];
-            int n;
-            while ((n = in.read(b)) > 0) {
-                z.write(b, 0, n);
-            }
-            z.closeEntry();
-            cnt[0]++;
-        } finally {
-            if (in != null) {
-                try { in.close(); } catch (Throwable x) { }
-            }
-        }
+        return "已打包 " + out + "（" + cnt[0] + " 个文件，" + (o.length() / 1024) + "KB）";
     }
 
     public static String unzip(String path, String out) {
@@ -162,69 +113,26 @@ public class Net {
         if (!zf.exists()) {
             return "error: 压缩包不存在 " + path;
         }
-        File dir = new File(out);
-        if (!dir.exists()) {
-            dir.mkdirs();
+        com.tyxy.agent.core.Unzip.Info in = com.tyxy.agent.core.Unzip.probe(zf);
+        String why = com.tyxy.agent.core.Unzip.why(in, 0L, 0);
+        if (why.length() > 0) {
+            return "error: 这个包解不了 " + why;
         }
-        String base;
-        try {
-            base = dir.getCanonicalPath();
-        } catch (Throwable tx) {
-            base = dir.getAbsolutePath();
+        com.tyxy.agent.core.Unzip.Res rs = com.tyxy.agent.core.Unzip.run(zf, new File(out), null, null, null);
+        if (rs.err.length() > 0) {
+            return "error: 解压失败 " + rs.err;
         }
-        int n = 0;
-        ZipInputStream z = null;
-        try {
-            z = new ZipInputStream(new FileInputStream(zf));
-            ZipEntry e;
-            byte[] b = new byte[8192];
-            while ((e = z.getNextEntry()) != null) {
-                if (n > 4000) {
-                    break;
-                }
-                String nm = e.getName();
-                File f = new File(dir, nm);
-                String full;
-                try {
-                    full = f.getCanonicalPath();
-                } catch (Throwable tx) {
-                    full = f.getAbsolutePath();
-                }
-                if (!full.startsWith(base + File.separator) && !full.equals(base)) {
-                    z.closeEntry();
-                    continue;
-                }
-                if (e.isDirectory()) {
-                    f.mkdirs();
-                } else {
-                    File p = f.getParentFile();
-                    if (p != null && !p.exists()) {
-                        p.mkdirs();
-                    }
-                    FileOutputStream o = null;
-                    try {
-                        o = new FileOutputStream(f);
-                        int r;
-                        while ((r = z.read(b)) > 0) {
-                            o.write(b, 0, r);
-                        }
-                        n++;
-                    } finally {
-                        if (o != null) {
-                            try { o.close(); } catch (Throwable x) { }
-                        }
-                    }
-                }
-                z.closeEntry();
-            }
-            return "已解压 " + n + " 个文件到 " + out;
-        } catch (Throwable t) {
-            return "error: 解压失败 " + t;
-        } finally {
-            if (z != null) {
-                try { z.close(); } catch (Throwable x) { }
-            }
+        StringBuilder m1 = new StringBuilder("已解压 ").append(rs.files).append(" 个文件到 ").append(out);
+        if (rs.skipped > 0) {
+            m1.append("（跳过 ").append(rs.skipped).append(" 个越界或同名项）");
         }
+        if (rs.charset != null && rs.charset.length() > 0 && !"UTF-8".equals(rs.charset)) {
+            m1.append("\n文件名按 ").append(rs.charset).append(" 解出");
+        }
+        if (rs.truncated) {
+            m1.append("\n到上限停了，剩下的没解");
+        }
+        return m1.toString();
     }
 
     public static String shrink(String path, int width, String out) {

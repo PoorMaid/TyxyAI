@@ -952,6 +952,11 @@ public final class ScriptPool {
     }
 
     static String applyZip(Context c, String id, File zip, Meta local) {
+        Unzip.Info zi = Unzip.probe(zip);
+        String why = Unzip.why(zi, Unzip.SCRIPT_MAX_BYTES, Unzip.SCRIPT_MAX_FILES);
+        if (why.length() > 0) {
+            return "更新包不能用：" + why + "。";
+        }
         ZipFile zf = null;
         try {
             zf = new ZipFile(zip);
@@ -968,25 +973,14 @@ public final class ScriptPool {
                 ZipEntry e = entries.get(i);
                 String nm = e.getName().toLowerCase(Locale.ROOT);
                 if (nm.endsWith("config.json") || nm.endsWith("meta.json")) {
-                    InputStream in = null;
-                    try {
-                        in = zf.getInputStream(e);
-                        ByteArrayOutputStream bo = new ByteArrayOutputStream();
-                        byte[] b = new byte[4096];
-                        int n;
-                        while ((n = in.read(b)) > 0) {
-                            bo.write(b, 0, n);
-                        }
+                    Unzip.Bytes bb = Unzip.read(zf, e, Unzip.SCRIPT_MAX_ENTRY);
+                    if (bb.data != null) {
                         try {
-                            remoteCfg = new JSONObject(new String(bo.toByteArray(), "UTF-8"));
+                            remoteCfg = new JSONObject(new String(bb.data, "UTF-8"));
                         } catch (Throwable t) {
                         }
-                        break;
-                    } finally {
-                        if (in != null) {
-                            try { in.close(); } catch (Throwable x) { }
-                        }
                     }
+                    break;
                 }
             }
             String rv = remoteCfg == null ? "" : remoteCfg.optString("version", "");
@@ -1006,19 +1000,12 @@ public final class ScriptPool {
                 if (fn.equals("config.json") || fn.equals("meta.json")) {
                     continue;
                 }
-                InputStream in = null;
-                ByteArrayOutputStream bo = new ByteArrayOutputStream();
-                try {
-                    in = zf.getInputStream(e);
-                    byte[] b = new byte[4096];
-                    int n;
-                    while ((n = in.read(b)) > 0) {
-                        bo.write(b, 0, n);
-                    }
-                } finally {
-                    if (in != null) {
-                        try { in.close(); } catch (Throwable x) { }
-                    }
+                Unzip.Bytes bb = Unzip.read(zf, e, Unzip.SCRIPT_MAX_ENTRY);
+                if (bb.tooBig) {
+                    return "更新包里的 " + fn + " 超过单文件上限 " + Size.human(Unzip.SCRIPT_MAX_ENTRY) + "，没动你的脚本。";
+                }
+                if (bb.data == null) {
+                    continue;
                 }
                 String part = nm.toLowerCase(Locale.ROOT).contains("webcore") ? "webcore" : "agent";
                 String fn2 = safePartFile(fn);
@@ -1028,7 +1015,7 @@ public final class ScriptPool {
                     g = new HashMap<String, byte[]>();
                     parts.put(part, g);
                 }
-                g.put(fn2, bo.toByteArray());
+                g.put(fn2, bb.data);
                 wrote++;
             }
             commitParts(c, id, parts);
@@ -1175,6 +1162,11 @@ public final class ScriptPool {
     }
 
     static String applyOfficialPack(Context c, File zip) {
+        Unzip.Info zi = Unzip.probe(zip);
+        String why = Unzip.why(zi, Unzip.SCRIPT_MAX_BYTES, Unzip.SCRIPT_MAX_FILES);
+        if (why.length() > 0) {
+            return "官方脚本包不能用：" + why + "。";
+        }
         ZipFile zf = null;
         int added = 0, updated = 0, protectedSet = 0, failed = 0;
         StringBuilder detail = new StringBuilder();
@@ -1331,23 +1323,8 @@ public final class ScriptPool {
     }
 
     static byte[] readEntryAll(ZipFile zf, ZipEntry e) {
-        InputStream in = null;
-        try {
-            in = zf.getInputStream(e);
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            byte[] b = new byte[4096];
-            int n;
-            while ((n = in.read(b)) > 0) {
-                bo.write(b, 0, n);
-            }
-            return bo.toByteArray();
-        } catch (Throwable t) {
-            return null;
-        } finally {
-            if (in != null) {
-                try { in.close(); } catch (Throwable x) { }
-            }
-        }
+        Unzip.Bytes b = Unzip.read(zf, e, Unzip.SCRIPT_MAX_ENTRY);
+        return b.data;
     }
 
 
