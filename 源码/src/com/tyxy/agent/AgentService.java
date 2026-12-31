@@ -19,6 +19,21 @@ public class AgentService extends AccessibilityService {
     }
 
     public void onAccessibilityEvent(AccessibilityEvent e) {
+        try {
+            if (e == null) {
+                return;
+            }
+            CharSequence p = e.getPackageName();
+            if (p == null || p.length() == 0) {
+                return;
+            }
+            String now = p.toString();
+            if (now.equals(com.tyxy.agent.core.Health.forePkg)) {
+                return;
+            }
+            com.tyxy.agent.core.Health.setPkg(now);
+        } catch (Throwable t) {
+        }
     }
 
     public void onInterrupt() {

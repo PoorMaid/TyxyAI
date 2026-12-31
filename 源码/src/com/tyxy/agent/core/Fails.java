@@ -115,12 +115,27 @@ public final class Fails {
     }
 
     public static List<String> lines(int max) {
+        return lines("", max);
+    }
+
+    static boolean hit(String key, String only) {
+        if (only == null || only.length() == 0) {
+            return true;
+        }
+        return key.equals(only) || key.startsWith(only + ":");
+    }
+
+    public static List<String> lines(String only, int max) {
         List<String> out = new ArrayList<String>();
+        String w0 = only == null ? "" : only.trim();
         synchronized (Fails.class) {
             int lim = max <= 0 ? BY_MAX : max;
             for (Map.Entry<String, Integer> e : BY.entrySet()) {
                 if (out.size() >= lim) {
                     break;
+                }
+                if (!hit(e.getKey(), w0)) {
+                    continue;
                 }
                 String t = TAIL.get(e.getKey());
                 out.add(e.getKey() + " ×" + e.getValue() + (t == null || t.length() == 0 ? "" : "：" + t));
@@ -129,22 +144,47 @@ public final class Fails {
         return out;
     }
 
-    public static String text() {
-        int n = N.get();
-        if (n == 0) {
-            return "没有异常记录";
+    public static int kinds(String only) {
+        String w0 = only == null ? "" : only.trim();
+        int n = 0;
+        synchronized (Fails.class) {
+            for (String k : BY.keySet()) {
+                if (hit(k, w0)) {
+                    n++;
+                }
+            }
         }
+        return n;
+    }
+
+    public static String text() {
+        return text("", 8);
+    }
+
+    public static String text(String only, int max) {
+        String w0 = only == null ? "" : only.trim();
+        int n = w0.length() == 0 ? N.get() : count(w0);
+        if (n == 0) {
+            return w0.length() == 0 ? "没有异常记录" : "来源「" + w0 + "」没有异常记录";
+        }
+        int lim = max <= 0 ? 8 : max;
         StringBuilder b = new StringBuilder();
-        b.append(brief()).append('\n');
-        List<String> ls = lines(8);
+        if (w0.length() == 0) {
+            b.append(brief());
+        } else {
+            b.append("来源「").append(w0).append("」异常 ").append(n).append(" 次");
+        }
+        b.append('\n');
+        List<String> ls = lines(w0, lim);
         for (int i = 0; i < ls.size(); i++) {
             b.append("· ").append(ls.get(i));
             if (i + 1 < ls.size()) {
                 b.append('\n');
             }
         }
-        if (BY.size() > 8) {
-            b.append("\n还有 ").append(BY.size() - 8).append(" 类没列出");
+        int kinds = kinds(w0);
+        if (kinds > lim) {
+            b.append("\n还有 ").append(kinds - lim).append(" 类没列出");
         }
         return b.toString();
     }

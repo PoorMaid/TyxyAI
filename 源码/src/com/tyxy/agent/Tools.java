@@ -1295,11 +1295,15 @@ public class Tools {
                     com.tyxy.agent.core.Fails.clear();
                     return wrap("fails", "cleared", "兜住的异常记录清空了");
                 }
-                int n = com.tyxy.agent.core.Fails.count();
+                String only = attr(c.attrs, "only").trim();
+                int max = num(attr(c.attrs, "n"), 0);
+                int n = only.length() == 0 ? com.tyxy.agent.core.Fails.count()
+                        : com.tyxy.agent.core.Fails.count(only);
                 if (n == 0) {
-                    return wrap("fails", "none", "没有兜住的异常");
+                    return wrap("fails", "none", only.length() == 0 ? "没有兜住的异常"
+                            : "来源「" + only + "」没有兜住的异常");
                 }
-                return wrap("fails", "n=" + n, com.tyxy.agent.core.Fails.text());
+                return wrap("fails", "n=" + n, com.tyxy.agent.core.Fails.text(only, max));
             }
             if (c.name.equals("history")) {
                 String hd = attr(c.attrs, "do").trim().toLowerCase(java.util.Locale.US);
@@ -5590,8 +5594,14 @@ public class Tools {
             return "读本机运行日志：" + attr(c.attrs, "n") + " 行";
         }
         if (c.name.equals("fails")) {
-            return "1".equals(attr(c.attrs, "clear")) ? "清空兜住的异常记录"
-                    : "看兜住的异常（按来源分类，含最近一次原因）";
+            if ("1".equals(attr(c.attrs, "clear"))) {
+                return "清空兜住的异常记录";
+            }
+            String only = attr(c.attrs, "only").trim();
+            int max = num(attr(c.attrs, "n"), 0);
+            return "看兜住的异常（按来源分类，含最近一次原因）"
+                    + (only.length() > 0 ? "，只看来源 " + only : "")
+                    + (max > 0 ? "，最多 " + max + " 类" : "");
         }
         if (c.name.equals("history")) {
             String hd = attr(c.attrs, "do");

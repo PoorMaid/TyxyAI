@@ -251,7 +251,7 @@ public final class Busy {
                 final boolean cancelled = h.cancelled;
                 final String fFail = h.failMsg;
                 final String fMsg = h.last;
-                Pool.ui(new Runnable() {
+                final Runnable back = new Runnable() {
                     public void run() {
                         try {
                             if (hod[0] != null) {
@@ -281,7 +281,13 @@ public final class Busy {
                         } catch (Throwable t) {
                         }
                     }
-                });
+                };
+                try {
+                    Pool.ui(back);
+                } catch (Throwable t) {
+                    Fails.add("busy:back", t);
+                    release(a);
+                }
             }
         }, "busy");
         return h;

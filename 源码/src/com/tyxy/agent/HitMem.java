@@ -268,7 +268,7 @@ public class HitMem {
                 b.append('\n');
                 n++;
             }
-            b.append("这些别照原样硬点：先 <ui only=\"click\"/> 看它在不在、描述和编号变了没，"
+            b.append("这些别照原样硬点：先 <ui only=\"click\" fresh=\"1\"/> 看它在不在、描述和编号变了没，"
                     + "再用 <tap index=\"…\"/> 或 <tap x=\"…\" y=\"…\"/>，列表里滚走的用 <scrollto text=\"…\" tap=\"0\"/> 先确认位置。");
             return b.toString();
         } catch (Throwable t) {

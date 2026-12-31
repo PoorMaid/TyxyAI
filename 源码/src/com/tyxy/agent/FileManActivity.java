@@ -66,10 +66,19 @@ public class FileManActivity extends Activity {
     String deepKey = "";
     String deepFrom = "";
     final ArrayList<Item> deepResult = new ArrayList<Item>();
+    volatile int deepGen;
+    volatile int deepShown;
+    volatile long deepPushAt;
+    TextView deepHead;
+    volatile boolean deepRunning;
+    int deepMiss;
     final java.util.HashMap<String, TextView> ckViews = new java.util.HashMap<String, TextView>();
     volatile int renderGen;
     static final int ROW_STEP = 20;
     static final int ROW_MAX = 600;
+    static final int DEEP_MAX = 400;
+    static final int DEEP_DEPTH = 12;
+    static final long DEEP_GAP = 220L;
     volatile List<Item> lastItems;
     TextView pickTip;
 
@@ -976,7 +985,7 @@ public class FileManActivity extends Activity {
                 List<Item> items;
                 try {
                     items = collectAt(dir, true, hid, kk, filt);
-                    sortIn(items, mode);
+                    if (items != null) sortIn(items, mode);
                 } catch (Throwable t) {
                     items = new ArrayList<Item>();
                     com.tyxy.agent.core.Fails.add("fileman:list", t);
@@ -1010,8 +1019,10 @@ public class FileManActivity extends Activity {
     List<Item> collectAt(String dir, boolean byKey, boolean hid, String k0, String filt0) {
         File d = new File(dir);
         List<Item> items = new ArrayList<Item>();
-        File[] all = d.isDirectory() ? d.listFiles() : null;
-        if (all == null) return items;
+        File[] all = d.listFiles();
+        if (all == null) {
+            return d.isDirectory() ? null : items;
+        }
         String k = k0 == null ? "" : k0.toLowerCase(Locale.ROOT);
         String f0 = filt0 == null ? "" : filt0;
         for (File f : all) {
@@ -1087,6 +1098,23 @@ public class FileManActivity extends Activity {
             pickTip.setPadding(Style.dp(this, 16), Style.dp(this, 8), Style.dp(this, 16), 0);
             list.addView(pickTip, Style.lp(-1, -2, 0, 0, 0, 0));
         }
+        if (items == null) {
+            boolean denied = !Perm.allFiles(this);
+            String hint = denied ? "这个目录读不进来：还没授予全部存储权限，点此去授权"
+                    : "这个目录读不进来：系统不允许访问，换个目录试试";
+            TextView e = Style.label(this, hint, 13f, Style.SUB);
+            e.setPadding(Style.dp(this, 16), Style.dp(this, 24), Style.dp(this, 16), 0);
+            e.setSingleLine(false);
+            if (denied) {
+                e.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View x) {
+                        try { Perm.ask(FileManActivity.this); } catch (Throwable t) {}
+                    }
+                });
+            }
+            list.addView(e, Style.lp(-1, -2, 0, 0, 0, 0));
+            return;
+        }
         if (items.isEmpty()) {
             boolean denied = !Perm.allFiles(this);
             String hint = denied ? "未授予全部存储权限，目录与文件可能读不到，点此去授权" : "这里是空的";
@@ -1149,7 +1177,9 @@ public class FileManActivity extends Activity {
         list.removeAllViews();
         ckViews.clear();
         pickTip = null;
+        deepHead = null;
         TextView back = Style.label(this, "← 返回 " + deepFrom + "（共 " + deepResult.size() + " 项结果）", 12f, Style.ACC);
+        deepHead = back;
         back.setPadding(Style.dp(this, 16), Style.dp(this, 10), Style.dp(this, 16), Style.dp(this, 6));
         back.setOnClickListener(new View.OnClickListener() {
             public void onClick(View x) {
@@ -1163,15 +1193,25 @@ public class FileManActivity extends Activity {
         Style.press(back);
         list.addView(back, Style.lp(-1, -2, 0, 0, 0, 0));
         if (deepResult.isEmpty()) {
-            TextView e = Style.label(this, "没有找到名字包含「" + deepKey + "」的文件或目录", 13f, Style.SUB);
+            TextView e = Style.label(this, deepRunning ? "正在搜索「" + deepKey + "」…（找到就立刻显示）"
+                    : (deepMiss > 0 ? "没有找到名字包含「" + deepKey + "」的文件或目录（另有 " + deepMiss
+                            + " 个目录没有读取权限，已跳过）"
+                            : "没有找到名字包含「" + deepKey + "」的文件或目录"), 13f, Style.SUB);
             e.setPadding(Style.dp(this, 16), Style.dp(this, 20), Style.dp(this, 16), 0);
             e.setSingleLine(false);
             list.addView(e, Style.lp(-1, -2, 0, 0, 0, 0));
             return;
         }
-        for (int i = 0; i < deepResult.size(); i++) {
-            list.addView(row(deepResult.get(i), i), Style.lp(-1, -2, 0, 0, 0, Style.dp(this, 8)));
+        final int g = ++renderGen;
+        deepShown = 0;
+        int head = Math.min(deepResult.size(), ROW_MAX);
+        if (deepResult.size() > ROW_MAX) {
+            TextView tip = Style.label(this, "结果 " + deepResult.size() + " 项，先显示前 " + ROW_MAX
+                    + " 项，换更长的关键词能缩小范围", 11f, Style.SUB);
+            tip.setPadding(Style.dp(this, 16), Style.dp(this, 4), Style.dp(this, 16), 0);
+            list.addView(tip, Style.lp(-1, -2, 0, 0, 0, 0));
         }
+        renderRows(deepResult, head, 0, g);
     }
 
     View row(final Item it, int idx) {
@@ -1378,6 +1418,10 @@ public class FileManActivity extends Activity {
         if (which == 0) {
             List<Item> base = lastItems != null ? lastItems
                     : collectAt(cur, true, showHidden, key == null ? "" : key, pickFilter);
+            if (base == null) {
+                toast("这个目录现在读不进来，先授予存储权限或换个目录");
+                return;
+            }
             for (Item it : base) {
                 if (!it.dir) checked.add(it.f.getAbsolutePath());
             }
@@ -1782,29 +1826,78 @@ public class FileManActivity extends Activity {
         final String k = search == null ? "" : search.getText().toString().trim();
         if (k.length() == 0) { toast("先在上面输入要搜的名字，再点「搜下级」"); return; }
         final String base = cur;
+        deepKey = k;
+        deepFrom = base;
+        deepResult.clear();
+        deepMode = true;
+        final int dg = ++deepGen;
+        deepRunning = true;
+        deepMiss = 0;
+        renderDeep();
+        final ArrayList<Item> all = new ArrayList<Item>();
+        final int[] miss = new int[] {0};
         Busy.run(this, "在 " + new File(base).getName() + " 下搜索「" + k + "」…", new Busy.Job() {
             public void run(Busy.Handle h) {
-                ArrayList<Item> found = new ArrayList<Item>();
-                walk(new File(base), k.toLowerCase(Locale.ROOT), found, h, 0, 400);
-                deepResult.clear();
-                deepResult.addAll(found);
-                deepKey = k;
-                deepFrom = base;
-                deepMode = true;
-                String msg = found.size() >= 400 ? "结果已到上限 400 项，缩小目录或换个关键字" : "";
+                walk(new File(base), k.toLowerCase(Locale.ROOT), all, h, 0, DEEP_MAX, dg, miss);
+                String msg = all.size() >= DEEP_MAX ? "结果已到上限 " + DEEP_MAX + " 项，缩小目录或换个关键词" : "";
                 if (msg.length() > 0) h.note(msg);
             }
         }, new Runnable() {
             public void run() {
-                load();
+                try {
+                    deepRunning = false;
+                    deepResult.clear();
+                    deepResult.addAll(all);
+                    deepMiss = miss[0];
+                    int need = Math.min(deepResult.size(), ROW_MAX);
+                    String tail = miss[0] > 0 ? "，" + miss[0] + " 个目录没权限已跳过" : "";
+                    if (deepShown >= need && deepHead != null) {
+                        deepHead.setText("← 返回 " + deepFrom + "（共 " + deepResult.size() + " 项结果" + tail + "）");
+                    } else {
+                        renderDeep();
+                    }
+                    if (miss[0] > 0) toast("另有 " + miss[0] + " 个目录没有读取权限，已跳过");
+                } catch (Throwable t) {
+                    Fails.add("fileman:deepdone", t);
+                }
             }
         }, "停止");
     }
 
-    void walk(File d, String k, ArrayList<Item> out, Busy.Handle h, int depth, int cap) {
-        if (d == null || depth > 12 || out.size() >= cap || h.cancelled()) return;
+    void publishDeep(final int dg, final ArrayList<Item> found) {
+        long now = System.currentTimeMillis();
+        if (now - deepPushAt < DEEP_GAP) {
+            return;
+        }
+        deepPushAt = now;
+        final int n = Math.min(found.size(), ROW_MAX);
+        runOnUiThread(new Runnable() {
+            public void run() {
+                try {
+                    if (dg != deepGen || !deepMode || list == null || isFinishing()) return;
+                    if (deepHead != null) {
+                        deepHead.setText("← 返回 " + deepFrom + "（已找到 " + n + " 项，还在搜…）");
+                    }
+                    for (int i = deepShown; i < n; i++) {
+                        list.addView(row(found.get(i), i), Style.lp(-1, -2, 0, 0, 0, Style.dp(FileManActivity.this, 8)));
+                    }
+                    if (n > deepShown) {
+                        deepShown = n;
+                    }
+                } catch (Throwable t) {
+                    Fails.add("fileman:deep", t);
+                }
+            }
+        });
+    }
+
+    void walk(File d, String k, ArrayList<Item> out, Busy.Handle h, int depth, int cap, int dg, int[] miss) {
+        if (d == null || depth > DEEP_DEPTH || out.size() >= cap || h.cancelled()) return;
         File[] ch = d.listFiles();
-        if (ch == null) return;
+        if (ch == null) {
+            if (d.isDirectory()) miss[0]++;
+            return;
+        }
         for (int i = 0; i < ch.length; i++) {
             if (out.size() >= cap || h.cancelled()) return;
             File f = ch[i];
@@ -1815,9 +1908,10 @@ public class FileManActivity extends Activity {
             if (nm.toLowerCase(Locale.ROOT).contains(k)) {
                 if (isDir || pickFilter.length() == 0 || extOk(nm, pickFilter)) {
                     out.add(new Item(f, isDir));
+                    publishDeep(dg, out);
                 }
             }
-            if (isDir) walk(f, k, out, h, depth + 1, cap);
+            if (isDir) walk(f, k, out, h, depth + 1, cap, dg, miss);
         }
     }
 

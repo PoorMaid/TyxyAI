@@ -60,6 +60,8 @@ public class SelfTest {
             p27(r, c);
             p28(r, c);
             p29(r, c);
+            p30(r, c);
+            p31(r, c);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -1682,6 +1684,73 @@ public class SelfTest {
                 com.tyxy.agent.core.Health.a11yLine());
         ok(r, "分页硬顶仍生效", com.tyxy.agent.core.Page.HARD == 200, "");
         com.tyxy.agent.core.Health.setA11y(Screen.SVC != null);
+    }
+
+    static void p30(R r, Context c) {
+        ok(r, "没读到前台应用时给说法", com.tyxy.agent.core.Health.pkgLine().indexOf("还没读到") >= 0,
+                com.tyxy.agent.core.Health.pkgLine());
+        com.tyxy.agent.core.Health.setPkg("com.android.settings");
+        ok(r, "前台应用能显示", com.tyxy.agent.core.Health.pkgLine().indexOf("com.android.settings") >= 0,
+                com.tyxy.agent.core.Health.pkgLine());
+        com.tyxy.agent.core.Health.setPkg(null);
+        ok(r, "空值不炸并回落", com.tyxy.agent.core.Health.pkgLine().indexOf("还没读到") >= 0,
+                com.tyxy.agent.core.Health.pkgLine());
+        com.tyxy.agent.core.Health.setPkg("");
+        ok(r, "清空后仍是未读到", com.tyxy.agent.core.Health.pkgLine().indexOf("还没读到") >= 0, "");
+
+        ok(r, "字节零显示 B", "0 B".equals(com.tyxy.agent.core.Size.human(0L)),
+                com.tyxy.agent.core.Size.human(0L));
+        ok(r, "负数当零", "0 B".equals(com.tyxy.agent.core.Size.human(-5L)),
+                com.tyxy.agent.core.Size.human(-5L));
+        ok(r, "1023 还是 B", com.tyxy.agent.core.Size.human(1023L).endsWith(" B"),
+                com.tyxy.agent.core.Size.human(1023L));
+        ok(r, "1024 进 KB", com.tyxy.agent.core.Size.human(1024L).endsWith(" KB"),
+                com.tyxy.agent.core.Size.human(1024L));
+        ok(r, "一兆进 MB", com.tyxy.agent.core.Size.human(1048576L).endsWith(" MB"),
+                com.tyxy.agent.core.Size.human(1048576L));
+        ok(r, "一吉进 GB", com.tyxy.agent.core.Size.human(1073741824L).endsWith(" GB"),
+                com.tyxy.agent.core.Size.human(1073741824L));
+        ok(r, "自己人话同源", com.tyxy.agent.core.House.size(2048L).equals(com.tyxy.agent.core.Size.human(2048L)),
+                com.tyxy.agent.core.House.size(2048L));
+
+        com.tyxy.agent.core.Health.Snap sn = new com.tyxy.agent.core.Health.Snap();
+        sn.a11yText = "关";
+        ok(r, "快照自带无障碍文案", sn.run().indexOf("无障碍") >= 0, sn.run());
+        ok(r, "快照默认无前台不硬塞", sn.run().indexOf("前台 ") < 0, sn.run());
+        ok(r, "没统计时不谎报成功率", sn.touchRate == -1 && sn.run().indexOf("点击成") < 0, sn.run());
+
+        ok(r, "签名节点上限是正数", Screen.SIGN_NODES > 500, "" + Screen.SIGN_NODES);
+        ok(r, "网页滚动位哨兵值", Screen.NO_Y < 0, "" + Screen.NO_Y);
+    }
+
+    static void p31(R r, Context c) {
+        com.tyxy.agent.core.Fails.clear();
+        com.tyxy.agent.core.Fails.addText("unit:x:one", "甲");
+        com.tyxy.agent.core.Fails.addText("unit:x:two", "乙");
+        com.tyxy.agent.core.Fails.addText("unit:y", "丙");
+        ok(r, "来源过滤只算自己", com.tyxy.agent.core.Fails.count("unit:x") == 2,
+                "" + com.tyxy.agent.core.Fails.count("unit:x"));
+        ok(r, "来源类数只算命中", com.tyxy.agent.core.Fails.kinds("unit:x") == 2,
+                "" + com.tyxy.agent.core.Fails.kinds("unit:x"));
+        ok(r, "全量类数是三类", com.tyxy.agent.core.Fails.kinds("") == 3,
+                "" + com.tyxy.agent.core.Fails.kinds(""));
+        java.util.List<String> ls = com.tyxy.agent.core.Fails.lines("unit:x", 9);
+        ok(r, "明细按来源只留命中", ls.size() == 2, "" + ls.size());
+        boolean allx = true;
+        for (int i = 0; i < ls.size(); i++) {
+            if (!ls.get(i).startsWith("unit:x")) allx = false;
+        }
+        ok(r, "明细每行都是该来源", allx, "");
+        String t = com.tyxy.agent.core.Fails.text("unit:y", 3);
+        ok(r, "单来源正文不含别人", t.indexOf("unit:x") < 0, t);
+        ok(r, "单来源正文点出次数", t.indexOf("1 次") >= 0, t);
+        ok(r, "没这个来源给说法", com.tyxy.agent.core.Fails.text("unit:zz", 3).indexOf("没有异常记录") >= 0,
+                com.tyxy.agent.core.Fails.text("unit:zz", 3));
+        ok(r, "条数上限生效于过滤", com.tyxy.agent.core.Fails.lines("unit", 1).size() == 1, "");
+        ok(r, "空来源等于不过滤", com.tyxy.agent.core.Fails.lines(9).size() == 3,
+                "" + com.tyxy.agent.core.Fails.lines(9).size());
+        com.tyxy.agent.core.Fails.clear();
+        ok(r, "清空后来源也归零", com.tyxy.agent.core.Fails.kinds("unit") == 0, "");
     }
 
 }

@@ -479,7 +479,7 @@ public class Screen {
                 return 0L;
             }
             java.util.ArrayList<String> ts = new java.util.ArrayList<String>();
-            walkText(root, ts, 0);
+            walkText(root, ts, 0, new int[] {0});
             return com.tyxy.agent.core.Sig.of(ts);
         } catch (Throwable t) {
             return 0L;
@@ -519,10 +519,13 @@ public class Screen {
         }
     }
 
-    static void walkText(AccessibilityNodeInfo n, java.util.ArrayList<String> out, int depth) {
-        if (n == null || depth > 40 || out.size() > 400) {
+    public static final int SIGN_NODES = 1500;
+
+    static void walkText(AccessibilityNodeInfo n, java.util.ArrayList<String> out, int depth, int[] cnt) {
+        if (n == null || depth > 40 || out.size() > 400 || cnt[0] > SIGN_NODES) {
             return;
         }
+        cnt[0]++;
         try {
             CharSequence tx = n.getText();
             if (tx != null && tx.length() > 0) {
@@ -536,7 +539,7 @@ public class Screen {
             for (int i = 0; i < cn; i++) {
                 AccessibilityNodeInfo c = n.getChild(i);
                 if (c != null) {
-                    walkText(c, out, depth + 1);
+                    walkText(c, out, depth + 1, cnt);
                     try {
                         c.recycle();
                     } catch (Throwable t) {

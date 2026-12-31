@@ -22,6 +22,15 @@ public final class Health {
     public static final int TICK_WARN = 14;
     public static final int BUSY_TIP = 1;
     public static volatile boolean a11ySvc = false;
+    public static volatile String forePkg = "";
+
+    public static void setPkg(String pkg) {
+        forePkg = pkg == null ? "" : pkg;
+    }
+
+    public static String pkgLine() {
+        return forePkg.length() == 0 ? "前台应用：还没读到" : "前台应用：" + forePkg;
+    }
 
     public static void setA11y(boolean on) {
         a11ySvc = on;
@@ -81,9 +90,10 @@ public final class Health {
         public boolean a11yOn;
         public boolean a11ySvc;
         public String a11yText = "";
+        public String forePkg = "";
         public int touchOk;
         public int touchBad;
-        public int touchRate;
+        public int touchRate = -1;
         public String touchText = "";
         public int appsMode;
         public int appsCount;
@@ -137,6 +147,7 @@ public final class Health {
                     + "（在跑 " + tasksAlive + "）· 池活跃 " + poolActive
                     + " · 池峰值 " + poolPeak + " · 池满兜底 " + poolReject + " 次"
                     + (touchRate >= 0 ? (" · 点击成 " + touchRate + "%(" + (touchOk + touchBad) + ")") : "")
+                    + (forePkg.length() == 0 ? "" : (" · 前台 " + forePkg))
                     + (failCount > 0 ? (" · 兜住异常 " + failCount + " 次") : "");
         }
 
@@ -244,6 +255,7 @@ public final class Health {
             }
         }
         s.a11yText = !s.a11yOn ? "关" : (s.a11ySvc ? "开并已连上" : "系统开了但本应用服务没连上");
+        s.forePkg = forePkg;
         s.touchOk = touchOk;
         s.touchBad = touchBad;
         s.touchRate = touchRate();
