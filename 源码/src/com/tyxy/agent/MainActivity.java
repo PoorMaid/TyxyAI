@@ -22612,6 +22612,10 @@ public class MainActivity extends Activity {
         } catch (Throwable t) {
         }
         b.append("页面脚本版本：").append(verName()).append('\n');
+        int fn = com.tyxy.agent.core.Fails.count();
+        if (fn > 0) {
+            b.append("兜住异常：").append(com.tyxy.agent.core.Fails.text().replace('\n', ' ')).append('\n');
+        }
         return b.toString();
     }
 

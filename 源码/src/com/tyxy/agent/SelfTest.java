@@ -55,6 +55,7 @@ public class SelfTest {
             p22(r, c);
             p23(r, c);
             p24(r, c);
+            p25(r, c);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -1414,6 +1415,84 @@ public class SelfTest {
         }
         com.tyxy.agent.core.House.sweep(c);
         ok(r, "清理会带走旧预览缓存", !old.exists(), old.getAbsolutePath());
+    }
+
+
+    static void p25(R r, Context c) {
+        com.tyxy.agent.core.Fails.clear();
+        ok(r, "清空后归零", com.tyxy.agent.core.Fails.count() == 0, "");
+        ok(r, "空转摘要为空", com.tyxy.agent.core.Fails.brief().length() == 0, "");
+        com.tyxy.agent.core.Fails.add("unit:a", new IllegalStateException("坏\n了"));
+        ok(r, "异常计数", com.tyxy.agent.core.Fails.count() == 1, "");
+        ok(r, "按来源计数", com.tyxy.agent.core.Fails.count("unit:a") == 1, "");
+        ok(r, "异常类名进尾注", com.tyxy.agent.core.Fails.last().indexOf("IllegalStateException") >= 0,
+                com.tyxy.agent.core.Fails.last());
+        ok(r, "换行被压平", com.tyxy.agent.core.Fails.last().indexOf('\n') < 0,
+                com.tyxy.agent.core.Fails.last());
+        com.tyxy.agent.core.Fails.add("unit:b", new RuntimeException("坏了"));
+        ok(r, "前缀聚合计数", com.tyxy.agent.core.Fails.count("unit") == 2,
+                "" + com.tyxy.agent.core.Fails.count("unit"));
+        ok(r, "摘要含次数", com.tyxy.agent.core.Fails.brief().indexOf("2 次") >= 0,
+                com.tyxy.agent.core.Fails.brief());
+        ok(r, "明细按类一行", com.tyxy.agent.core.Fails.lines(10).size() == 2,
+                "" + com.tyxy.agent.core.Fails.lines(10).size());
+        ok(r, "明细上限生效", com.tyxy.agent.core.Fails.lines(1).size() == 1, "");
+        com.tyxy.agent.core.Fails.addText("unit:c", "");
+        ok(r, "空原因兜底", com.tyxy.agent.core.Fails.last().equals("没有原因"),
+                com.tyxy.agent.core.Fails.last());
+        for (int i = 0; i < 60; i++) {
+            com.tyxy.agent.core.Fails.add("bulk:" + i, new RuntimeException("x"));
+        }
+        ok(r, "分类数有上限", com.tyxy.agent.core.Fails.lines(999).size()
+                <= com.tyxy.agent.core.Fails.BY_MAX, "" + com.tyxy.agent.core.Fails.lines(999).size());
+        ok(r, "正文不为空", com.tyxy.agent.core.Fails.text().length() > 8, "");
+
+        final boolean[] ran = new boolean[1];
+        com.tyxy.agent.core.Tasks.later("selftest-late", 120L, new Runnable() {
+            public void run() {
+                ran[0] = true;
+            }
+        });
+        try {
+            Thread.sleep(400L);
+        } catch (Throwable x) {
+        }
+        ok(r, "later 到点执行", ran[0], "");
+
+        com.tyxy.agent.core.Tasks.every("selftest-every", 60000L, new Runnable() {
+            public void run() {
+            }
+        });
+        try {
+            Thread.sleep(120L);
+        } catch (Throwable x) {
+        }
+        boolean was = com.tyxy.agent.core.Tasks.busy("selftest-every");
+        com.tyxy.agent.core.Tasks.stop("selftest-every");
+        long t0 = System.currentTimeMillis();
+        while (com.tyxy.agent.core.Tasks.busy("selftest-every") && System.currentTimeMillis() - t0 < 400L) {
+            try {
+                Thread.sleep(10L);
+            } catch (Throwable x) {
+            }
+        }
+        long cost = System.currentTimeMillis() - t0;
+        ok(r, "长等待任务在跑", was, "");
+        ok(r, "停任务能立刻唤醒", !com.tyxy.agent.core.Tasks.busy("selftest-every") && cost < 240L,
+                cost + "ms");
+
+        if (c == null) {
+            return;
+        }
+        com.tyxy.agent.core.Health.Snap sn = com.tyxy.agent.core.Health.collect(c);
+        ok(r, "体检透传异常数", sn != null && sn.failCount >= 3, sn == null ? "" : "" + sn.failCount);
+        ok(r, "体检摘要含兜底", sn == null || com.tyxy.agent.core.Health.line(sn).indexOf("兜住异常") >= 0,
+                sn == null ? "" : com.tyxy.agent.core.Health.line(sn));
+        ok(r, "体检区分在跑与登记", sn == null || sn.tasksAlive <= sn.tasks,
+                sn == null ? "" : (sn.tasksAlive + "/" + sn.tasks));
+        ok(r, "体检在跑数不虚报", sn == null || sn.tasksAlive >= 0, "");
+        ok(r, "异常明细最多两条", sn == null || sn.failBy == null
+                || sn.failBy.split("；").length <= 2, sn == null ? "" : sn.failBy);
     }
 
 }

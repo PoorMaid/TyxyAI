@@ -119,7 +119,7 @@ public class Tools {
             "sysinfo", "find", "vol", "sleep", "wake", "appinfo", "intent", "http", "zip", "unzip", "shrink",
             "say", "shutup", "rm", "rmdir", "mkdir", "cp", "mv", "grep", "replace", "alarm", "cap",
             "torch", "notify", "settings", "regen", "copy", "cron", "loc", "ask", "dismiss", "env", "plan", "bak",
-            "mcp", "stop", "self", "cfg", "quick", "priv", "steps", "history", "task", "ctx", "battery", "net", "scrollto", "log", "hitmem", "pm", "act", "hash", "calc", "time", "du", "mem", "img", "dl", "diff", "count", "csv", "b64", "regex", "json", "sort", "webtext", "units", "rand", "hashdir", "md", "view", "share", "rec", "pdf", "stats", "flow", "rate", "draft", "manual", "setting", "web", "panel", "doctor", "serve", "api", "site", "page", "run", "wf", "replay", "resend", "box", "crew", "art", "script", "ext", "digest", "gh", "term", "toolchain", "flowgraph", "webapp", "mail", "sms"};
+            "mcp", "stop", "self", "cfg", "quick", "priv", "steps", "history", "task", "ctx", "battery", "net", "scrollto", "log", "fails", "hitmem", "pm", "act", "hash", "calc", "time", "du", "mem", "img", "dl", "diff", "count", "csv", "b64", "regex", "json", "sort", "webtext", "units", "rand", "hashdir", "md", "view", "share", "rec", "pdf", "stats", "flow", "rate", "draft", "manual", "setting", "web", "panel", "doctor", "serve", "api", "site", "page", "run", "wf", "replay", "resend", "box", "crew", "art", "script", "ext", "digest", "gh", "term", "toolchain", "flowgraph", "webapp", "mail", "sms"};
 
     static final Pattern TAGISH = buildTagish();
 
@@ -1222,6 +1222,17 @@ public class Tools {
                     return wrap("log", "none", "还没有界面");
                 }
                 return wrap("log", "n=" + ln, Agent.UI.logTail(ln));
+            }
+            if (c.name.equals("fails")) {
+                if ("1".equals(attr(c.attrs, "clear"))) {
+                    com.tyxy.agent.core.Fails.clear();
+                    return wrap("fails", "cleared", "兜住的异常记录清空了");
+                }
+                int n = com.tyxy.agent.core.Fails.count();
+                if (n == 0) {
+                    return wrap("fails", "none", "没有兜住的异常");
+                }
+                return wrap("fails", "n=" + n, com.tyxy.agent.core.Fails.text());
             }
             if (c.name.equals("history")) {
                 String hd = attr(c.attrs, "do").trim().toLowerCase(java.util.Locale.US);
@@ -5429,6 +5440,10 @@ public class Tools {
         if (c.name.equals("log")) {
             return "读本机运行日志：" + attr(c.attrs, "n") + " 行";
         }
+        if (c.name.equals("fails")) {
+            return "1".equals(attr(c.attrs, "clear")) ? "清空兜住的异常记录"
+                    : "看兜住的异常（按来源分类，含最近一次原因）";
+        }
         if (c.name.equals("history")) {
             String hd = attr(c.attrs, "do");
             if (hd.length() > 0) {
@@ -5796,7 +5811,7 @@ public class Tools {
             return "自己叫停自动化：<stop/>，可带 why=\"原因\"";
         }
         if (c.name.equals("self")) {
-            return "看本软件自己的状态：版本、权限、代理、页面、MCP、快捷指令";
+            return "看本软件自己的状态：版本、权限、代理、页面、MCP、快捷指令、兜住的异常";
         }
         if (c.name.equals("cfg")) {
             return "读/改本软件配置：<cfg/> 看全部，<cfg key=\"delayMin\" value=\"900\"/> 改一项";

@@ -48,8 +48,6 @@ public final class Pool {
     static final AtomicInteger REJECT = new AtomicInteger();
     static volatile String rejectLast = "";
     static final AtomicInteger FAIL = new AtomicInteger();
-    static volatile String failLast = "";
-    static volatile long failAt = 0L;
 
     static final class Spill implements java.util.concurrent.RejectedExecutionHandler {
         public void rejectedExecution(Runnable r, ThreadPoolExecutor p) {
@@ -122,9 +120,7 @@ public final class Pool {
                     }
                 } catch (Throwable t) {
                     FAIL.incrementAndGet();
-                    failAt = System.currentTimeMillis();
-                    String m = t.getMessage();
-                    failLast = nm + " · " + t.getClass().getSimpleName() + (m == null ? "" : " " + m);
+                    Fails.add("pool:" + nm, t);
                 } finally {
                     LIVE.remove(Long.valueOf(id));
                 }
@@ -152,7 +148,7 @@ public final class Pool {
             t.start();
         } catch (Throwable x) {
             FAIL.incrementAndGet();
-            failLast = nm + " · 起不了线程";
+            Fails.addText("pool:" + nm, "起不了线程 " + x.getClass().getSimpleName());
         }
         return t;
     }
@@ -162,7 +158,7 @@ public final class Pool {
     }
 
     public static String failLast() {
-        return failLast;
+        return Fails.count("pool") == 0 ? "" : Fails.last();
     }
 
     public static void ui(final Runnable body) {
@@ -223,11 +219,19 @@ public final class Pool {
             b.append("\n池满兜底 ").append(REJECT.get()).append(" 次（最近 ").append(rejectLast).append("）");
         }
         if (FAIL.get() > 0) {
-            b.append("\n任务异常 ").append(FAIL.get()).append(" 次（最近 ").append(failLast).append("）");
+            b.append("\n任务异常 ").append(FAIL.get()).append(" 次（最近 ").append(Fails.last()).append("）");
         }
+        int shown = 0;
         for (Map.Entry<Long, T> en : LIVE.entrySet()) {
+            if (shown >= 20) {
+                break;
+            }
             T e = en.getValue();
             b.append("\n· ").append(e.name).append("　").append((now - e.at) / 1000L).append("s　").append(e.task);
+            shown++;
+        }
+        if (LIVE.size() > shown) {
+            b.append("\n…还有 ").append(LIVE.size() - shown).append(" 个没列出");
         }
         return b.toString();
     }

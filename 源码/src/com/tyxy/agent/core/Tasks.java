@@ -34,7 +34,31 @@ public final class Tasks {
         volatile boolean stop;
 
         void halt() {
-            stop = true;
+            synchronized (this) {
+                stop = true;
+                try {
+                    notifyAll();
+                } catch (Throwable t) {
+                }
+            }
+        }
+
+        boolean await(long ms) {
+            long end = System.currentTimeMillis() + (ms <= 0L ? 0L : ms);
+            synchronized (this) {
+                while (!stop) {
+                    long left = end - System.currentTimeMillis();
+                    if (left <= 0L) {
+                        return true;
+                    }
+                    try {
+                        wait(left);
+                    } catch (Throwable t) {
+                        return !stop;
+                    }
+                }
+                return false;
+            }
         }
     }
 
@@ -61,6 +85,18 @@ public final class Tasks {
                 NAMES.remove(0);
             }
         }
+    }
+
+    public static int alive() {
+        int n = 0;
+        synchronized (Tasks.class) {
+            for (Job j : LIVE.values()) {
+                if (j != null && j.thread != null && j.thread.isAlive()) {
+                    n++;
+                }
+            }
+        }
+        return n;
     }
 
     public static int namesSize() {
@@ -119,7 +155,7 @@ public final class Tasks {
         }
         old.flag.halt();
         try {
-            old.thread.join(400L);
+            old.thread.join(80L);
         } catch (Throwable t) {
         }
     }
@@ -132,6 +168,7 @@ public final class Tasks {
                 try {
                     body.run();
                 } catch (Throwable e) {
+                    Fails.add("task:" + name, e);
                     say("后台任务 " + name + " 出错：" + e);
                 } finally {
                     Job cur = jobOf(name);
@@ -174,13 +211,7 @@ public final class Tasks {
         final Flag f = new Flag();
         return spawn(name, f, new Runnable() {
             public void run() {
-                long left = ms;
-                while (left > 0 && !f.stop) {
-                    long step = left > 300L ? 300L : left;
-                    sleep(step);
-                    left -= step;
-                }
-                if (f.stop) {
+                if (!f.await(ms)) {
                     return;
                 }
                 body.run();
@@ -193,24 +224,17 @@ public final class Tasks {
         return spawn(name, f, new Runnable() {
             public void run() {
                 while (!f.stop) {
-                    sleep(ms);
-                    if (f.stop) {
+                    if (!f.await(ms)) {
                         return;
                     }
                     try {
                         body.run();
                     } catch (Throwable e) {
+                        Fails.add("task:" + name, e);
                     }
                 }
             }
         });
-    }
-
-    static void sleep(long ms) {
-        try {
-            Thread.sleep(ms);
-        } catch (Throwable t) {
-        }
     }
 
     public static String memory() {
@@ -261,6 +285,9 @@ public final class Tasks {
             b.append("登记过的任务名：").append(NAMES.size()).append(" 个\n");
         }
         b.append("JVM 线程数：").append(Thread.activeCount()).append("\n");
+        if (Fails.count() > 0) {
+            b.append(Fails.brief()).append("\n");
+        }
         b.append(Tasks.memory());
         return b.toString();
     }

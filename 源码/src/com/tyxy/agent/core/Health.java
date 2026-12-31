@@ -39,11 +39,16 @@ public final class Health {
         public int cacheCount;
         public int threads;
         public int tasks;
+        public int tasksAlive;
         public int poolActive;
         public int poolPeak;
         public int poolReject;
         public int poolFail;
         public String poolFailLast = "";
+        public int failCount;
+        public int tickFail;
+        public int taskFail;
+        public String failBy = "";
         public int ticks;
         public boolean tickPaused;
         public int busy;
@@ -89,9 +94,9 @@ public final class Health {
         }
 
         public String run() {
-            return "线程 " + threads + " · 常驻任务 " + tasks + " · 池活跃 " + poolActive
+            return "线程 " + threads + " · 常驻任务 " + tasks + "（在跑 " + tasksAlive + "）· 池活跃 " + poolActive
                     + " · 池峰值 " + poolPeak + " · 池满兜底 " + poolReject + " 次"
-                    + (poolFail > 0 ? (" · 任务异常 " + poolFail + " 次") : "");
+                    + (failCount > 0 ? (" · 兜住异常 " + failCount + " 次") : "");
         }
 
         public String timers() {
@@ -152,6 +157,7 @@ public final class Health {
         s.threads = Thread.activeCount();
         try {
             s.tasks = Tasks.namesSize();
+            s.tasksAlive = Tasks.alive();
         } catch (Throwable t) {
         }
         try {
@@ -160,6 +166,18 @@ public final class Health {
             s.poolReject = Pool.rejects();
             s.poolFail = Pool.fails();
             s.poolFailLast = Pool.failLast();
+            s.failCount = Fails.count();
+            s.tickFail = Fails.count("tick");
+            s.taskFail = Fails.count("task");
+            java.util.List<String> fl = Fails.lines(2);
+            StringBuilder fb = new StringBuilder();
+            for (int i = 0; i < fl.size(); i++) {
+                if (fb.length() > 0) {
+                    fb.append("；");
+                }
+                fb.append(fl.get(i));
+            }
+            s.failBy = fb.toString();
         } catch (Throwable t) {
         }
         try {
@@ -252,9 +270,26 @@ public final class Health {
             s.warns.add("残留 " + s.partCount + " 个 .part 临时包（" + Size.human(s.partBytes)
                     + "），是打包或诊断包被中断留下的；设置·数据与清理里点存储清理可一并清掉，启动时也会自动清 30 分钟前的");
         }
-        if (s.poolFail > 0) {
-            s.warns.add("有 " + s.poolFail + " 个后台任务抛了异常被兜住（最近：" + (s.poolFailLast == null || s.poolFailLast.length() == 0 ? "未知" : s.poolFailLast)
-                    + "）；功能可能只做了一半，日志里能看到上下文");
+        if (s.failCount > 0) {
+            StringBuilder fb = new StringBuilder();
+            fb.append("兜住了 ").append(s.failCount).append(" 次异常");
+            if (s.poolFail > 0) {
+                fb.append("（后台线程 ").append(s.poolFail);
+            } else {
+                fb.append("（");
+            }
+            if (s.tickFail > 0) {
+                fb.append("、界面定时器 ").append(s.tickFail);
+            }
+            if (s.taskFail > 0) {
+                fb.append("、常驻任务 ").append(s.taskFail);
+            }
+            fb.append("）");
+            if (s.failBy != null && s.failBy.length() > 0) {
+                fb.append("，最近：").append(s.failBy);
+            }
+            fb.append("；功能可能只做了一半，可用 ‹fails/› 看按来源归好的明细，日志里也有上下文");
+            s.warns.add(fb.toString());
         }
         if (s.poolReject > 0) {
             s.warns.add("线程池满过 " + s.poolReject + " 次，重活被兜底线程接走了（结果正确，但会更慢）");
@@ -273,8 +308,8 @@ public final class Health {
         if (s.threads >= THREAD_WARN) {
             s.warns.add("线程数 " + s.threads + " 偏多，长时间用容易涨内存");
         }
-        if (s.tasks >= TASK_WARN) {
-            s.tips.add("常驻任务 " + s.tasks + " 个，任务页里停掉不用的会轻一点");
+        if (s.tasksAlive >= TASK_WARN) {
+            s.tips.add("常驻任务有 " + s.tasksAlive + " 个正在跑（登记 " + s.tasks + " 个），任务页里停掉不用的会轻一点");
         }
         if (s.ticks >= TICK_WARN) {
             s.tips.add("界面定时器 " + s.ticks + " 个，超过 " + TICK_WARN + " 个就该看看有没有重复挂的");
@@ -297,7 +332,7 @@ public final class Health {
         return "运行体检 " + s.tag() + " · 内存 " + s.heapPct() + "% · 数据区剩 "
                 + (s.dataTotal > 0L ? Size.human(s.dataFree) : "?") + " · 定时器 " + s.ticks
                 + " · 池兜底 " + s.poolReject + " 次"
-                + (s.poolFail > 0 ? (" · 任务异常 " + s.poolFail + " 次") : "");
+                + (s.failCount > 0 ? (" · 兜住异常 " + s.failCount + " 次") : "");
     }
 
     public static String text(Snap s) {
@@ -314,6 +349,22 @@ public final class Health {
         b.append("界面定时器：").append(s.timers()).append('\n');
         b.append("阻塞任务：").append(s.busy).append(" 个\n");
         b.append("临时残留：").append(s.partCount).append(" 项 / ").append(Size.human(s.partBytes)).append('\n');
+        if (s.failCount > 0) {
+            b.append("兜住异常：").append(s.failCount).append(" 次");
+            if (s.poolFail > 0) {
+                b.append(" · 后台 ").append(s.poolFail);
+            }
+            if (s.tickFail > 0) {
+                b.append(" · 定时器 ").append(s.tickFail);
+            }
+            if (s.taskFail > 0) {
+                b.append(" · 任务 ").append(s.taskFail);
+            }
+            b.append('\n');
+            if (s.failBy != null && s.failBy.length() > 0) {
+                b.append("最近：").append(s.failBy).append('\n');
+            }
+        }
         b.append("时间：").append(stamp(s.at)).append('\n');
         if (!s.warns.isEmpty()) {
             b.append("\n要处理：\n");

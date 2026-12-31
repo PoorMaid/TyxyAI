@@ -15,6 +15,7 @@ public final class Tick {
         long at = 0L;
         long runs = 0L;
         boolean dead;
+        long fails;
         Runnable body;
         Runnable tick;
     }
@@ -51,6 +52,10 @@ public final class Tick {
                     try {
                         r.body.run();
                     } catch (Throwable t) {
+                        synchronized (Tick.class) {
+                            r.fails++;
+                        }
+                        Fails.add("tick:" + r.key, t);
                     }
                 }
                 synchronized (Tick.class) {
@@ -99,6 +104,7 @@ public final class Tick {
                 try {
                     body.run();
                 } catch (Throwable t) {
+                    Fails.add("tick:" + key, t);
                 }
             }
         };
@@ -187,10 +193,21 @@ public final class Tick {
         if (paused) {
             b.append("（已挂起）");
         }
+        int shown = 0;
         for (Map.Entry<String, R> en : LIVE.entrySet()) {
+            if (shown >= 20) {
+                break;
+            }
+            shown++;
             R r = en.getValue();
             b.append("\n· ").append(r.key).append("　每 ").append(r.ms).append("ms　跑了 ").append(r.runs)
                     .append(" 次　上次 ").append((now - r.at) / 1000L).append(" 秒前");
+            if (r.fails > 0L) {
+                b.append("　抛过 ").append(r.fails).append(" 次异常");
+            }
+        }
+        if (LIVE.size() > shown) {
+            b.append("\n…还有 ").append(LIVE.size() - shown).append(" 个没列出");
         }
         return b.toString();
     }
