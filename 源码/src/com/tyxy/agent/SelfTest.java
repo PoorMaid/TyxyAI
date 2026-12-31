@@ -57,6 +57,7 @@ public class SelfTest {
             p24(r, c);
             p25(r, c);
             p26(r, c);
+            p27(r, c);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -1560,6 +1561,44 @@ public class SelfTest {
         ok(r, "查假包不误报已装", fake != com.tyxy.agent.Priv.HAS, "" + fake);
         ok(r, "受限时查询给不确定", !com.tyxy.agent.core.Apps.limited(c)
                 || fake == com.tyxy.agent.Priv.MAYBE, "" + fake);
+    }
+
+    static void p27(R r, Context c) {
+        ok(r, "归一化去空白", "发送".equals(com.tyxy.agent.core.Find.norm(" 发 送 ")),
+                com.tyxy.agent.core.Find.norm(" 发 送 "));
+        ok(r, "全角转半角并小写", "abc123".equals(com.tyxy.agent.core.Find.norm("ＡＢＣ１２３")),
+                com.tyxy.agent.core.Find.norm("ＡＢＣ１２３"));
+        ok(r, "完全相同是第一级",
+                com.tyxy.agent.core.Find.level("发送", "发送") == com.tyxy.agent.core.Find.EXACT, "");
+        ok(r, "包含是第二级",
+                com.tyxy.agent.core.Find.level("发送", "立即发送") == com.tyxy.agent.core.Find.CONTAINS, "");
+        ok(r, "忽略标点后包含是第三级",
+                com.tyxy.agent.core.Find.level("发送", "发.送") == com.tyxy.agent.core.Find.LOOSE, "");
+        ok(r, "全不相干判不中",
+                com.tyxy.agent.core.Find.level("zzz", "发送") == com.tyxy.agent.core.Find.NONE, "");
+        ok(r, "级名成串", "exact".equals(com.tyxy.agent.core.Find.way(com.tyxy.agent.core.Find.EXACT))
+                && "none".equals(com.tyxy.agent.core.Find.way(com.tyxy.agent.core.Find.NONE)), "");
+        ok(r, "相似度满分为 100", com.tyxy.agent.core.Find.sim("确定", "确定") == 100, "");
+        ok(r, "相似度对无关词偏低", com.tyxy.agent.core.Find.sim("abc", "确定") < 40,
+                "" + com.tyxy.agent.core.Find.sim("abc", "确定"));
+        String[] pool = new String[]{"取消", "发送中", "确定", "立即发送"};
+        java.util.ArrayList<String> top = com.tyxy.agent.core.Find.top(pool, "发送", 2);
+        ok(r, "近似候选有排序结果", top.size() >= 1, "" + top.size());
+        ok(r, "近似候选首选最相近", top.size() > 0 && top.get(0).indexOf("发送") >= 0,
+                top.size() == 0 ? "空" : top.get(0));
+        ok(r, "近似候选受数量限制", com.tyxy.agent.core.Find.top(pool, "确定", 1).size() <= 1, "");
+        ok(r, "候选为空也给说法", com.tyxy.agent.core.Find.hint(new java.util.ArrayList<String>(), "x")
+                .indexOf("没有相近") >= 0, "");
+        ok(r, "候选非空给抄法", com.tyxy.agent.core.Find.hint(top, "发送").indexOf("照抄") >= 0, "");
+        ok(r, "去空白后同一", com.tyxy.agent.core.Find.same("确定", " 确定 "), "");
+        ok(r, "只留字母数字", "helloworld".equals(com.tyxy.agent.core.Find.core("Hello, World!")),
+                com.tyxy.agent.core.Find.core("Hello, World!"));
+        ok(r, "内核自述成句", com.tyxy.agent.core.Find.text().indexOf("匹配") >= 0, "");
+        ok(r, "空目标不误中", com.tyxy.agent.core.Find.level("", "发送") == com.tyxy.agent.core.Find.NONE, "");
+        ok(r, "空候选不越界", com.tyxy.agent.core.Find.top(new String[0], "发送", 3).size() == 0, "");
+        ok(r, "全角照样能中",
+                com.tyxy.agent.core.Find.level("确定", "确定（推荐）") == com.tyxy.agent.core.Find.CONTAINS, "");
+        ok(r, "相似度有上限", com.tyxy.agent.core.Find.sim("发送", "发送") <= 100, "");
     }
 
 }

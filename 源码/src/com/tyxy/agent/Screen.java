@@ -220,6 +220,132 @@ public class Screen {
         return SVC != null && android.os.Build.VERSION.SDK_INT >= 24;
     }
 
+    static AccessibilityNodeInfo descHit(AccessibilityNodeInfo root, String want, boolean exact, int[] counted) {
+        if (root == null || want == null || want.trim().length() == 0) {
+            return null;
+        }
+        ArrayList<AccessibilityNodeInfo> keep = new ArrayList<AccessibilityNodeInfo>();
+        ArrayList<AccessibilityNodeInfo> stack = new ArrayList<AccessibilityNodeInfo>();
+        stack.add(root);
+        int seen = 0;
+        AccessibilityNodeInfo found = null;
+        while (stack.size() > 0 && seen < 1200) {
+            AccessibilityNodeInfo n = stack.remove(stack.size() - 1);
+            seen++;
+            String ds = "";
+            String tx = "";
+            try {
+                CharSequence d = n.getContentDescription();
+                ds = d == null ? "" : d.toString();
+                CharSequence t = n.getText();
+                tx = t == null ? "" : t.toString();
+            } catch (Throwable t) {
+            }
+            int lv = com.tyxy.agent.core.Find.level(want, ds);
+            int lv2 = com.tyxy.agent.core.Find.level(want, tx);
+            if (lv2 > lv) {
+                lv = lv2;
+            }
+            boolean good = lv != com.tyxy.agent.core.Find.NONE && (!exact || lv == com.tyxy.agent.core.Find.EXACT);
+            if (good) {
+                AccessibilityNodeInfo c = n;
+                for (int d = 0; d < 6 && c != null; d++) {
+                    if (c.isClickable()) {
+                        found = c;
+                        break;
+                    }
+                    c = c.getParent();
+                }
+                if (found == null) {
+                    found = n;
+                }
+                keep.add(n);
+                break;
+            }
+            int k = 0;
+            try {
+                k = n.getChildCount();
+            } catch (Throwable t) {
+                k = 0;
+            }
+            for (int i = 0; i < k; i++) {
+                try {
+                    AccessibilityNodeInfo c = n.getChild(i);
+                    if (c != null) {
+                        stack.add(c);
+                        keep.add(c);
+                    }
+                } catch (Throwable t) {
+                }
+            }
+        }
+        if (counted != null && counted.length > 0) {
+            counted[0] = seen;
+        }
+        if (found == null) {
+            for (int i = 0; i < keep.size(); i++) {
+                try {
+                    keep.get(i).recycle();
+                } catch (Throwable t) {
+                }
+            }
+        }
+        return found;
+    }
+
+    public static String clickDesc(String desc, boolean exact) {
+        AgentService s = SVC;
+        if (s == null) {
+            return "无障碍没开，按描述点需要无障碍；可以先 <ocr/> 拿坐标再 <tap/>";
+        }
+        if (desc == null || desc.trim().length() == 0) {
+            return "要指定 desc";
+        }
+        AccessibilityNodeInfo root = null;
+        try {
+            root = s.getRootInActiveWindow();
+            if (root == null) {
+                return "拿不到当前窗口";
+            }
+            int[] cnt = new int[]{0};
+            AccessibilityNodeInfo hit = descHit(root, desc, exact, cnt);
+            if (hit == null) {
+                return "屏幕上没找到描述或文字为「" + desc + "」的控件（扫了 " + cnt[0] + " 个节点）";
+            }
+            Rect r = new Rect();
+            hit.getBoundsInScreen(r);
+            String label = "";
+            try {
+                CharSequence ds = hit.getContentDescription();
+                label = ds == null ? "" : ds.toString();
+            } catch (Throwable t) {
+            }
+            if (label.length() == 0) {
+                try {
+                    CharSequence tx = hit.getText();
+                    label = tx == null ? "" : tx.toString();
+                } catch (Throwable t) {
+                }
+            }
+            boolean ok = hit.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            if (!ok) {
+                String t2 = tap(r.centerX(), r.centerY());
+                return "节点不支持点击，已改按坐标点：" + t2 + "（" + label + " @" + r.centerX() + "," + r.centerY() + "）";
+            }
+            return "已按描述点「" + (label.length() > 40 ? label.substring(0, 40) + "…" : label) + "」 @"
+                    + r.centerX() + "," + r.centerY();
+        } catch (Throwable t) {
+            return "按描述点击失败：" + t;
+        } finally {
+            try {
+                if (root != null) {
+                    root.recycle();
+                }
+            } catch (Throwable t) {
+            }
+        }
+    }
+
     static int[] wh() {
         int w = 0;
         int h = 0;

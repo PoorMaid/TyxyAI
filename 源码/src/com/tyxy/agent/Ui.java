@@ -10,6 +10,7 @@ public class Ui {
     public static class El {
         public int index;
         public String text = "";
+        public String desc = "";
         public String type = "";
         public String id = "";
         public Rect rect = new Rect();
@@ -90,7 +91,7 @@ public class Ui {
         for (int i = 0; i < all.size(); i++) {
             El e = all.get(i);
             if (k.length() == 0 || e.text.toLowerCase(java.util.Locale.US).contains(k) || e.id.toLowerCase(java.util.Locale.US).contains(k)
-                    || e.type.toLowerCase(java.util.Locale.US).contains(k)) {
+                    || e.type.toLowerCase(java.util.Locale.US).contains(k) || (e.desc != null && e.desc.toLowerCase(java.util.Locale.US).contains(k))) {
                 els.add(e);
             }
         }
@@ -111,6 +112,8 @@ public class Ui {
         final String pkgName = pkg();
         b.append("包名：").append(pkgName).append(k.length() == 0 ? "" : " · 含『" + kw + "』").append(" · 可操作元素 ").append(els.size()).append(" 个\n");
         int n = 0;
+        int[] scr = Screen.wh();
+        int scrH = scr.length > 1 ? scr[1] : 0;
         for (int i = 0; i < els.size() && b.length() < 2700 && n < 90; i++) {
             El e = els.get(i);
             b.append('[').append(e.index).append("] ");
@@ -118,6 +121,10 @@ public class Ui {
             b.append(t.length() == 0 ? "(" + e.type + ")" : t);
             if (e.id.length() > 0) {
                 b.append(" #").append(e.id);
+            }
+            if (e.desc != null && e.desc.length() > 0 && !e.desc.equals(e.text)) {
+                String dsc = e.desc.length() > 24 ? e.desc.substring(0, 24) + "…" : e.desc;
+                b.append(" desc=").append(dsc);
             }
             b.append(e.clickable ? " 可点" : "");
             if (e.text.length() > 0) {
@@ -132,6 +139,9 @@ public class Ui {
                 b.append(HitMem.note(Agent.UI, pkgName, e.text.length() > 0 ? e.text : e.id));
             }
             b.append(' ').append(e.rect.left).append(',').append(e.rect.top).append('-').append(e.rect.right).append(',').append(e.rect.bottom);
+            if (scrH > 0 && (e.rect.bottom <= 0 || e.rect.top >= scrH || e.rect.bottom > scrH)) {
+                b.append(" 在屏外");
+            }
             b.append('\n');
             n++;
         }
@@ -163,8 +173,10 @@ public class Ui {
         for (int i = 0; i < els.size(); i++) {
             El e = els.get(i);
             String t = e.text.toLowerCase(java.util.Locale.US);
-            boolean m = t.contains(k);
-            if (m && e.clickable && t.equals(k)) {
+            String ds = e.desc == null ? "" : e.desc.toLowerCase(java.util.Locale.US);
+            boolean m = t.contains(k) || ds.contains(k);
+            boolean eq = t.equals(k) || ds.equals(k);
+            if (m && e.clickable && eq) {
                 exact = e;
                 break;
             }
@@ -183,6 +195,28 @@ public class Ui {
             return clickIndex(hit.index);
         }
         return clickParent(hit);
+    }
+
+    public static String nearHint(String kw) {
+        ArrayList<El> els = collect();
+        if (els == null) {
+            return "无障碍没开、读不到元素：先开无障碍，再用 <ocr/> 或 <shot/> 看画面按坐标点。";
+        }
+        ArrayList<String> cand = new ArrayList<String>();
+        for (int i = 0; i < els.size(); i++) {
+            El e = els.get(i);
+            if (e.text != null && e.text.trim().length() > 0) {
+                cand.add(e.text.trim());
+            }
+            if (e.desc != null && e.desc.trim().length() > 0 && !e.desc.equals(e.text)) {
+                cand.add(e.desc.trim());
+            }
+        }
+        String[] arr = new String[cand.size()];
+        for (int i = 0; i < cand.size(); i++) {
+            arr[i] = cand.get(i);
+        }
+        return com.tyxy.agent.core.Find.hint(com.tyxy.agent.core.Find.top(arr, kw, 0), kw);
     }
 
     static String clickParent(El e) {
@@ -267,7 +301,8 @@ public class Ui {
         for (int i = 0; i < els.size(); i++) {
             El e = els.get(i);
             String t = e.text.toLowerCase(java.util.Locale.US);
-            boolean m = exact ? t.equals(k) : t.contains(k);
+            String ds = e.desc == null ? "" : e.desc.toLowerCase(java.util.Locale.US);
+            boolean m = exact ? (t.equals(k) || ds.equals(k)) : (t.contains(k) || ds.contains(k));
             if (!m) {
                 continue;
             }
@@ -340,17 +375,36 @@ public class Ui {
         }
     }
 
+    static String textOf(AccessibilityNodeInfo n) {
+        try {
+            CharSequence tx = n.getText();
+            String t = tx != null && tx.length() > 0 ? tx.toString().trim() : "";
+            if (t.length() == 0) {
+                CharSequence ds = n.getContentDescription();
+                t = ds != null ? ds.toString().trim() : "";
+            }
+            return t.replace('\n', ' ');
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    static String descOf(AccessibilityNodeInfo n) {
+        try {
+            CharSequence ds = n.getContentDescription();
+            return ds == null ? "" : ds.toString().trim().replace('\n', ' ');
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     static void walk(AccessibilityNodeInfo n, ArrayList<El> out, int depth) {
         if (n == null || depth > 30 || out.size() > 400) {
             return;
         }
         try {
-            CharSequence tx = n.getText();
-            CharSequence ds = n.getContentDescription();
-            String text = tx != null && tx.length() > 0 ? tx.toString().trim() : "";
-            if (text.length() == 0 && ds != null) {
-                text = ds.toString().trim();
-            }
+            String text = textOf(n);
+            String dsc = descOf(n);
             Rect r = new Rect();
             n.getBoundsInScreen(r);
             boolean useful = (text.length() > 0 || n.isClickable() || n.isEditable() || n.isScrollable())
@@ -359,7 +413,8 @@ public class Ui {
                 El e = new El();
                 seq++;
                 e.index = seq;
-                e.text = text.replace('\n', ' ');
+                e.text = text;
+                e.desc = dsc;
                 e.type = shortType(String.valueOf(n.getClassName()));
                 String id = "";
                 try {
@@ -529,7 +584,8 @@ public class Ui {
         for (int i = 0; i < els.size(); i++) {
             El e = els.get(i);
             String t = e.text.toLowerCase(java.util.Locale.US);
-            boolean m = exact ? t.equals(k) : t.contains(k);
+            String ds = e.desc == null ? "" : e.desc.toLowerCase(java.util.Locale.US);
+            boolean m = exact ? (t.equals(k) || ds.equals(k)) : (t.contains(k) || ds.contains(k));
             if (m) {
                 hits.add(e);
             }
@@ -590,9 +646,11 @@ public class Ui {
         El hit = null;
         for (int i = 0; i < els.size(); i++) {
             El e = els.get(i);
-            if (e.text.toLowerCase(java.util.Locale.US).contains(k)) {
+            String t = e.text.toLowerCase(java.util.Locale.US);
+            String ds = e.desc == null ? "" : e.desc.toLowerCase(java.util.Locale.US);
+            if (t.contains(k) || ds.contains(k)) {
                 hit = e;
-                if (e.text.toLowerCase(java.util.Locale.US).equals(k)) {
+                if (t.equals(k) || ds.equals(k)) {
                     break;
                 }
             }
@@ -649,19 +707,15 @@ public class Ui {
             return;
         }
         try {
-            CharSequence tx = n.getText();
-            CharSequence ds = n.getContentDescription();
-            String text = tx != null && tx.length() > 0 ? tx.toString().trim() : "";
-            if (text.length() == 0 && ds != null) {
-                text = ds.toString().trim();
-            }
+            String text = textOf(n);
             Rect r = new Rect();
             n.getBoundsInScreen(r);
             if ((text.length() > 0 || n.isClickable() || n.isEditable() || n.isScrollable()) && r.width() > 0 && r.height() > 0) {
                 seq++;
                 El e = new El();
                 e.index = seq;
-                e.text = text.replace('\n', ' ');
+                e.text = text;
+                e.desc = descOf(n);
                 e.rect = r;
                 e.clickable = n.isClickable();
                 e.node = n;

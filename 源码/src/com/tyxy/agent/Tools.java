@@ -794,21 +794,72 @@ public class Tools {
             java.util.List<android.content.pm.PackageInfo> all =
                     com.tyxy.agent.core.Apps.packages(ctx);
             String soft = "";
+            String best = "";
+            int bs = 0;
             for (int i = 0; i < all.size(); i++) {
                 android.content.pm.PackageInfo pi = all.get(i);
                 android.content.pm.ApplicationInfo ai = pi.applicationInfo;
                 if (ai == null) {
                     continue;
                 }
-                String label = String.valueOf(ai.loadLabel(ctx.getPackageManager())).toLowerCase(java.util.Locale.US);
-                if (label.equals(k)) {
+                String label = String.valueOf(ai.loadLabel(ctx.getPackageManager()));
+                String low = label.toLowerCase(java.util.Locale.US);
+                if (low.equals(k) || com.tyxy.agent.core.Find.same(k, label)) {
                     return pi.packageName;
                 }
-                if (soft.length() == 0 && (label.contains(k) || pi.packageName.toLowerCase(java.util.Locale.US).contains(k))) {
+                if (soft.length() == 0 && com.tyxy.agent.core.Find.level(k, label) != com.tyxy.agent.core.Find.NONE) {
+                    soft = pi.packageName;
+                } else if (soft.length() == 0
+                        && pi.packageName.toLowerCase(java.util.Locale.US).contains(k)) {
                     soft = pi.packageName;
                 }
+                int v = com.tyxy.agent.core.Find.sim(k, label);
+                if (v > bs) {
+                    bs = v;
+                    best = pi.packageName;
+                }
             }
-            return soft;
+            if (soft.length() > 0) {
+                return soft;
+            }
+            return bs >= 62 ? best : "";
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    static String appLookAlike(String name) {
+        android.content.Context ctx = Agent.UI;
+        if (ctx == null) {
+            return "";
+        }
+        try {
+            java.util.List<android.content.pm.PackageInfo> all =
+                    com.tyxy.agent.core.Apps.packages(ctx);
+            java.util.ArrayList<String> cand = new java.util.ArrayList<String>();
+            for (int i = 0; i < all.size(); i++) {
+                android.content.pm.PackageInfo pi = all.get(i);
+                android.content.pm.ApplicationInfo ai = pi.applicationInfo;
+                if (ai == null) {
+                    continue;
+                }
+                cand.add(String.valueOf(ai.loadLabel(ctx.getPackageManager())));
+            }
+            String[] arr = new String[cand.size()];
+            for (int i = 0; i < cand.size(); i++) {
+                arr[i] = cand.get(i);
+            }
+            java.util.ArrayList<String> top = com.tyxy.agent.core.Find.top(arr, name, 4);
+            if (top.size() == 0) {
+                return "没找到叫「" + name + "」的应用，也没相近的；用 <apps q=\"关键词\"/> 按关键词查一遍（系统只给本应用看得见的清单时结果会不全）。";
+            }
+            StringBuilder b = new StringBuilder();
+            b.append("没找到叫「").append(name).append("」的应用。最像的是：");
+            for (int i = 0; i < top.size(); i++) {
+                b.append(i == 0 ? "" : " / ").append(top.get(i));
+            }
+            b.append("；照抄其中一个再 open 一次，或 <apps q=\"关键词\"/> 查。");
+            return b.toString();
         } catch (Throwable t) {
             return "";
         }
@@ -1217,6 +1268,13 @@ public class Tools {
                 if ("1".equals(attr(c.attrs, "clear"))) {
                     HitMem.clear(Agent.UI);
                     return wrap("hitmem", "cleared", "点过的记录清空了");
+                }
+                String hq = attr(c.attrs, "q");
+                if (hq.length() == 0) {
+                    hq = c.body == null ? "" : c.body.trim();
+                }
+                if (hq.length() > 0) {
+                    return wrap("hitmem", "q=" + hq, HitMem.only(Agent.UI, hq));
                 }
                 return wrap("hitmem", "dump", HitMem.dump(Agent.UI));
             }
@@ -1892,13 +1950,24 @@ public class Tools {
                     }
                     if (tt.length() > 0) {
                         String r = Screen.clickText(tt, "1".equals(attr(c.attrs, "exact")));
+                        String tw = "文字";
                         if (r.indexOf("没找到") >= 0 || r.indexOf("找不到") >= 0) {
-                            String r2 = Ui.clickText(tt);
-                            if (r2.indexOf("error") != 0) {
-                                r = r2;
+                            String r3 = Screen.clickDesc(tt, "1".equals(attr(c.attrs, "exact")));
+                            if (r3.indexOf("没找到") < 0) {
+                                r = r3;
+                                tw = "描述";
+                            } else {
+                                String r2 = Ui.clickText(tt);
+                                if (r2.indexOf("error") != 0) {
+                                    r = r2;
+                                    tw = "元素表";
+                                } else {
+                                    tw = "都没中";
+                                    r = r3 + "\n" + Ui.nearHint(tt);
+                                }
                             }
                         }
-                        return wrap(c.name, "text=" + tt, r);
+                        return wrap(c.name, "text=" + tt + " 走=" + tw, r);
                     }
                     return wrap(c.name, "error", "要 x 和 y，或者 text / idx");
                 }
@@ -1924,6 +1993,11 @@ public class Tools {
                 return wrap(c.name, "", Screen.swipe(x1, y1, x2, y2, ms));
             }
             if (c.name.equals("click")) {
+                String cdesc = attr(c.attrs, "desc");
+                if (cdesc.length() > 0) {
+                    return wrap(c.name, "desc=" + cdesc,
+                            Screen.clickDesc(cdesc, "1".equals(attr(c.attrs, "exact"))));
+                }
                 int ci = (int) num(attr(c.attrs, "idx"), -1);
                 if (ci < 0) {
                     ci = (int) num(attr(c.attrs, "index"), -1);
@@ -1951,13 +2025,24 @@ public class Tools {
                             Ui.clickTextNth(t, nth, "1".equals(attr(c.attrs, "exact"))));
                 }
                 String rr = Screen.clickText(t, "1".equals(attr(c.attrs, "exact")));
-                if (rr.contains("没找到文字") || rr.contains("没找到")) {
-                    String r2 = Ui.clickText(t);
-                    if (!r2.startsWith("error")) {
-                        rr = r2;
+                String way = "无障碍按文字";
+                if (rr.contains("没找到")) {
+                    String r3 = Screen.clickDesc(t, "1".equals(attr(c.attrs, "exact")));
+                    if (!r3.contains("没找到")) {
+                        rr = r3;
+                        way = "无障碍按描述";
+                    } else {
+                        String r2 = Ui.clickText(t);
+                        if (!r2.startsWith("error")) {
+                            rr = r2;
+                            way = "元素表(含描述)";
+                        } else {
+                            way = "都没中";
+                            rr = r3 + "\n" + Ui.nearHint(t);
+                        }
                     }
                 }
-                return wrap(c.name, "text=" + t, rr);
+                return wrap(c.name, "text=" + t + " 走=" + way, rr);
             }
             if (c.name.equals("key")) {
                 String n = attr(c.attrs, "name");
@@ -2024,7 +2109,11 @@ public class Tools {
                 if (t.length() == 0) {
                     return wrap(c.name, "error", "waitfor 要一个条件：text / app / file / port / proc / http 任选一个");
                 }
-                return wrap(c.name, "text=" + t, Screen.waitForText(t, to));
+                String wr = Screen.waitForText(t, to);
+                if (wr.indexOf("没等到") >= 0) {
+                    wr = wr + "\n" + Ui.nearHint(t);
+                }
+                return wrap(c.name, "text=" + t, wr);
             }
         if (c.name.equals("help")) {
                 String sk = attr(c.attrs, "search");
@@ -2284,6 +2373,11 @@ public class Tools {
                         String d0 = openDirect(hit);
                         if (d0.startsWith("ok")) {
                             return wrap(c.name, "pkg=" + hit, "（按名字「" + pkg + "」找到 " + hit + "）" + d0);
+                        }
+                    } else {
+                        String la = appLookAlike(pkg);
+                        if (la.length() > 0) {
+                            return wrap(c.name, "error", la);
                         }
                     }
                 }

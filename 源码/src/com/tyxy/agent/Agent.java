@@ -2441,7 +2441,25 @@ public class Agent {
                         lbl = Ui.textAt(gx, gy);
                     }
                 }
-                HitMem.mark(UI, Ui.pkg(), lbl, sigBefore.length() > 0 && !sigBefore.equals(sig1));
+                String mem0 = lbl.length() == 0 ? "" : HitMem.note(UI, Ui.pkg(), lbl);
+                boolean stepOk = sigBefore.length() > 0 && !sigBefore.equals(sig1);
+                String wayNow = "";
+                if (res != null) {
+                    int wi = res.indexOf(" 走=");
+                    if (wi > 0) {
+                        int we = res.indexOf('\n', wi);
+                        wayNow = res.substring(wi + 4, we < 0 ? res.length() : we).trim();
+                        if (wayNow.indexOf('"') >= 0) {
+                            wayNow = wayNow.substring(0, wayNow.indexOf('"'));
+                        }
+                    }
+                }
+                HitMem.mark(UI, Ui.pkg(), lbl, stepOk, wayNow);
+                if (mem0.length() > 0 && res != null) {
+                    String mlb = lbl.length() > 20 ? lbl.substring(0, 20) + "…" : lbl;
+                    res = com.tyxy.agent.core.Attach.onto(res, "\n（「" + mlb + "」" + mem0.trim()
+                            + "；这次没成就别重复，换 id、换文字、或 <ocr/> 出坐标再 <tap/>）");
+                }
                 if (sigBefore.length() > 0 && sigBefore.equals(sig1) && Tools.metaOk(res)) {
                     res = com.tyxy.agent.core.Attach.onto(res, "\n（界面 750ms 内没有变化，这一步可能没生效；先 <ui/> 看看当前元素再换招）");
                 }
