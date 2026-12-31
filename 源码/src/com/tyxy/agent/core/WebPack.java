@@ -82,11 +82,7 @@ public class WebPack {
                 try {
                     ks = KeyUtil.load(readFile(kf), pass, alias);
                     if (alias.trim().length() == 0) {
-                        java.util.Enumeration<String> ea = ks.aliases();
-                        while (ea.hasMoreElements()) {
-                            String x = ea.nextElement();
-                            if (ks.isKeyEntry(x)) { alias = x; break; }
-                        }
+                        alias = KeyUtil.firstAlias(ks);
                     }
                 } catch (Throwable t) {
                     ks = KeyUtil.fresh("webapp", "webapp".toCharArray());

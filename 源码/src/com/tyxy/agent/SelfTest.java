@@ -48,6 +48,7 @@ public class SelfTest {
             p15(r, c);
             p16(r, c);
             p17(r, c);
+            p18(r, c);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -717,6 +718,72 @@ public class SelfTest {
         com.tyxy.agent.core.Unzip.Items it2 = com.tyxy.agent.core.Unzip.open(z1);
         ok(r, "覆盖旧包可用", ow.startsWith("ok: ") && it2.ok() && it2.files() == 1, ow);
         it2.close();
+        com.tyxy.agent.Fs.wipe(dir);
+    }
+
+    static byte[] readBytes(java.io.File f) {
+        java.io.FileInputStream in = null;
+        try {
+            in = new java.io.FileInputStream(f);
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = in.read(b)) > 0) {
+                bo.write(b, 0, n);
+            }
+            return bo.toByteArray();
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (in != null) try { in.close(); } catch (Throwable x) { }
+        }
+    }
+
+    static void p18(R r, Context c) {
+        java.io.File dir = new java.io.File(c.getCacheDir(), "st-memzip");
+        com.tyxy.agent.Fs.wipe(dir);
+        dir.mkdirs();
+        java.io.File src = new java.io.File(dir, "app");
+        src.mkdirs();
+        try {
+            java.io.FileOutputStream fo = new java.io.FileOutputStream(new java.io.File(src, "index.html"));
+            fo.write("HELLO".getBytes("UTF-8"));
+            fo.close();
+            java.io.FileOutputStream f2 = new java.io.FileOutputStream(new java.io.File(src, "app.js"));
+            f2.write("var a=1;".getBytes("UTF-8"));
+            f2.close();
+        } catch (Throwable t) {
+            ok(r, "造内存测包", false, t.getClass().getSimpleName());
+            return;
+        }
+        java.util.ArrayList<java.io.File> one = new java.util.ArrayList<java.io.File>();
+        one.add(src);
+        java.io.File z = new java.io.File(dir, "m.zip");
+        com.tyxy.agent.Fs.zipMany(one, z, null, new int[1], new long[1]);
+        byte[] data = readBytes(z);
+        ok(r, "读包成字节", data != null && data.length > 0, "" + (data == null ? -1 : data.length));
+        com.tyxy.agent.core.Unzip.Items it = com.tyxy.agent.core.Unzip.openBytes(data, 0, 0L);
+        ok(r, "内存开包", it.ok() && it.inMemory() && it.files() == 2, it.info.err + "/" + it.files());
+        ok(r, "内存顶层目录", "app".equals(it.info.root), it.info.root);
+        com.tyxy.agent.core.Unzip.Bytes b1 = it.read(it.byEnd("index.html"), 100L);
+        ok(r, "内存读取内容", b1.data != null && new String(b1.data, java.nio.charset.Charset.forName("UTF-8")).equals("HELLO"), "");
+        com.tyxy.agent.core.Unzip.Bytes b2 = it.read(it.byEnd("app.js"), 3L);
+        ok(r, "内存超限跳过", b2.tooBig && b2.data == null && it.notes.size() == 1, "" + it.notes.size());
+        it.close();
+        ok(r, "内存关包失效", !it.ok(), "");
+        com.tyxy.agent.core.Unzip.Items small = com.tyxy.agent.core.Unzip.openBytes(data, 0, 4L);
+        ok(r, "内存总量上限", !small.ok() && small.info.err.contains("超过"), small.info.err);
+        com.tyxy.agent.core.Unzip.Items many = com.tyxy.agent.core.Unzip.openBytes(data, 1, 0L);
+        ok(r, "内存条目上限", !many.ok() && many.info.err.contains("超过"), many.info.err);
+        com.tyxy.agent.core.Unzip.Items bad = com.tyxy.agent.core.Unzip.openBytes("nope".getBytes(), 0, 0L);
+        ok(r, "内存非包报错", !bad.ok(), bad.info.err);
+        byte[] mini = ("%PDF-1.4\n1 0 obj\n<< /Length 14 >>\nstream\nBT (Hi) Tj ET\nendstream\nendobj\n").getBytes();
+        com.tyxy.agent.core.Pdf.Res pr = com.tyxy.agent.core.Pdf.text(mini);
+        ok(r, "PDF 字节抽取", pr.ok() && pr.text.indexOf("Hi") >= 0, pr.text + "|" + pr.err);
+        com.tyxy.agent.core.Pdf.Res pe = com.tyxy.agent.core.Pdf.text(new byte[0]);
+        ok(r, "PDF 空字节报错", !pe.ok(), pe.err);
+        ok(r, "PDF 空参数报错", !com.tyxy.agent.core.Pdf.text((java.io.File) null).ok(), "");
+        ok(r, "别名空库返回空", com.tyxy.agent.core.webpack.KeyUtil.firstAlias(null).length() == 0, "");
         com.tyxy.agent.Fs.wipe(dir);
     }
 

@@ -163,6 +163,23 @@ public class KeyUtil {
         throw last;
     }
 
+    public static String firstAlias(java.security.KeyStore ks) {
+        if (ks == null) {
+            return "";
+        }
+        try {
+            java.util.Enumeration<String> ea = ks.aliases();
+            while (ea.hasMoreElements()) {
+                String x = ea.nextElement();
+                if (x != null && ks.isKeyEntry(x)) {
+                    return x;
+                }
+            }
+        } catch (Throwable t) {
+        }
+        return "";
+    }
+
     public static KeyStore load(byte[] data, char[] pass, String wantAlias) throws Exception {
         if (data == null || data.length == 0) {
             throw new Exception("empty keystore");
@@ -173,15 +190,10 @@ public class KeyUtil {
             try {
                 KeyStore ks = KeyStore.getInstance(ts[i]);
                 ks.load(new ByteArrayInputStream(data), pass);
-                java.util.Enumeration<String> ea = ks.aliases();
-                String first = "";
-                while (ea.hasMoreElements()) {
-                    String x = ea.nextElement();
-                    if (!ks.isKeyEntry(x)) continue;
-                    if (wantAlias != null && wantAlias.trim().length() > 0 && wantAlias.trim().equals(x)) {
-                        return ks;
-                    }
-                    if (first.length() == 0) first = x;
+                String first = firstAlias(ks);
+                if (wantAlias != null && wantAlias.trim().length() > 0 && first.length() > 0
+                        && ks.isKeyEntry(wantAlias.trim())) {
+                    return ks;
                 }
                 if (first.length() > 0) {
                     return ks;

@@ -13,6 +13,7 @@ public class FilePrep {
     public static final int ZIP_TXT_FILES = 40;
     public static final long ZIP_TXT_EACH = 64L * 1024L;
     public static final long ZIP_TXT_TOTAL = 256L * 1024L;
+    public static final long ZIP_EMBED_EACH = 8L * 1024L * 1024L;
     static final String ZIP_TXT_EXT = "txt|md|markdown|json|js|mjs|cjs|ts|jsx|tsx|vue|java|kt|py|sh|bash|zsh|html|htm|css|xml|yml|yaml|ini|conf|cfg|properties|toml|csv|log|sql|bat|ps1|gradle|pro";
     static final String[] ZIP_TXT_ARR = ZIP_TXT_EXT.split("\\|");
 
@@ -58,6 +59,8 @@ public class FilePrep {
             String text;
             if (k.equals("office")) {
                 text = officeText(path);
+            } else if (k.equals("pdf")) {
+                text = pdfText(path);
             } else if (k.equals("zip")) {
                 text = zipText(path);
             } else if (k.equals("text")) {
@@ -99,37 +102,50 @@ public class FilePrep {
     }
 
     static String officeText(String path) {
-        StringBuilder sb = new StringBuilder();
         com.tyxy.agent.core.Unzip.Items it = com.tyxy.agent.core.Unzip.open(new File(path));
         try {
-            if (!it.ok()) {
-                return "";
-            }
-            for (int i = 0; i < it.ents.size(); i++) {
-                com.tyxy.agent.core.Unzip.Ent e = it.ents.get(i);
-                String n = e.name;
-                if (e.dir || !n.endsWith(".xml")) {
-                    continue;
-                }
-                if (!(n.startsWith("word/") || n.startsWith("ppt/slides/") || n.startsWith("xl/") || n.equals("content.xml"))) {
-                    continue;
-                }
-                if (n.contains("theme") || n.contains("styles") || n.contains("rels")) {
-                    continue;
-                }
-                com.tyxy.agent.core.Unzip.Bytes b = it.read(e, OFFICE_ENTRY);
-                if (b.data == null) {
-                    continue;
-                }
-                String t = stripXml(new String(b.data, "UTF-8"));
-                if (t.trim().length() > 0) {
-                    sb.append(t.trim()).append('\n');
-                }
-            }
+            return it.ok() ? officeFrom(it) : "";
         } catch (Throwable t) {
             Agent.log("解析 office 失败：" + t);
+            return "";
         } finally {
             it.close();
+        }
+    }
+
+    static String officeBytes(byte[] data) {
+        com.tyxy.agent.core.Unzip.Items it = com.tyxy.agent.core.Unzip.openBytes(data, 4000, 64L * 1024L * 1024L);
+        try {
+            return it.ok() ? officeFrom(it) : "";
+        } catch (Throwable t) {
+            return "";
+        } finally {
+            it.close();
+        }
+    }
+
+    static String officeFrom(com.tyxy.agent.core.Unzip.Items it) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < it.ents.size(); i++) {
+            com.tyxy.agent.core.Unzip.Ent e = it.ents.get(i);
+            String n = e.name;
+            if (e.dir || !n.endsWith(".xml")) {
+                continue;
+            }
+            if (!(n.startsWith("word/") || n.startsWith("ppt/slides/") || n.startsWith("xl/") || n.equals("content.xml"))) {
+                continue;
+            }
+            if (n.contains("theme") || n.contains("styles") || n.contains("rels")) {
+                continue;
+            }
+            com.tyxy.agent.core.Unzip.Bytes b = it.read(e, OFFICE_ENTRY);
+            if (b.data == null) {
+                continue;
+            }
+            String t = stripXml(new String(b.data, java.nio.charset.Charset.forName("UTF-8")));
+            if (t.trim().length() > 0) {
+                sb.append(t.trim()).append('\n');
+            }
         }
         return sb.toString();
     }
@@ -162,6 +178,17 @@ public class FilePrep {
         return sb.toString();
     }
 
+    static String pdfText(String path) {
+        com.tyxy.agent.core.Pdf.Res r = com.tyxy.agent.core.Pdf.text(new File(path));
+        if (!r.ok()) {
+            return "【PDF】" + r.err;
+        }
+        if (r.text.length() == 0) {
+            return "【PDF】" + r.brief();
+        }
+        return "【PDF】" + r.brief() + "\n\n" + r.text;
+    }
+
     static boolean zipTextName(String low) {
         int dot = low.lastIndexOf('.');
         if (dot < 0) {
@@ -181,18 +208,33 @@ public class FilePrep {
             }
             for (int i = 0; i < it.ents.size(); i++) {
                 com.tyxy.agent.core.Unzip.Ent e = it.ents.get(i);
-                if (e.dir || !zipTextName(e.low())) {
+                if (e.dir) {
+                    continue;
+                }
+                String low = e.low();
+                boolean isOffice = low.endsWith(".docx") || low.endsWith(".pptx") || low.endsWith(".xlsx")
+                        || low.endsWith(".odt") || low.endsWith(".odp") || low.endsWith(".ods");
+                boolean isPdf = low.endsWith(".pdf");
+                if (!isOffice && !isPdf && !zipTextName(low)) {
                     continue;
                 }
                 if (got >= ZIP_TXT_FILES || total >= ZIP_TXT_TOTAL) {
                     break;
                 }
-                com.tyxy.agent.core.Unzip.Bytes b = it.read(e, ZIP_TXT_EACH);
+                com.tyxy.agent.core.Unzip.Bytes b = it.read(e, (isOffice || isPdf) ? ZIP_EMBED_EACH : ZIP_TXT_EACH);
                 if (b.data == null || b.data.length == 0) {
                     continue;
                 }
-                String t = new String(b.data, "UTF-8");
-                if (t.indexOf('\u0000') >= 0) {
+                String t;
+                if (isOffice) {
+                    t = officeBytes(b.data);
+                } else if (isPdf) {
+                    com.tyxy.agent.core.Pdf.Res pr = com.tyxy.agent.core.Pdf.text(b.data);
+                    t = pr.text;
+                } else {
+                    t = new String(b.data, "UTF-8");
+                }
+                if (t == null || t.trim().length() == 0 || t.indexOf('\u0000') >= 0) {
                     continue;
                 }
                 sb.append("===== ").append(e.name).append(" =====\n").append(t).append("\n\n");

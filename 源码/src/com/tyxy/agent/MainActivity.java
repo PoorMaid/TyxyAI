@@ -5321,14 +5321,11 @@ public class MainActivity extends Activity {
         capHs.addView(capHolder, new android.widget.FrameLayout.LayoutParams(-2, dp(30)));
         capHs.setVisibility(View.GONE);
         v.addView(capHs, new LinearLayout.LayoutParams(-1, dp(30)));
-        ui.postDelayed(new Runnable() {
+        com.tyxy.agent.core.Tick.once("cap-refresh", 9000L, new Runnable() {
             public void run() {
-                try {
-                    capRefresh();
-                } catch (Throwable t) {
-                }
+                capRefresh();
             }
-        }, 9000L);
+        });
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -7909,17 +7906,14 @@ public class MainActivity extends Activity {
         refreshAuthHead(null);
         siteGen++;
         final int gen = siteGen;
-        ui.postDelayed(new Runnable() {
+        com.tyxy.agent.core.Tick.once("site-verify", 12000L, new Runnable() {
             public void run() {
-                try {
-                    if (gen != siteGen) {
-                        return;
-                    }
-                    autoVerify();
-                } catch (Throwable x) {
+                if (gen != siteGen) {
+                    return;
                 }
+                autoVerify();
             }
-        }, 12000L);
+        });
     }
 
     void autoVerify() {

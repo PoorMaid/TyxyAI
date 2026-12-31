@@ -1,13 +1,9 @@
 package com.tyxy.agent.core.webpack;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.security.KeyStore;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 public class PackCore {
 
@@ -78,37 +74,26 @@ public class PackCore {
 
         ZipBuild z = new ZipBuild();
 
-        List<String> names = new ArrayList<String>();
-        List<byte[]> datas = new ArrayList<byte[]>();
-        ZipInputStream zin = null;
-        try {
-            zin = new ZipInputStream(new ByteArrayInputStream(tpl));
-            ZipEntry en;
-            while ((en = zin.getNextEntry()) != null) {
-                ByteArrayOutputStream o = new ByteArrayOutputStream();
-                byte[] b = new byte[8192];
-                int n;
-                while ((n = zin.read(b)) > 0) o.write(b, 0, n);
-                names.add(en.getName());
-                datas.add(o.toByteArray());
-            }
-        } finally {
-            if (zin != null) {
-                try { zin.close(); } catch (Throwable x) { }
-            }
+        com.tyxy.agent.core.Unzip.Items tplIt = com.tyxy.agent.core.Unzip.openBytes(tpl, 8000, 64L * 1024L * 1024L);
+        if (!tplIt.ok()) {
+            throw new Exception("模板包读不了：" + tplIt.info.err);
         }
 
         z.add("AndroidManifest.xml", manifest(pkg, label, vc, vn));
 
-        for (int i = 0; i < names.size(); i++) {
-            String nm = names.get(i);
+        for (int i = 0; i < tplIt.ents.size(); i++) {
+            com.tyxy.agent.core.Unzip.Ent te = tplIt.ents.get(i);
+            String nm = te.name;
+            if (te.dir || nm.length() == 0) continue;
             if (nm.equals("AndroidManifest.xml")) continue;
             if (nm.endsWith("/")) continue;
             if (nm.startsWith("assets/www/")) continue;
             if (nm.equals("res/drawable/icon.png")) continue;
             if (nm.equals("assets/manifest.bin")) continue;
-            if (nm.equals("resources.arsc")) z.add(nm, datas.get(i), true, 4);
-            else z.add(nm, datas.get(i));
+            com.tyxy.agent.core.Unzip.Bytes tb = tplIt.read(te, 48L * 1024L * 1024L);
+            if (tb.data == null) continue;
+            if (nm.equals("resources.arsc")) z.add(nm, tb.data, true, 4);
+            else z.add(nm, tb.data);
         }
 
         z.add("res/drawable/icon.png", icon, true, 0);
@@ -149,14 +134,7 @@ public class PackCore {
 
         String al = alias;
         if (al == null || al.length() == 0) {
-            java.util.Enumeration<String> ea = ks.aliases();
-            while (ea.hasMoreElements()) {
-                String x = ea.nextElement();
-                if (ks.isKeyEntry(x)) {
-                    al = x;
-                    break;
-                }
-            }
+            al = KeyUtil.firstAlias(ks);
         }
         SignV1.sign(z, ks, al, pass);
         return z.build();

@@ -48,6 +48,8 @@ public final class Health {
         public int ticks;
         public boolean tickPaused;
         public int busy;
+        public int partCount;
+        public long partBytes;
         public boolean scanned;
         public long at;
         public final ArrayList<String> warns = new ArrayList<String>();
@@ -195,9 +197,41 @@ public final class Health {
         Fs.sizeOf(cache, st, b, n);
         s.cacheBytes = b[0];
         s.cacheCount = n[0];
+        scanPart(files, s, st, 0);
+        if (ext != null && !ext.getAbsolutePath().equals(files == null ? "" : files.getAbsolutePath())) {
+            scanPart(ext, s, st, 0);
+        }
+        scanPart(cache, s, st, 0);
         s.scanned = true;
         judge(s);
         return st == null || !st.cancelled();
+    }
+
+    static void scanPart(File dir, Snap s, Fs.Stop st, int depth) {
+        if (dir == null || s == null || depth > 6) {
+            return;
+        }
+        if (st != null && st.cancelled()) {
+            return;
+        }
+        File[] fs = dir.listFiles();
+        if (fs == null) {
+            return;
+        }
+        for (int i = 0; i < fs.length; i++) {
+            File f = fs[i];
+            if (f == null) {
+                continue;
+            }
+            if (f.isDirectory()) {
+                scanPart(f, s, st, depth + 1);
+                continue;
+            }
+            if (f.getName().endsWith(".part")) {
+                s.partCount++;
+                s.partBytes += f.length();
+            }
+        }
     }
 
     public static void judge(Snap s) {
@@ -211,6 +245,10 @@ public final class Health {
             s.warns.add("内存吃紧：已用 " + s.mem() + "，再长的对话或大文件容易失败");
         } else if (pct >= HEAP_SOFT) {
             s.tips.add("内存用到 " + s.mem() + "，可以顺手清一下太长的对话");
+        }
+        if (s.partCount > 0) {
+            s.warns.add("残留 " + s.partCount + " 个 .part 临时包（" + Size.human(s.partBytes)
+                    + "），是打包或诊断包被中断留下的，占着地方可以清");
         }
         if (s.poolReject > 0) {
             s.warns.add("线程池满过 " + s.poolReject + " 次，重活被兜底线程接走了（结果正确，但会更慢）");
@@ -268,6 +306,7 @@ public final class Health {
         b.append("线程：").append(s.run()).append('\n');
         b.append("界面定时器：").append(s.timers()).append('\n');
         b.append("阻塞任务：").append(s.busy).append(" 个\n");
+        b.append("临时残留：").append(s.partCount).append(" 项 / ").append(Size.human(s.partBytes)).append('\n');
         b.append("时间：").append(stamp(s.at)).append('\n');
         if (!s.warns.isEmpty()) {
             b.append("\n要处理：\n");

@@ -375,6 +375,13 @@ public final class Unzip {
             raw = e;
         }
 
+        Ent(String n, boolean d, long sz) {
+            name = n == null ? "" : n;
+            dir = d;
+            size = sz;
+            raw = null;
+        }
+
         public String file() {
             int s = name.lastIndexOf('/');
             return s >= 0 ? name.substring(s + 1) : name;
@@ -391,9 +398,18 @@ public final class Unzip {
         public final ArrayList<Ent> ents = new ArrayList<Ent>();
         public final ArrayList<String> notes = new ArrayList<String>();
         private ZipFile zf;
+        private HashMap<String, byte[]> mem;
 
         public boolean ok() {
-            return zf != null && info != null && info.ok();
+            return (zf != null || mem != null) && info != null && info.ok();
+        }
+
+        public boolean inMemory() {
+            return mem != null;
+        }
+
+        public long packed() {
+            return info == null ? 0L : info.packed;
         }
 
         public int files() {
@@ -432,6 +448,22 @@ public final class Unzip {
                 b.err = true;
                 return b;
             }
+            if (mem != null) {
+                Bytes b = new Bytes();
+                byte[] d = mem.get(e.name);
+                if (d == null) {
+                    b.err = true;
+                    return b;
+                }
+                long lim = cap > 0L ? cap : SCRIPT_MAX_ENTRY;
+                if (d.length > lim) {
+                    b.tooBig = true;
+                    notes.add(e.name + " 超过单条上限 " + Size.human(lim) + "，已跳过");
+                    return b;
+                }
+                b.data = d;
+                return b;
+            }
             Bytes b = Unzip.read(zf, e.raw, cap);
             if (b.tooBig) {
                 notes.add(e.name + " 超过单条上限 " + Size.human(cap > 0L ? cap : SCRIPT_MAX_ENTRY) + "，已跳过");
@@ -446,6 +478,95 @@ public final class Unzip {
                 } catch (Throwable t) {
                 }
                 zf = null;
+            }
+            mem = null;
+        }
+    }
+
+    public static Items openBytes(byte[] data, int maxFiles, long maxBytes) {
+        Items it = new Items();
+        it.info = new Info();
+        it.mem = new HashMap<String, byte[]>();
+        if (data == null || data.length == 0) {
+            it.info.err = "空数据";
+            it.mem = null;
+            return it;
+        }
+        it.info.packed = data.length;
+        long total = 0L;
+        int files = 0;
+        java.util.zip.ZipInputStream zin = null;
+        try {
+            zin = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(data));
+            java.util.zip.ZipEntry e;
+            byte[] buf = new byte[8192];
+            while ((e = zin.getNextEntry()) != null) {
+                String nm = e.getName() == null ? "" : e.getName();
+                if (e.isDirectory()) {
+                    it.ents.add(new Ent(nm, true, 0L));
+                    continue;
+                }
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                int n;
+                while ((n = zin.read(buf)) > 0) {
+                    bo.write(buf, 0, n);
+                    total += n;
+                    if (maxBytes > 0 && total > maxBytes) {
+                        it.info.err = "解开要超过 " + Size.human(maxBytes) + "，不整包读进内存";
+                        it.mem = null;
+                        it.ents.clear();
+                        return it;
+                    }
+                }
+                byte[] body = bo.toByteArray();
+                files++;
+                it.info.entries++;
+                it.info.unpacked += body.length;
+                if (maxFiles > 0 && files > maxFiles) {
+                    it.info.err = "包里有超过 " + maxFiles + " 项，不整包读进内存";
+                    it.mem = null;
+                    it.ents.clear();
+                    return it;
+                }
+                it.mem.put(nm, body);
+                it.ents.add(new Ent(nm, false, body.length));
+            }
+            if (it.info.entries == 0) {
+                it.info.err = "不是压缩包或没有条目";
+                it.mem = null;
+                return it;
+            }
+            String root = "";
+            boolean same = true;
+            for (int i = 0; i < it.ents.size(); i++) {
+                String nm = it.ents.get(i).name;
+                int sl = nm.indexOf('/');
+                String top = sl > 0 ? nm.substring(0, sl) : "";
+                if (top.length() == 0) {
+                    same = false;
+                    break;
+                }
+                if (root.length() == 0) {
+                    root = top;
+                } else if (!root.equals(top)) {
+                    same = false;
+                    break;
+                }
+            }
+            if (same && root.length() > 0) {
+                it.info.root = root;
+            }
+            return it;
+        } catch (Throwable t) {
+            it.info.err = "读不到包：" + t.getClass().getSimpleName();
+            it.mem = null;
+            return it;
+        } finally {
+            if (zin != null) {
+                try {
+                    zin.close();
+                } catch (Throwable x) {
+                }
             }
         }
     }
