@@ -21,8 +21,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 public final class Git {
 
@@ -56,6 +54,7 @@ public final class Git {
     }
 
     static final Pattern TOK = Pattern.compile("ghp_[A-Za-z0-9_]{20,}");
+    static final long TOKEN_ENTRY = 256L * 1024L;
 
     public static String importZip(Context c, String zipPath) {
         if (zipPath == null || zipPath.trim().length() == 0) {
@@ -66,48 +65,35 @@ public final class Git {
             return "凭证包不存在：" + zipPath;
         }
         String tk = "";
-        ZipFile zf = null;
+        Unzip.Items it = Unzip.open(f);
         try {
-            zf = new ZipFile(f);
-            java.util.Enumeration<? extends ZipEntry> en = zf.entries();
-            while (en.hasMoreElements()) {
-                ZipEntry e = en.nextElement();
-                if (e.isDirectory()) {
+            if (!it.ok()) {
+                return "解析凭证包失败：" + it.info.err;
+            }
+            for (int i = 0; i < it.ents.size(); i++) {
+                Unzip.Ent e = it.ents.get(i);
+                if (e.dir) {
                     continue;
                 }
-                String nm = e.getName().toLowerCase(java.util.Locale.ROOT);
+                String nm = e.low();
                 if (!(nm.endsWith("token.txt") || nm.endsWith("hosts.yml") || nm.endsWith("config.yml")
                         || nm.endsWith("token.sh") || nm.endsWith("ghpush.sh"))) {
                     continue;
                 }
-                InputStream in = null;
-                try {
-                    in = zf.getInputStream(e);
-                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
-                    byte[] b = new byte[4096];
-                    int n;
-                    while ((n = in.read(b)) > 0) {
-                        bo.write(b, 0, n);
-                    }
-                    String txt = new String(bo.toByteArray(), "UTF-8");
-                    Matcher m = TOK.matcher(txt);
-                    if (m.find()) {
-                        tk = m.group();
-                        break;
-                    }
-                } finally {
-                    if (in != null) try { in.close(); } catch (Throwable x) { }
+                Unzip.Bytes b = it.read(e, TOKEN_ENTRY);
+                if (b.data == null) {
+                    continue;
+                }
+                Matcher m = TOK.matcher(new String(b.data, "UTF-8"));
+                if (m.find()) {
+                    tk = m.group();
+                    break;
                 }
             }
         } catch (Throwable t) {
             return "解析凭证包失败：" + t;
         } finally {
-            if (zf != null) {
-                try {
-                    zf.close();
-                } catch (Throwable t) {
-                }
-            }
+            it.close();
         }
         if (tk.length() == 0) {
             return "凭证包里没找到 ghp_ 开头的令牌";

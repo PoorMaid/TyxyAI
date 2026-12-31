@@ -5,12 +5,16 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 public class FilePrep {
 
     public static final int PART = 2800;
+    public static final long OFFICE_ENTRY = 400L * 1024L;
+    public static final int ZIP_TXT_FILES = 40;
+    public static final long ZIP_TXT_EACH = 64L * 1024L;
+    public static final long ZIP_TXT_TOTAL = 256L * 1024L;
+    static final String ZIP_TXT_EXT = "txt|md|markdown|json|js|mjs|cjs|ts|jsx|tsx|vue|java|kt|py|sh|bash|zsh|html|htm|css|xml|yml|yaml|ini|conf|cfg|properties|toml|csv|log|sql|bat|ps1|gradle|pro";
+    static final String[] ZIP_TXT_ARR = ZIP_TXT_EXT.split("\\|");
 
     public static String kind(String path) {
         String p = path == null ? "" : path.toLowerCase(java.util.Locale.US);
@@ -55,7 +59,7 @@ public class FilePrep {
             if (k.equals("office")) {
                 text = officeText(path);
             } else if (k.equals("zip")) {
-                text = zipList(path);
+                text = zipText(path);
             } else if (k.equals("text")) {
                 text = readText(path, 2000000);
             } else {
@@ -96,14 +100,15 @@ public class FilePrep {
 
     static String officeText(String path) {
         StringBuilder sb = new StringBuilder();
-        ZipFile z = null;
+        com.tyxy.agent.core.Unzip.Items it = com.tyxy.agent.core.Unzip.open(new File(path));
         try {
-            z = new ZipFile(path);
-            java.util.Enumeration<? extends ZipEntry> en = z.entries();
-            while (en.hasMoreElements()) {
-                ZipEntry e = en.nextElement();
-                String n = e.getName();
-                if (e.isDirectory() || !n.endsWith(".xml")) {
+            if (!it.ok()) {
+                return "";
+            }
+            for (int i = 0; i < it.ents.size(); i++) {
+                com.tyxy.agent.core.Unzip.Ent e = it.ents.get(i);
+                String n = e.name;
+                if (e.dir || !n.endsWith(".xml")) {
                     continue;
                 }
                 if (!(n.startsWith("word/") || n.startsWith("ppt/slides/") || n.startsWith("xl/") || n.equals("content.xml"))) {
@@ -112,8 +117,11 @@ public class FilePrep {
                 if (n.contains("theme") || n.contains("styles") || n.contains("rels")) {
                     continue;
                 }
-                String x = readEntry(z, e);
-                String t = stripXml(x);
+                com.tyxy.agent.core.Unzip.Bytes b = it.read(e, OFFICE_ENTRY);
+                if (b.data == null) {
+                    continue;
+                }
+                String t = stripXml(new String(b.data, "UTF-8"));
                 if (t.trim().length() > 0) {
                     sb.append(t.trim()).append('\n');
                 }
@@ -121,60 +129,88 @@ public class FilePrep {
         } catch (Throwable t) {
             Agent.log("解析 office 失败：" + t);
         } finally {
-            try {
-                if (z != null) {
-                    z.close();
-                }
-            } catch (Throwable t) {
-            }
+            it.close();
         }
         return sb.toString();
     }
 
     static String zipList(String path) {
         StringBuilder sb = new StringBuilder("压缩包内容：\n");
-        ZipFile z = null;
+        com.tyxy.agent.core.Unzip.Items it = com.tyxy.agent.core.Unzip.open(new File(path));
         try {
-            z = new ZipFile(path);
-            java.util.Enumeration<? extends ZipEntry> en = z.entries();
+            if (!it.ok()) {
+                return "";
+            }
             int i = 0;
-            while (en.hasMoreElements() && i < 400) {
-                ZipEntry e = en.nextElement();
-                sb.append(e.isDirectory() ? "[目录] " : "[文件] ").append(e.getName());
-                if (!e.isDirectory()) {
-                    sb.append("  ").append(e.getSize()).append("B");
+            for (int k = 0; k < it.ents.size() && i < 400; k++) {
+                com.tyxy.agent.core.Unzip.Ent e = it.ents.get(k);
+                sb.append(e.dir ? "[目录] " : "[文件] ").append(e.name);
+                if (!e.dir) {
+                    sb.append("  ").append(e.size < 0L ? 0L : e.size).append("B");
                 }
                 sb.append('\n');
                 i++;
             }
+            if (it.files() > 400) {
+                sb.append("……还有 ").append(it.files() - i).append(" 个文件没列\n");
+            }
         } catch (Throwable t) {
             return "";
         } finally {
-            try {
-                if (z != null) {
-                    z.close();
-                }
-            } catch (Throwable t) {
-            }
+            it.close();
         }
         return sb.toString();
     }
 
-    static String readEntry(ZipFile z, ZipEntry e) throws Exception {
-        java.io.InputStream in = null;
+    static boolean zipTextName(String low) {
+        int dot = low.lastIndexOf('.');
+        if (dot < 0) {
+            return false;
+        }
+        return java.util.Arrays.asList(ZIP_TXT_ARR).contains(low.substring(dot + 1));
+    }
+
+    static String zipText(String path) {
+        com.tyxy.agent.core.Unzip.Items it = com.tyxy.agent.core.Unzip.open(new File(path));
+        StringBuilder sb = new StringBuilder();
+        int got = 0;
+        long total = 0;
         try {
-            in = z.getInputStream(e);
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            byte[] b = new byte[8192];
-            int n;
-            while ((n = in.read(b)) > 0 && bo.size() < 400000) {
-                bo.write(b, 0, n);
+            if (!it.ok()) {
+                return "";
             }
-            return new String(bo.toByteArray(), "UTF-8");
+            for (int i = 0; i < it.ents.size(); i++) {
+                com.tyxy.agent.core.Unzip.Ent e = it.ents.get(i);
+                if (e.dir || !zipTextName(e.low())) {
+                    continue;
+                }
+                if (got >= ZIP_TXT_FILES || total >= ZIP_TXT_TOTAL) {
+                    break;
+                }
+                com.tyxy.agent.core.Unzip.Bytes b = it.read(e, ZIP_TXT_EACH);
+                if (b.data == null || b.data.length == 0) {
+                    continue;
+                }
+                String t = new String(b.data, "UTF-8");
+                if (t.indexOf('\u0000') >= 0) {
+                    continue;
+                }
+                sb.append("===== ").append(e.name).append(" =====\n").append(t).append("\n\n");
+                got++;
+                total += b.data.length;
+            }
+            if (got == 0) {
+                return zipList(path);
+            }
+            int skipped = it.files() - got;
+            return zipList(path)
+                    + "\n（下面是 " + got + " 个文本文件的内容，共 " + com.tyxy.agent.core.Size.human(total)
+                    + (skipped > 0 ? "；其余 " + skipped + " 个文件没展开" : "") + "）\n\n"
+                    + sb.toString();
+        } catch (Throwable t) {
+            return zipList(path);
         } finally {
-            if (in != null) {
-                try { in.close(); } catch (Throwable x) { }
-            }
+            it.close();
         }
     }
 

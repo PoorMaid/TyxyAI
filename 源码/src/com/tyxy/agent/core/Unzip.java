@@ -360,6 +360,118 @@ public final class Unzip {
         return new ZipFile(f);
     }
 
+    public static final class Ent {
+
+        public final String name;
+        public final boolean dir;
+        public final long size;
+        final ZipEntry raw;
+
+        Ent(ZipEntry e) {
+            String n = e.getName();
+            name = n == null ? "" : n;
+            dir = e.isDirectory();
+            size = e.getSize();
+            raw = e;
+        }
+
+        public String file() {
+            int s = name.lastIndexOf('/');
+            return s >= 0 ? name.substring(s + 1) : name;
+        }
+
+        public String low() {
+            return name.toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    public static final class Items {
+
+        public Info info;
+        public final ArrayList<Ent> ents = new ArrayList<Ent>();
+        public final ArrayList<String> notes = new ArrayList<String>();
+        private ZipFile zf;
+
+        public boolean ok() {
+            return zf != null && info != null && info.ok();
+        }
+
+        public int files() {
+            int n = 0;
+            for (int i = 0; i < ents.size(); i++) {
+                if (!ents.get(i).dir) {
+                    n++;
+                }
+            }
+            return n;
+        }
+
+        public Ent find(String lowName) {
+            for (int i = 0; i < ents.size(); i++) {
+                Ent e = ents.get(i);
+                if (!e.dir && e.low().equals(lowName)) {
+                    return e;
+                }
+            }
+            return null;
+        }
+
+        public Ent byEnd(String lowTail) {
+            for (int i = 0; i < ents.size(); i++) {
+                Ent e = ents.get(i);
+                if (!e.dir && e.low().endsWith(lowTail)) {
+                    return e;
+                }
+            }
+            return null;
+        }
+
+        public Bytes read(Ent e, long cap) {
+            if (e == null) {
+                Bytes b = new Bytes();
+                b.err = true;
+                return b;
+            }
+            Bytes b = Unzip.read(zf, e.raw, cap);
+            if (b.tooBig) {
+                notes.add(e.name + " 超过单条上限 " + Size.human(cap > 0L ? cap : SCRIPT_MAX_ENTRY) + "，已跳过");
+            }
+            return b;
+        }
+
+        public void close() {
+            if (zf != null) {
+                try {
+                    zf.close();
+                } catch (Throwable t) {
+                }
+                zf = null;
+            }
+        }
+    }
+
+    public static Items open(File zip) {
+        Items it = new Items();
+        it.info = probe(zip);
+        if (!it.info.ok()) {
+            return it;
+        }
+        try {
+            it.zf = new ZipFile(zip);
+            Enumeration<? extends ZipEntry> en = it.zf.entries();
+            while (en.hasMoreElements()) {
+                ZipEntry e = en.nextElement();
+                if (e != null) {
+                    it.ents.add(new Ent(e));
+                }
+            }
+        } catch (Throwable t) {
+            it.close();
+            it.info.err = "读不到包：" + t.getClass().getSimpleName();
+        }
+        return it;
+    }
+
     public static Res run(File zip, File dir, Opts o, Fs.Stop st, P p) {
         Res r = new Res();
         if (zip == null || !zip.isFile() || dir == null) {

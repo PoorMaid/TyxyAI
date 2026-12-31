@@ -16,8 +16,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 public final class ScriptPool {
 
@@ -957,23 +955,23 @@ public final class ScriptPool {
         if (why.length() > 0) {
             return "更新包不能用：" + why + "。";
         }
-        ZipFile zf = null;
+        Unzip.Items it = Unzip.open(zip);
         try {
-            zf = new ZipFile(zip);
-            JSONObject remoteCfg = null;
-            java.util.ArrayList<ZipEntry> entries = new java.util.ArrayList<ZipEntry>();
-            java.util.Enumeration<? extends ZipEntry> en = zf.entries();
-            while (en.hasMoreElements()) {
-                ZipEntry e = en.nextElement();
-                if (!e.isDirectory()) {
-                    entries.add(e);
+            if (!it.ok()) {
+                return "更新包不能用：" + it.info.err + "。";
+            }
+            java.util.ArrayList<Unzip.Ent> entries = new java.util.ArrayList<Unzip.Ent>();
+            for (int i = 0; i < it.ents.size(); i++) {
+                if (!it.ents.get(i).dir) {
+                    entries.add(it.ents.get(i));
                 }
             }
+            JSONObject remoteCfg = null;
             for (int i = 0; i < entries.size(); i++) {
-                ZipEntry e = entries.get(i);
-                String nm = e.getName().toLowerCase(Locale.ROOT);
+                Unzip.Ent e = entries.get(i);
+                String nm = e.low();
                 if (nm.endsWith("config.json") || nm.endsWith("meta.json")) {
-                    Unzip.Bytes bb = Unzip.read(zf, e, Unzip.SCRIPT_MAX_ENTRY);
+                    Unzip.Bytes bb = it.read(e, Unzip.SCRIPT_MAX_ENTRY);
                     if (bb.data != null) {
                         try {
                             remoteCfg = new JSONObject(new String(bb.data, "UTF-8"));
@@ -990,17 +988,16 @@ public final class ScriptPool {
             Map<String, Map<String, byte[]>> parts = new HashMap<String, Map<String, byte[]>>();
             int wrote = 0;
             for (int i = 0; i < entries.size(); i++) {
-                ZipEntry e = entries.get(i);
-                String nm = e.getName();
-                int slash = nm.lastIndexOf('/');
-                String fn = slash >= 0 ? nm.substring(slash + 1) : nm;
+                Unzip.Ent e = entries.get(i);
+                String nm = e.name;
+                String fn = e.file();
                 if (fn.length() == 0) {
                     continue;
                 }
                 if (fn.equals("config.json") || fn.equals("meta.json")) {
                     continue;
                 }
-                Unzip.Bytes bb = Unzip.read(zf, e, Unzip.SCRIPT_MAX_ENTRY);
+                Unzip.Bytes bb = it.read(e, Unzip.SCRIPT_MAX_ENTRY);
                 if (bb.tooBig) {
                     return "更新包里的 " + fn + " 超过单文件上限 " + Size.human(Unzip.SCRIPT_MAX_ENTRY) + "，没动你的脚本。";
                 }
@@ -1043,12 +1040,7 @@ public final class ScriptPool {
         } catch (Throwable t) {
             return "解压更新包失败：" + t;
         } finally {
-            if (zf != null) {
-                try {
-                    zf.close();
-                } catch (Throwable t) {
-                }
-            }
+            it.close();
         }
     }
 
@@ -1167,19 +1159,20 @@ public final class ScriptPool {
         if (why.length() > 0) {
             return "官方脚本包不能用：" + why + "。";
         }
-        ZipFile zf = null;
+        Unzip.Items it = Unzip.open(zip);
         int added = 0, updated = 0, protectedSet = 0, failed = 0;
         StringBuilder detail = new StringBuilder();
         try {
-            zf = new ZipFile(zip);
+            if (!it.ok()) {
+                return "官方脚本包不能用：" + it.info.err + "。";
+            }
             Map<String, Map<String, byte[]>> groups = new HashMap<String, Map<String, byte[]>>();
-            java.util.Enumeration<? extends ZipEntry> en = zf.entries();
-            while (en.hasMoreElements()) {
-                ZipEntry e = en.nextElement();
-                if (e.isDirectory()) {
+            for (int i = 0; i < it.ents.size(); i++) {
+                Unzip.Ent e = it.ents.get(i);
+                if (e.dir) {
                     continue;
                 }
-                String nm = e.getName();
+                String nm = e.name;
                 int slash = nm.indexOf('/');
                 if (slash < 0) {
                     continue;
@@ -1189,7 +1182,8 @@ public final class ScriptPool {
                 if (setId.length() == 0 || rel.length() == 0 || !safeSetId(setId)) {
                     continue;
                 }
-                byte[] data = readEntryAll(zf, e);
+                Unzip.Bytes bb = it.read(e, Unzip.SCRIPT_MAX_ENTRY);
+                byte[] data = bb.data;
                 if (data == null) {
                     continue;
                 }
@@ -1304,14 +1298,14 @@ public final class ScriptPool {
         } catch (Throwable t) {
             return "解析官方脚本包失败：" + t;
         } finally {
-            if (zf != null) {
-                try {
-                    zf.close();
-                } catch (Throwable t) {
-                }
-            }
+            it.close();
         }
-        return "官方脚本包：新增 " + added + "，更新 " + updated + "，保留自建 " + protectedSet + "，失败 " + failed + "。\n" + detail.toString();
+        String tail = "";
+        if (it.notes.size() > 0) {
+            tail = "\n有 " + it.notes.size() + " 个文件超上限被跳过：" + it.notes.get(0)
+                    + (it.notes.size() > 1 ? " 等" : "");
+        }
+        return "官方脚本包：新增 " + added + "，更新 " + updated + "，保留自建 " + protectedSet + "，失败 " + failed + "。\n" + detail.toString() + tail;
     }
 
     static boolean safeSetId(String raw) {
@@ -1320,11 +1314,6 @@ public final class ScriptPool {
         }
         String r = raw.trim().toLowerCase(Locale.ROOT);
         return r.matches("[a-z0-9_-]{2,40}");
-    }
-
-    static byte[] readEntryAll(ZipFile zf, ZipEntry e) {
-        Unzip.Bytes b = Unzip.read(zf, e, Unzip.SCRIPT_MAX_ENTRY);
-        return b.data;
     }
 
 

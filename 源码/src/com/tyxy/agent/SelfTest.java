@@ -47,6 +47,7 @@ public class SelfTest {
             p14(r, c);
             p15(r, c);
             p16(r, c);
+            p17(r, c);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -652,6 +653,70 @@ public class SelfTest {
         ok(r, "AI 打包走统一出口", nz.startsWith("已打包") && new java.io.File(dir, "net.zip").isFile(), nz);
         String nu = com.tyxy.agent.Net.unzip(new java.io.File(dir, "net.zip").getAbsolutePath(), new java.io.File(dir, "back").getAbsolutePath());
         ok(r, "AI 解压走统一出口", nu.startsWith("已解压") && new java.io.File(dir, "back/evt/a.txt").isFile(), nu);
+        com.tyxy.agent.Fs.wipe(dir);
+    }
+
+    static void p17(R r, Context c) {
+        java.io.File dir = new java.io.File(c.getCacheDir(), "st-items");
+        com.tyxy.agent.Fs.wipe(dir);
+        dir.mkdirs();
+        java.io.File src = new java.io.File(dir, "pack");
+        java.io.File sub = new java.io.File(src, "sub");
+        sub.mkdirs();
+        try {
+            java.io.FileOutputStream fo = new java.io.FileOutputStream(new java.io.File(src, "a.txt"));
+            fo.write("AA".getBytes("UTF-8"));
+            fo.close();
+            java.io.FileOutputStream f2 = new java.io.FileOutputStream(new java.io.File(sub, "b.txt"));
+            f2.write("BBB".getBytes("UTF-8"));
+            f2.close();
+        } catch (Throwable t) {
+            ok(r, "造条目目录", false, t.getClass().getSimpleName());
+            return;
+        }
+        java.util.ArrayList<java.io.File> one = new java.util.ArrayList<java.io.File>();
+        one.add(src);
+        int[] cnt = new int[1];
+        long[] by = new long[1];
+        java.io.File z1 = new java.io.File(dir, "one.zip");
+        String mk = com.tyxy.agent.Fs.zipMany(one, z1, null, cnt, by);
+        ok(r, "zipMany 走共用内核", mk.startsWith("已打包") && cnt[0] == 2 && by[0] == 5L, mk);
+        com.tyxy.agent.core.Unzip.Items it = com.tyxy.agent.core.Unzip.open(z1);
+        try {
+            ok(r, "开包成功", it.ok() && it.ents.size() >= 2, it.info.err + "/" + it.ents.size());
+            ok(r, "文件计数", it.files() == 2, "" + it.files());
+            ok(r, "按名查找", it.find("pack/a.txt") != null, "");
+            ok(r, "按尾查找", it.byEnd("b.txt") != null, "");
+            com.tyxy.agent.core.Unzip.Bytes b = it.read(it.find("pack/a.txt"), 100L);
+            ok(r, "限内读取", b.data != null && b.data.length == 2, "");
+            com.tyxy.agent.core.Unzip.Bytes b2 = it.read(it.find("pack/a.txt"), 1L);
+            ok(r, "超限记录提示", b2.tooBig && b2.data == null && it.notes.size() == 1, "" + it.notes.size());
+        } finally {
+            it.close();
+        }
+        ok(r, "非包开不动", !com.tyxy.agent.core.Unzip.open(new java.io.File(dir, "none.zip")).ok(), "");
+        String ls = FilePrep.zipList(z1.getAbsolutePath());
+        ok(r, "文件清单可读", ls.contains("[文件]") && ls.contains("pack/a.txt"), "");
+        String zt = FilePrep.zipText(z1.getAbsolutePath());
+        ok(r, "包内文本抽出", zt.contains("pack/a.txt") && zt.contains("AA") && zt.contains("文本文件的内容"), "");
+        String of = FilePrep.officeText(z1.getAbsolutePath());
+        ok(r, "非 office 包返回空", of.length() == 0, "");
+        final int[] n2 = new int[1];
+        java.io.File z2 = new java.io.File(dir, "cx.zip");
+        String cx = com.tyxy.agent.Fs.zipMany(one, z2, new com.tyxy.agent.Fs.Stop() {
+            public boolean cancelled() {
+                n2[0]++;
+                return n2[0] > 1;
+            }
+        }, new int[1], new long[1]);
+        ok(r, "取消不留残片", cx.indexOf("已取消") >= 0 && !z2.exists()
+                && !new java.io.File(dir, "cx.zip.part").exists(), cx);
+        java.util.LinkedHashMap<String, byte[]> texts = new java.util.LinkedHashMap<String, byte[]>();
+        texts.put("only.txt", "X".getBytes());
+        String ow = com.tyxy.agent.Fs.zipWrite(z1, null, texts, 0L, null, new int[1], new long[1]);
+        com.tyxy.agent.core.Unzip.Items it2 = com.tyxy.agent.core.Unzip.open(z1);
+        ok(r, "覆盖旧包可用", ow.startsWith("ok: ") && it2.ok() && it2.files() == 1, ow);
+        it2.close();
         com.tyxy.agent.Fs.wipe(dir);
     }
 
