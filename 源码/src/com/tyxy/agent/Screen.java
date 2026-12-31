@@ -468,6 +468,85 @@ public class Screen {
     }
 
 
+    public static long sign() {
+        if (SVC == null) {
+            return 0L;
+        }
+        AccessibilityNodeInfo root = null;
+        try {
+            root = SVC.getRootInActiveWindow();
+            if (root == null) {
+                return 0L;
+            }
+            java.util.ArrayList<String> ts = new java.util.ArrayList<String>();
+            walkText(root, ts, 0);
+            return com.tyxy.agent.core.Sig.of(ts);
+        } catch (Throwable t) {
+            return 0L;
+        } finally {
+            if (root != null) {
+                try {
+                    root.recycle();
+                } catch (Throwable t) {
+                }
+            }
+        }
+    }
+
+    public static final int NO_Y = -999999;
+
+    public static int pageY() {
+        try {
+            if (Agent.I == null) {
+                return NO_Y;
+            }
+            String r = Agent.I.readJs("(function(){try{var y=window.scrollY;"
+                    + "if(y===undefined||y===null){y=document.documentElement.scrollTop||document.body.scrollTop||0;}"
+                    + "return String(Math.round(y));}catch(e){return 'x';}})()", 1200);
+            if (r == null) {
+                return NO_Y;
+            }
+            String t = r.trim();
+            if (t.startsWith("\"") && t.endsWith("\"")) {
+                t = t.substring(1, t.length() - 1);
+            }
+            if (t.length() == 0 || t.equals("x") || t.equals("null")) {
+                return NO_Y;
+            }
+            return Integer.parseInt(t);
+        } catch (Throwable t) {
+            return NO_Y;
+        }
+    }
+
+    static void walkText(AccessibilityNodeInfo n, java.util.ArrayList<String> out, int depth) {
+        if (n == null || depth > 40 || out.size() > 400) {
+            return;
+        }
+        try {
+            CharSequence tx = n.getText();
+            if (tx != null && tx.length() > 0) {
+                out.add(tx.toString());
+            }
+            CharSequence ds = n.getContentDescription();
+            if (ds != null && ds.length() > 0) {
+                out.add(ds.toString());
+            }
+            int cn = n.getChildCount();
+            for (int i = 0; i < cn; i++) {
+                AccessibilityNodeInfo c = n.getChild(i);
+                if (c != null) {
+                    walkText(c, out, depth + 1);
+                    try {
+                        c.recycle();
+                    } catch (Throwable t) {
+                    }
+                }
+            }
+        } catch (Throwable t) {
+        }
+    }
+
     public static String scroll(String dir, int times) {
         int w = 1080;
         int h = 1920;
@@ -479,6 +558,9 @@ public class Screen {
         }
         String d = dir == null ? "down" : dir.trim().toLowerCase(java.util.Locale.US);
         int ok = 0;
+        int dead = 0;
+        long last = sign();
+        int lastY = pageY();
         for (int i = 0; i < times; i++) {
             int x1 = w / 2;
             int y1 = h / 2;
@@ -506,8 +588,31 @@ public class Screen {
                 Thread.sleep(450);
             } catch (Throwable t) {
             }
+            int nowY = pageY();
+            boolean still;
+            if (nowY != NO_Y && lastY != NO_Y) {
+                still = nowY == lastY;
+                lastY = nowY;
+            } else {
+                long now = sign();
+                still = com.tyxy.agent.core.Sig.same(last, now);
+                if (!still) {
+                    last = now;
+                }
+            }
+            if (still) {
+                dead++;
+            } else {
+                dead = 0;
+            }
+            if (dead >= 2) {
+                return "已滚 " + ok + " 次（" + d + "），后 2 次界面完全没变："
+                        + (d.equals("down") ? "多半已经到底" : (d.equals("up") ? "多半已经到顶" : "这一侧到头了"))
+                        + "，换个方向或先 <ui only=\"click\"/> 看当前有哪些可点项，不要再盲滚。屏幕 " + w + "x" + h;
+            }
         }
-        return "已滚 " + ok + " 次（" + d + "），屏幕 " + w + "x" + h;
+        return "已滚 " + ok + " 次（" + d + "）" + (dead > 0 ? "，最后 1 次界面没变（可能已到头）" : "")
+                + "，屏幕 " + w + "x" + h;
     }
 
     public static String typeText(String text) {
@@ -804,6 +909,7 @@ public class Screen {
             String t0 = tap(Integer.parseInt(p0[0]), Integer.parseInt(p0[1]));
             return "当前屏就找到并点了：「" + text + "」→ " + t0;
         }
+        int dead = 0;
         for (int i = 0; i < max; i++) {
             String sc = scroll(d, 1);
             if (sc.indexOf("失败") >= 0) {
@@ -812,6 +918,17 @@ public class Screen {
             try {
                 Thread.sleep(300);
             } catch (Throwable t) {
+            }
+            if (sc.indexOf("没变") >= 0) {
+                dead++;
+            } else {
+                dead = 0;
+            }
+            if (dead >= 2) {
+                return "往" + d + "滚了 " + (i + 1) + " 屏都没变化（"
+                        + (d.equals("down") ? "已经到底" : (d.equals("up") ? "已经到顶" : "这一侧到头"))
+                        + "），「" + text + "」不在这条方向上：换 dir=\"up\" 或先 <ui/> 确认它叫什么"
+                        + Ui.nearHint(text);
             }
             String[] p = spot(text, false);
             if (p == null) {

@@ -9,6 +9,10 @@ public class AgentService extends AccessibilityService {
         super.onServiceConnected();
         Screen.SVC = this;
         try {
+            com.tyxy.agent.core.Health.setA11y(true);
+        } catch (Throwable t) {
+        }
+        try {
             Agent.log("无障碍服务已连接，读屏/点击可用");
         } catch (Throwable t) {
         }
@@ -27,6 +31,10 @@ public class AgentService extends AccessibilityService {
 
     public void onDestroy() {
         Screen.SVC = null;
+        try {
+            com.tyxy.agent.core.Health.setA11y(false);
+        } catch (Throwable t) {
+        }
         super.onDestroy();
     }
 }

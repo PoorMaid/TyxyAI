@@ -70,6 +70,7 @@ public class FileManActivity extends Activity {
     volatile int renderGen;
     static final int ROW_STEP = 20;
     static final int ROW_MAX = 600;
+    volatile List<Item> lastItems;
     TextView pickTip;
 
     LinearLayout list;
@@ -961,11 +962,90 @@ public class FileManActivity extends Activity {
             refreshNavState();
             return;
         }
-        List<Item> items = collect(true);
-        sortItems(items);
-        render(items);
+        final String dir = cur;
+        final String kk = key == null ? "" : key;
+        final boolean hid = showHidden;
+        final String filt = pickFilter;
+        final int mode = sortMode;
+        final int g = ++renderGen;
         crumb.setText(crumbText());
         refreshNavState();
+        showBusy("正在读 " + (kk.length() > 0 ? "「" + kk + "」" : "目录") + " …");
+        com.tyxy.agent.core.Pool.raw("fileman:list", new Runnable() {
+            public void run() {
+                List<Item> items;
+                try {
+                    items = collectAt(dir, true, hid, kk, filt);
+                    sortIn(items, mode);
+                } catch (Throwable t) {
+                    items = new ArrayList<Item>();
+                    com.tyxy.agent.core.Fails.add("fileman:list", t);
+                }
+                final List<Item> out = items;
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        try {
+                            if (g != renderGen || isFinishing() || !dir.equals(cur)) return;
+                            render(out);
+                        } catch (Throwable t) {
+                            com.tyxy.agent.core.Fails.add("fileman:render", t);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    void showBusy(String msg) {
+        try {
+            list.removeAllViews();
+            ckViews.clear();
+            TextView b = Style.label(this, msg, 13f, Style.SUB);
+            b.setPadding(Style.dp(this, 16), Style.dp(this, 28), Style.dp(this, 16), 0);
+            list.addView(b, Style.lp(-1, -2, 0, 0, 0, 0));
+        } catch (Throwable t) {
+        }
+    }
+
+    List<Item> collectAt(String dir, boolean byKey, boolean hid, String k0, String filt0) {
+        File d = new File(dir);
+        List<Item> items = new ArrayList<Item>();
+        File[] all = d.isDirectory() ? d.listFiles() : null;
+        if (all == null) return items;
+        String k = k0 == null ? "" : k0.toLowerCase(Locale.ROOT);
+        String f0 = filt0 == null ? "" : filt0;
+        for (File f : all) {
+            if (f == null) continue;
+            boolean isDir = f.isDirectory();
+            String nm = f.getName();
+            if (!hid && nm.startsWith(".")) continue;
+            if (!isDir && f0.length() > 0 && !extOk(nm, f0)) continue;
+            if (byKey && k.length() > 0 && !nm.toLowerCase(Locale.ROOT).contains(k)) continue;
+            items.add(new Item(f, isDir));
+        }
+        return items;
+    }
+
+    void sortIn(List<Item> items, final int mode) {
+        Collections.sort(items, new Comparator<Item>() {
+            public int compare(Item a, Item b) {
+                if (a.dir != b.dir) return a.dir ? -1 : 1;
+                if (mode == SORT_NAME_DESC) return b.f.getName().compareToIgnoreCase(a.f.getName());
+                if (mode == SORT_TIME_DESC || mode == SORT_TIME_ASC) {
+                    long ta = a.f.lastModified();
+                    long tb = b.f.lastModified();
+                    if (ta != tb) return mode == SORT_TIME_DESC ? (ta > tb ? -1 : 1) : (ta < tb ? -1 : 1);
+                    return a.f.getName().compareToIgnoreCase(b.f.getName());
+                }
+                if (mode == SORT_SIZE_DESC || mode == SORT_SIZE_ASC) {
+                    long sa = a.dir ? 0 : a.f.length();
+                    long sb = b.dir ? 0 : b.f.length();
+                    if (sa != sb) return mode == SORT_SIZE_DESC ? (sa > sb ? -1 : 1) : (sa < sb ? -1 : 1);
+                    return a.f.getName().compareToIgnoreCase(b.f.getName());
+                }
+                return a.f.getName().compareToIgnoreCase(b.f.getName());
+            }
+        });
     }
 
     boolean extOk(String name, String filters) {
@@ -993,6 +1073,7 @@ public class FileManActivity extends Activity {
     }
 
     void render(List<Item> items) {
+        lastItems = items;
         list.removeAllViews();
         ckViews.clear();
         pickTip = null;
@@ -1295,15 +1376,18 @@ public class FileManActivity extends Activity {
             return;
         }
         if (which == 0) {
-            for (Item it : collect(true)) {
+            List<Item> base = lastItems != null ? lastItems
+                    : collectAt(cur, true, showHidden, key == null ? "" : key, pickFilter);
+            for (Item it : base) {
                 if (!it.dir) checked.add(it.f.getAbsolutePath());
             }
-            render(collect(true));
+            render(base);
             return;
         }
         if (which == 1) {
             checked.clear();
-            render(collect(true));
+            render(lastItems != null ? lastItems
+                    : collectAt(cur, true, showHidden, key == null ? "" : key, pickFilter));
             return;
         }
         if (which == 2) { deliverSelected(); return; }

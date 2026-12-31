@@ -2428,9 +2428,20 @@ public class Tools {
                 if (um > 0) {
                     tag.append(tag.length() > 0 ? " " : "").append("max=").append(um);
                 }
-                return wrap("ui", tag.toString(), Ui.list(q, only, uf, um));
+                boolean fresh = "1".equals(attr(c.attrs, "fresh"));
+                if (fresh) {
+                    tag.append(tag.length() > 0 ? " " : "").append("fresh=1");
+                }
+                return wrap("ui", tag.toString(), Ui.list(q, only, uf, um, fresh));
             }
             if (c.name.equals("findtext")) {
+                int fx = (int) num(attr(c.attrs, "index"), -1);
+                if (fx < 0) {
+                    fx = (int) num(attr(c.attrs, "idx"), -1);
+                }
+                if (fx >= 0) {
+                    return wrap("findtext", "index=" + fx, Ui.spotIndex(fx));
+                }
                 String ft = attr(c.attrs, "text");
                 if (ft.length() == 0) {
                     ft = attr(c.attrs, "desc");
@@ -5573,7 +5584,7 @@ public class Tools {
             return "点过的元素记录（成/败次数，含上次走通的招式与总成功率）；bad=\"2\" 只看反复点不动的那些";
         }
         if (c.name.equals("findtext")) {
-            return "只找不点：按文字或描述定位元素，回坐标与是否在屏内";
+            return "只找不点：按文字或描述定位元素，回坐标与是否在屏内；index=\"3\" 按元素表编号定位";
         }
         if (c.name.equals("log")) {
             return "读本机运行日志：" + attr(c.attrs, "n") + " 行";

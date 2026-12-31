@@ -59,6 +59,7 @@ public class SelfTest {
             p26(r, c);
             p27(r, c);
             p28(r, c);
+            p29(r, c);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -1649,6 +1650,38 @@ public class SelfTest {
         ok(r, "写坏值退回未知", com.tyxy.agent.core.Health.touchRate() >= 0, "");
         com.tyxy.agent.core.Health.setTouch(0, 0, 0, "");
         ok(r, "演示完复位为未知", com.tyxy.agent.core.Health.touchRate() == -1, "");
+    }
+
+    static void p29(R r, Context c) {
+        ok(r, "空输入签名是零", com.tyxy.agent.core.Sig.of(new String[0]) == 0L, "");
+        ok(r, "空列表签名是零", com.tyxy.agent.core.Sig.of(new java.util.ArrayList<String>()) == 0L, "");
+        String[] a = new String[] {"设置", "确定", "取消"};
+        long h1 = com.tyxy.agent.core.Sig.of(a);
+        long h2 = com.tyxy.agent.core.Sig.of(new String[] {"设置", "确定", "取消"});
+        ok(r, "同样的界面签名一样", com.tyxy.agent.core.Sig.same(h1, h2), com.tyxy.agent.core.Sig.hex(h1));
+        long h3 = com.tyxy.agent.core.Sig.of(new String[] {"设置", "确定", "删除"});
+        ok(r, "内容变了签名也变", !com.tyxy.agent.core.Sig.same(h1, h3), "");
+        long h4 = com.tyxy.agent.core.Sig.of(new String[] {"设置", "确定"});
+        ok(r, "少一项签名变", !com.tyxy.agent.core.Sig.same(h1, h4), "");
+        ok(r, "空白差异不影响签名",
+                com.tyxy.agent.core.Sig.of(new String[] {"设 置"}) == com.tyxy.agent.core.Sig.of(new String[] {"设置"}), "");
+        ok(r, "全空白当没内容", com.tyxy.agent.core.Sig.of(new String[] {"   ", ""}) == 0L, "");
+        ok(r, "零不当成相同", !com.tyxy.agent.core.Sig.same(0L, 0L), "");
+        ok(r, "零与真值也不相同", !com.tyxy.agent.core.Sig.same(0L, h1), "");
+        ok(r, "签名可打印", com.tyxy.agent.core.Sig.hex(h1).length() > 0, com.tyxy.agent.core.Sig.hex(h1));
+        ok(r, "累加是链式的",
+                com.tyxy.agent.core.Sig.step(com.tyxy.agent.core.Sig.step(com.tyxy.agent.core.Sig.SEED, "a"), "b")
+                        == com.tyxy.agent.core.Sig.of(new String[] {"a", "b"}), "");
+        ok(r, "签名说明成句", com.tyxy.agent.core.Sig.text().indexOf("滚动") >= 0, "");
+
+        com.tyxy.agent.core.Health.setA11y(true);
+        ok(r, "无障碍连上时话术", com.tyxy.agent.core.Health.a11yLine().indexOf("已连上") >= 0,
+                com.tyxy.agent.core.Health.a11yLine());
+        com.tyxy.agent.core.Health.setA11y(false);
+        ok(r, "无障碍断开时话术", com.tyxy.agent.core.Health.a11yLine().indexOf("没连上") >= 0,
+                com.tyxy.agent.core.Health.a11yLine());
+        ok(r, "分页硬顶仍生效", com.tyxy.agent.core.Page.HARD == 200, "");
+        com.tyxy.agent.core.Health.setA11y(Screen.SVC != null);
     }
 
 }

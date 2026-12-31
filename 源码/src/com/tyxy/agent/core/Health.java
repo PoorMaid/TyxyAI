@@ -21,6 +21,16 @@ public final class Health {
     public static final int TASK_WARN = 24;
     public static final int TICK_WARN = 14;
     public static final int BUSY_TIP = 1;
+    public static volatile boolean a11ySvc = false;
+
+    public static void setA11y(boolean on) {
+        a11ySvc = on;
+    }
+
+    public static String a11yLine() {
+        return a11ySvc ? "无障碍：本应用的读屏服务已连上" : "无障碍：本应用的读屏服务没连上（读屏与点击都用不了）";
+    }
+
     public static final int TOUCH_MIN = 8;
     public static final int TOUCH_LOW = 60;
 
@@ -68,6 +78,9 @@ public final class Health {
         public int tickFail;
         public int taskFail;
         public String failBy = "";
+        public boolean a11yOn;
+        public boolean a11ySvc;
+        public String a11yText = "";
         public int touchOk;
         public int touchBad;
         public int touchRate;
@@ -120,7 +133,7 @@ public final class Health {
         }
 
         public String run() {
-            return "线程 " + threads + " · 应用 " + appsNote + "(" + appsCount + ") · 常驻任务 " + tasks
+            return "线程 " + threads + " · 无障碍 " + a11yText + " · 应用 " + appsNote + "(" + appsCount + ") · 常驻任务 " + tasks
                     + "（在跑 " + tasksAlive + "）· 池活跃 " + poolActive
                     + " · 池峰值 " + poolPeak + " · 池满兜底 " + poolReject + " 次"
                     + (touchRate >= 0 ? (" · 点击成 " + touchRate + "%(" + (touchOk + touchBad) + ")") : "")
@@ -220,6 +233,17 @@ public final class Health {
             s.busy = Busy.busyCount();
         } catch (Throwable t) {
         }
+        s.a11ySvc = a11ySvc;
+        if (c != null) {
+            try {
+                android.view.accessibility.AccessibilityManager am =
+                        (android.view.accessibility.AccessibilityManager) c.getSystemService(Context.ACCESSIBILITY_SERVICE);
+                s.a11yOn = am != null && am.isEnabled();
+            } catch (Throwable t) {
+                s.a11yOn = false;
+            }
+        }
+        s.a11yText = !s.a11yOn ? "关" : (s.a11ySvc ? "开并已连上" : "系统开了但本应用服务没连上");
         s.touchOk = touchOk;
         s.touchBad = touchBad;
         s.touchRate = touchRate();
@@ -304,6 +328,13 @@ public final class Health {
         if (s.partCount > 0) {
             s.warns.add("残留 " + s.partCount + " 个 .part 临时包（" + Size.human(s.partBytes)
                     + "），是打包或诊断包被中断留下的；设置·数据与清理里点存储清理可一并清掉，启动时也会自动清 30 分钟前的");
+        }
+        if (!s.a11yOn) {
+            s.tips.add("无障碍总开关是关的：读屏、按文字点、按编号点都用不了，只能截图 + 坐标点。"
+                    + "要让它自己看界面点按钮，去 设置 → 无障碍 里打开本应用的读屏服务");
+        } else if (!s.a11ySvc) {
+            s.warns.add("无障碍总开关是开的，但本应用的读屏服务没连上：多半是服务被系统回收或权限被关。"
+                    + "去 设置 → 无障碍 → 已安装的服务 里把它关掉再打开一次，然后 <auth/> 提醒系统重新绑定");
         }
         if (s.touchRate >= 0 && s.touchOk + s.touchBad >= TOUCH_MIN && s.touchRate < TOUCH_LOW) {
             s.tips.add("最近的点击成功率只有 " + s.touchRate + "%（成 " + s.touchOk + " / 败 " + s.touchBad

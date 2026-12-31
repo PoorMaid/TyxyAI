@@ -80,10 +80,20 @@ public class Ui {
         return list(kw, "", 0, 0);
     }
 
+    public static final long LIST_MS = 300;
+
     public static String list(String kw, String only, int from, int max) {
+        return list(kw, only, from, max, false);
+    }
+
+    public static String list(String kw, String only, int from, int max, boolean fresh) {
         String k = kw == null ? "" : kw.trim().toLowerCase(java.util.Locale.US);
         String on = only == null ? "" : only.trim().toLowerCase(java.util.Locale.US);
-        ArrayList<El> all = collect();
+        String pn = fresh ? "?" : pkg();
+        boolean reuse = !fresh && lastEls != null && lastEls.size() > 0
+                && System.currentTimeMillis() - lastAt < LIST_MS
+                && pn.length() > 0 && pn.equals(lastPkg);
+        ArrayList<El> all = reuse ? lastEls : collect();
         if (all == null) {
             String d = domList(kw, 40);
             if (d != null) {
@@ -97,6 +107,7 @@ public class Ui {
         listedAt = System.currentTimeMillis();
         lastEls = all;
         lastAt = listedAt;
+        lastPkg = reuse ? lastPkg : pkg();
         ArrayList<El> els = new ArrayList<El>();
         for (int i = 0; i < all.size(); i++) {
             El e = all.get(i);
@@ -135,7 +146,8 @@ public class Ui {
             cap = com.tyxy.agent.core.Page.cap(max);
         }
         int start = pg[0];
-        b.append("包名：").append(pkgName).append(k.length() == 0 ? "" : " · 含『" + kw + "』").append(on.length() == 0 ? "" : " · 只看" + onlyName(on))
+        b.append("包名：").append(pkgName).append(k.length() == 0 ? "" : " · 含『" + kw + "』")
+                .append(reuse ? " · 界面快照 0.3 秒内（刚操作过就加 fresh=\"1\"）" : "").append(on.length() == 0 ? "" : " · 只看" + onlyName(on))
                 .append(" · 可操作元素 ").append(els.size()).append(" 个")
                 .append(start > 0 ? " · 从第 " + (start + 1) + " 个开始" : "").append('\n');
         int n = 0;
@@ -193,6 +205,28 @@ public class Ui {
         }
         return b.toString();
     }
+
+    public static String spotIndex(int idx) {
+        if (System.currentTimeMillis() - listedAt > 45000L) {
+            return "error: 这份编号超过 45 秒了，先 <ui/> 重新看一遍";
+        }
+        El e = byIndex(idx);
+        if (e == null) {
+            return "error: 没有 [" + idx + "] 号元素，先 <ui/> 重新看一遍";
+        }
+        String label = e.text.length() > 0 ? e.text : (e.desc != null && e.desc.length() > 0 ? e.desc : e.id);
+        if (label.length() > 24) {
+            label = label.substring(0, 24) + "…";
+        }
+        int[] scr = Screen.wh();
+        int h = scr.length > 1 ? scr[1] : 0;
+        boolean off = h > 0 && (e.rect.bottom <= 0 || e.rect.top >= h || e.rect.bottom > h);
+        return "[" + idx + "] 「" + label + "」在 " + e.rect.centerX() + "," + e.rect.centerY()
+                + (off ? "（在屏外，先 <scroll> 或 <scrollto tap=\"0\"/>）" : "（在屏内）")
+                + (e.clickable ? " · 可点" : " · 不可直接点，可能要给父节点或按坐标试");
+    }
+
+    static String lastPkg = "";
 
     static String onlyName(String on) {
         if ("click".equals(on)) {
