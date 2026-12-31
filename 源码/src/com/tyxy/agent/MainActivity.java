@@ -510,6 +510,18 @@ public class MainActivity extends Activity {
                 }
             }
         });
+
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
+            public void run() {
+                try {
+                    int[] p = com.tyxy.agent.core.House.sweepPart(MainActivity.this, 0L, null);
+                    if (p[0] > 0) {
+                        Agent.log("清掉上次没写完的临时文件 " + p[0] + " 个，省回 " + com.tyxy.agent.core.House.size(p[1]));
+                    }
+                } catch (Throwable t) {
+                }
+            }
+        }, "tyxy-tidy");
     }
 
     String uaNow() {

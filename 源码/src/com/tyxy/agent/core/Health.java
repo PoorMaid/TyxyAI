@@ -248,7 +248,7 @@ public final class Health {
         }
         if (s.partCount > 0) {
             s.warns.add("残留 " + s.partCount + " 个 .part 临时包（" + Size.human(s.partBytes)
-                    + "），是打包或诊断包被中断留下的，占着地方可以清");
+                    + "），是打包或诊断包被中断留下的；设置·数据与清理里点存储清理可一并清掉，启动时也会自动清 30 分钟前的");
         }
         if (s.poolReject > 0) {
             s.warns.add("线程池满过 " + s.poolReject + " 次，重活被兜底线程接走了（结果正确，但会更慢）");

@@ -773,7 +773,8 @@ public class FileManActivity extends Activity {
                 isFav(cur) ? "取消收藏当前目录" : "收藏当前目录",
                 "复制当前路径",
                 "在本目录查找大文件",
-                "把当前目录打包成 zip"
+                "把当前目录打包成 zip",
+                "清掉没写完的临时文件（.part）"
         };
         new AlertDialog.Builder(this)
             .setTitle("更多")
@@ -794,12 +795,99 @@ public class FileManActivity extends Activity {
                         } else if (w == 5) copyText(cur);
                         else if (w == 6) bigFiles();
                         else if (w == 7) zipHere();
+                        else if (w == 8) partDlg();
                     } catch (Throwable t) {
                     }
                 }
             })
             .setNegativeButton("关闭", null)
             .show();
+    }
+
+    void partDlg() {
+        final File d = new File(cur);
+        if (!d.isDirectory()) {
+            toast("当前不是目录");
+            return;
+        }
+        com.tyxy.agent.core.Pool.bg(new Runnable() {
+            public void run() {
+                final ArrayList<File> hit = new ArrayList<File>();
+                collectPart(d, hit, 0);
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        try {
+                            if (hit.isEmpty()) {
+                                toast("这个目录里没有没写完的临时文件");
+                                return;
+                            }
+                            long sz = 0L;
+                            for (int i = 0; i < hit.size(); i++) {
+                                sz += hit.get(i).length();
+                            }
+                            new AlertDialog.Builder(FileManActivity.this)
+                                .setTitle("清掉没写完的临时文件")
+                                .setMessage("找到 " + hit.size() + " 个 .part，共 "
+                                        + com.tyxy.agent.core.Size.human(sz)
+                                        + "。\n\n这些是打包、解压或诊断包被中断时留下的半成品，删掉不影响已经完成的文件。")
+                                .setPositiveButton("清掉", new DialogInterface.OnClickListener() {
+                                    public void onClick(DialogInterface dd, int w) {
+                                        com.tyxy.agent.core.Pool.bg(new Runnable() {
+                                            public void run() {
+                                                int n = 0;
+                                                for (int i = 0; i < hit.size(); i++) {
+                                                    File f = hit.get(i);
+                                                    if (f.delete()) {
+                                                        n++;
+                                                    }
+                                                }
+                                                final int done = n;
+                                                runOnUiThread(new Runnable() {
+                                                    public void run() {
+                                                        toast("清掉 " + done + " 个");
+                                                        load();
+                                                    }
+                                                });
+                                            }
+                                        });
+                                    }
+                                })
+                                .setNegativeButton("留着", null)
+                                .show();
+                        } catch (Throwable t) {
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    void collectPart(File d, ArrayList<File> out, int depth) {
+        if (d == null || depth > 6) {
+            return;
+        }
+        File[] fs = d.listFiles();
+        if (fs == null) {
+            return;
+        }
+        long lim = System.currentTimeMillis() - 1800000L;
+        for (int i = 0; i < fs.length; i++) {
+            File f = fs[i];
+            if (f == null) {
+                continue;
+            }
+            if (f.isDirectory()) {
+                collectPart(f, out, depth + 1);
+                continue;
+            }
+            if (!f.getName().endsWith(".part")) {
+                continue;
+            }
+            if (f.lastModified() > lim) {
+                continue;
+            }
+            out.add(f);
+        }
     }
 
     void manualPath() {
@@ -1406,6 +1494,38 @@ public class FileManActivity extends Activity {
                     .show();
             return;
         }
+        long free = 0L;
+        File par = target.getParentFile();
+        if (par != null) {
+            try {
+                free = par.getUsableSpace();
+            } catch (Throwable t) {
+                free = 0L;
+            }
+        }
+        if (info.unpacked > 0L && free > 0L && info.unpacked + (info.unpacked / 20L) > free) {
+            final File tt = target;
+            new AlertDialog.Builder(this)
+                    .setTitle("空间可能不够")
+                    .setMessage("解开要 " + com.tyxy.agent.core.Size.human(info.unpacked)
+                            + "，这个位置只剩 " + com.tyxy.agent.core.Size.human(free) + "。\n\n"
+                            + "可以清点东西再来，或者先解到别的目录；硬解也可能写到一半失败。")
+                    .setPositiveButton("还是解压", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w) {
+                            try {
+                                unzipGo(f, tt, info);
+                            } catch (Throwable t) {
+                            }
+                        }
+                    })
+                    .setNegativeButton("算了", null)
+                    .show();
+            return;
+        }
+        unzipGo(f, target, info);
+    }
+
+    void unzipGo(File f, File target, com.tyxy.agent.core.Unzip.Info info) {
         boolean clash = target.isDirectory() && !emptyDir(target);
         if (clash) {
             new AlertDialog.Builder(this)
@@ -1464,6 +1584,16 @@ public class FileManActivity extends Activity {
                 }
                 if (r.root != null && r.root.length() > 0) {
                     m.append("\n包里自带顶层目录「").append(r.root).append("」，所以多套了一层，进去就到");
+                }
+                if (r.notes.size() > 0) {
+                    m.append("\n没解的部分：");
+                    int lim = Math.min(6, r.notes.size());
+                    for (int i = 0; i < lim; i++) {
+                        m.append("\n· ").append(r.notes.get(i));
+                    }
+                    if (r.notes.size() > lim) {
+                        m.append("\n· 还有 ").append(r.notes.size() - lim).append(" 条同类");
+                    }
                 }
                 if (r.err.length() > 0) {
                     h.fail(r.err);

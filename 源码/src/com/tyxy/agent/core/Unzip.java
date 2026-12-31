@@ -18,6 +18,8 @@ public final class Unzip {
     public static final long DEF_MAX_BYTES = 3L * 1024L * 1024L * 1024L;
     public static final long DEF_MAX_ENTRY = 512L * 1024L * 1024L;
     public static final int DEF_MAX_FILES = 20000;
+    public static final long AT_GAP = 120L;
+
     public static final long SCRIPT_MAX_ENTRY = 4L * 1024L * 1024L;
     public static final long SCRIPT_MAX_BYTES = 64L * 1024L * 1024L;
     public static final int SCRIPT_MAX_FILES = 3000;
@@ -70,6 +72,15 @@ public final class Unzip {
     }
 
     public static final class Res {
+
+        public final ArrayList<String> notes = new ArrayList<String>();
+
+        public void note(String s) {
+            if (s == null || s.length() == 0 || notes.size() >= 20) {
+                return;
+            }
+            notes.add(s);
+        }
 
         public int files;
         public int dirs;
@@ -603,16 +614,9 @@ public final class Unzip {
         Info in = probe(zip);
         r.root = in.root;
         r.encrypted = in.encrypted;
-        if (!in.ok()) {
-            r.err = in.err;
-            return r;
-        }
-        if (in.encrypted) {
-            r.err = "包里有加密条目（需要密码），本版不解";
-            return r;
-        }
-        if (in.unpacked > op.maxBytes) {
-            r.err = "解开要 " + Size.human(in.unpacked) + "，超过上限 " + Size.human(op.maxBytes);
+        String no = why(in, op.maxBytes, 0);
+        if (no.length() > 0) {
+            r.err = no;
             return r;
         }
         if (!dir.exists() && !dir.mkdirs()) {
@@ -635,6 +639,7 @@ public final class Unzip {
             int total = zf.size();
             Enumeration<? extends ZipEntry> en = zf.entries();
             int seen = 0;
+            long lastAt = 0L;
             while (en.hasMoreElements()) {
                 if (st != null && st.cancelled()) {
                     r.cancelled = true;
@@ -642,6 +647,7 @@ public final class Unzip {
                 }
                 if (seen >= op.maxFiles) {
                     r.truncated = true;
+                    r.note("条目数到上限 " + op.maxFiles + "，后面的没解");
                     break;
                 }
                 ZipEntry e = en.nextElement();
@@ -660,10 +666,15 @@ public final class Unzip {
                 }
                 if (!op1.equals(rootCanon) && !op1.startsWith(rootCanon + File.separator)) {
                     r.skipped++;
+                    r.note("越界跳过：" + nm);
                     continue;
                 }
                 if (p != null) {
-                    p.at(nm, seen, total);
+                    long tt = System.currentTimeMillis();
+                    if (seen == 1 || tt - lastAt >= AT_GAP) {
+                        lastAt = tt;
+                        p.at(nm, seen, total);
+                    }
                 }
                 if (e.isDirectory()) {
                     if (!out.exists()) {
@@ -674,11 +685,13 @@ public final class Unzip {
                 }
                 if (r.bytes >= budget) {
                     r.truncated = true;
+                    r.note("总量已到上限，后面的没解");
                     break;
                 }
                 if (out.exists()) {
                     if (op.clash == Fs.CLASH_SKIP) {
                         r.skipped++;
+                        r.note("同名跳过：" + nm);
                         continue;
                     }
                     if (op.clash == Fs.CLASH_RENAME) {
@@ -691,6 +704,7 @@ public final class Unzip {
                 File parent = out.getParentFile();
                 if (parent != null && !parent.exists() && !parent.mkdirs()) {
                     r.failed++;
+                    r.note("建不了目录：" + nm);
                     continue;
                 }
                 long cap = op.maxEntry > 0L ? op.maxEntry : DEF_MAX_ENTRY;
@@ -713,11 +727,13 @@ public final class Unzip {
                         if (got > cap) {
                             r.truncated = true;
                             bad = true;
+                            r.note("单条超上限：" + nm + "（限 " + Size.human(cap) + "）");
                             break;
                         }
                         if (r.bytes + got > budget) {
                             r.truncated = true;
                             bad = true;
+                            r.note("总量到上限：" + nm);
                             break;
                         }
                         os1.write(buf, 0, n);
@@ -725,6 +741,7 @@ public final class Unzip {
                 } catch (Throwable t) {
                     bad = true;
                     r.failed++;
+                    r.note("写入失败：" + nm + "（" + t.getClass().getSimpleName() + "）");
                 } finally {
                     if (is != null) {
                         try {
@@ -751,10 +768,6 @@ public final class Unzip {
                 }
                 r.files++;
                 r.bytes += got;
-                if (r.files >= op.maxFiles) {
-                    r.truncated = true;
-                    break;
-                }
             }
         } catch (Throwable t) {
             r.err = "解压失败 " + t.getClass().getSimpleName()

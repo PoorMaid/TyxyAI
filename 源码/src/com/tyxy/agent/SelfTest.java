@@ -49,6 +49,8 @@ public class SelfTest {
             p16(r, c);
             p17(r, c);
             p18(r, c);
+            p19(r, c);
+            p20(r, c);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -971,4 +973,131 @@ public class SelfTest {
         ok(r, "体积统计无上下文时安全", "?".equals(Clean.size(null)), Clean.size(null));
         Run.end(Run.IDLE, "");
     }
+    static void putZip(java.util.zip.ZipOutputStream zo, String nm, String body) {
+        try {
+            zo.putNextEntry(new java.util.zip.ZipEntry(nm));
+            zo.write(body.getBytes("UTF-8"));
+            zo.closeEntry();
+        } catch (Throwable t) {
+        }
+    }
+
+    static boolean noteHas(com.tyxy.agent.core.Unzip.Res r, String key) {
+        for (int i = 0; i < r.notes.size(); i++) {
+            String s = r.notes.get(i);
+            if (s != null && s.indexOf(key) >= 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static void p19(R r, Context c) {
+        java.io.File dir = new java.io.File(c.getCacheDir(), "st-detail");
+        com.tyxy.agent.Fs.wipe(dir);
+        dir.mkdirs();
+        java.io.File z = new java.io.File(dir, "t.zip");
+        try {
+            java.util.zip.ZipOutputStream zo = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(z));
+            putZip(zo, "ok.txt", "12345");
+            putZip(zo, "../up.txt", "x");
+            putZip(zo, "sub/a.txt", "12345");
+            putZip(zo, "big.txt", "1234567890");
+            zo.close();
+        } catch (Throwable t) {
+            ok(r, "造明细测包", false, t.getClass().getSimpleName());
+            return;
+        }
+        java.io.File o1 = new java.io.File(dir, "o1");
+        com.tyxy.agent.core.Unzip.Res r1 = com.tyxy.agent.core.Unzip.run(z, o1, new com.tyxy.agent.core.Unzip.Opts(), null, null);
+        ok(r, "越界项记明细", noteHas(r1, "越界跳过"), r1.notes.toString());
+        ok(r, "越界计入跳过数", r1.skipped == 1, "" + r1.skipped);
+
+        java.io.File o2 = new java.io.File(dir, "o2");
+        o2.mkdirs();
+        try {
+            java.io.FileOutputStream fo = new java.io.FileOutputStream(new java.io.File(o2, "ok.txt"));
+            fo.write("old".getBytes("UTF-8"));
+            fo.close();
+        } catch (Throwable t) {
+        }
+        com.tyxy.agent.core.Unzip.Opts sk = new com.tyxy.agent.core.Unzip.Opts();
+        sk.clash = com.tyxy.agent.Fs.CLASH_SKIP;
+        com.tyxy.agent.core.Unzip.Res r2 = com.tyxy.agent.core.Unzip.run(z, o2, sk, null, null);
+        ok(r, "同名跳过记明细", noteHas(r2, "同名跳过"), r2.notes.toString());
+
+        com.tyxy.agent.core.Unzip.Opts e1 = new com.tyxy.agent.core.Unzip.Opts();
+        e1.maxEntry = 4L;
+        com.tyxy.agent.core.Unzip.Res r3 = com.tyxy.agent.core.Unzip.run(z, new java.io.File(dir, "o3"), e1, null, null);
+        ok(r, "单条超限记明细", noteHas(r3, "单条超上限") && r3.truncated, r3.notes.toString());
+
+        com.tyxy.agent.core.Unzip.Opts e2 = new com.tyxy.agent.core.Unzip.Opts();
+        e2.maxBytes = 3L;
+        com.tyxy.agent.core.Unzip.Res r4 = com.tyxy.agent.core.Unzip.run(z, new java.io.File(dir, "o4"), e2, null, null);
+        ok(r, "总量超限直接拒", r4.err.length() > 0 && r4.err.indexOf("超过上限") >= 0, r4.err);
+
+        com.tyxy.agent.core.Unzip.Opts e3 = new com.tyxy.agent.core.Unzip.Opts();
+        e3.maxFiles = 1;
+        com.tyxy.agent.core.Unzip.Res r5 = com.tyxy.agent.core.Unzip.run(z, new java.io.File(dir, "o5"), e3, null, null);
+        ok(r, "条目到顶记明细", noteHas(r5, "条目数到上限") && r5.truncated, r5.notes.toString());
+        com.tyxy.agent.core.Unzip.Opts e4 = new com.tyxy.agent.core.Unzip.Opts();
+        e4.maxFiles = 2;
+        com.tyxy.agent.core.Unzip.Res r6 = com.tyxy.agent.core.Unzip.run(z, new java.io.File(dir, "o6"), e4, null, null);
+        ok(r, "条目上限含跳过项", r6.files == 1 && r6.truncated, "" + r6.files);
+
+        com.tyxy.agent.core.Unzip.Res cap = new com.tyxy.agent.core.Unzip.Res();
+        for (int i = 0; i < 30; i++) {
+            cap.note("第 " + i);
+        }
+        ok(r, "明细上限 20 条", cap.notes.size() == 20, "" + cap.notes.size());
+        cap.note("");
+        ok(r, "空明细不记", cap.notes.size() == 20, "" + cap.notes.size());
+
+        java.io.File pOld = new java.io.File(dir, "half.bin.part");
+        java.io.File pNew = new java.io.File(dir, "live.bin.part");
+        java.io.File keep = new java.io.File(dir, "keep.txt");
+        for (int i = 0; i < 3; i++) {
+            try {
+                java.io.File f = i == 0 ? pOld : (i == 1 ? pNew : keep);
+                java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+                fo.write(new byte[]{1, 2, 3, 4});
+                fo.close();
+            } catch (Throwable t) {
+            }
+        }
+        pOld.setLastModified(System.currentTimeMillis() - 7200000L);
+        java.util.ArrayList<java.io.File> ds = new java.util.ArrayList<java.io.File>();
+        ds.add(dir);
+        int[] sp = com.tyxy.agent.Fs.sweepPart(ds, 1800000L, null);
+        ok(r, "清旧的半成品", sp[0] == 1 && !pOld.exists(), "" + sp[0]);
+        ok(r, "旧半成品字节计入", sp[1] == 4L, "" + sp[1]);
+        ok(r, "刚写的半成品留着", pNew.exists(), "");
+        ok(r, "普通文件不动", keep.exists(), "");
+    }
+
+    static void p20(R r, Context c) {
+        java.io.File dir = new java.io.File(c.getCacheDir(), "st-gap");
+        com.tyxy.agent.Fs.wipe(dir);
+        dir.mkdirs();
+        java.io.File z = new java.io.File(dir, "many.zip");
+        try {
+            java.util.zip.ZipOutputStream zo = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(z));
+            for (int i = 0; i < 40; i++) {
+                putZip(zo, "f" + i + ".txt", "row" + i);
+            }
+            zo.close();
+        } catch (Throwable t) {
+            ok(r, "造节流测包", false, t.getClass().getSimpleName());
+            return;
+        }
+        final int[] hits = new int[]{0};
+        com.tyxy.agent.core.Unzip.Res rr = com.tyxy.agent.core.Unzip.run(z, new java.io.File(dir, "out"), new com.tyxy.agent.core.Unzip.Opts(), null, new com.tyxy.agent.core.Unzip.P() {
+            public void at(String name, int done, int total) {
+                hits[0]++;
+            }
+        });
+        ok(r, "进度节流少回调", hits[0] >= 1 && hits[0] < 30, hits[0] + "/40");
+        ok(r, "节流不影响解压数", rr.files == 40, "" + rr.files);
+    }
+
 }

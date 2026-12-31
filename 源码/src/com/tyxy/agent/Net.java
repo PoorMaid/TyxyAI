@@ -102,7 +102,7 @@ public class Net {
         if (r.startsWith("error")) {
             return "error: 打包失败 " + r;
         }
-        return "已打包 " + out + "（" + cnt[0] + " 个文件，" + (o.length() / 1024) + "KB）";
+        return "已打包 " + out + "（" + cnt[0] + " 个文件，" + com.tyxy.agent.core.Size.human(o.length()) + "）";
     }
 
     public static String unzip(String path, String out) {
@@ -124,7 +124,17 @@ public class Net {
         }
         StringBuilder m1 = new StringBuilder("已解压 ").append(rs.files).append(" 个文件到 ").append(out);
         if (rs.skipped > 0) {
-            m1.append("（跳过 ").append(rs.skipped).append(" 个越界或同名项）");
+            m1.append("（跳过 ").append(rs.skipped).append(" 项）");
+        }
+        if (rs.failed > 0) {
+            m1.append("（失败 ").append(rs.failed).append(" 项）");
+        }
+        int ln = Math.min(4, rs.notes.size());
+        for (int i = 0; i < ln; i++) {
+            m1.append("\n· ").append(rs.notes.get(i));
+        }
+        if (rs.notes.size() > ln) {
+            m1.append("\n· 另有 ").append(rs.notes.size() - ln).append(" 条同类");
         }
         if (rs.charset != null && rs.charset.length() > 0 && !"UTF-8".equals(rs.charset)) {
             m1.append("\n文件名按 ").append(rs.charset).append(" 解出");
@@ -179,7 +189,7 @@ public class Net {
             fos = new FileOutputStream(dst);
             sc.compress(Bitmap.CompressFormat.JPEG, 86, fos);
             fos.flush();
-            return "已输出 " + dst + "（" + tw + "×" + th + "，" + (new File(dst).length() / 1024) + "KB，原图 " + w0 + "×" + h0 + "）";
+            return "已输出 " + dst + "（" + tw + "×" + th + "，" + com.tyxy.agent.core.Size.human(new File(dst).length()) + "，原图 " + w0 + "×" + h0 + "）";
         } catch (Throwable t) {
             return "error: 处理失败 " + t;
         } finally {

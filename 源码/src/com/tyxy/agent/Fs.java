@@ -737,6 +737,59 @@ public class Fs {
         return 1;
     }
 
+    public static int[] sweepPart(java.util.List<File> dirs, long olderMs, Stop st) {
+        int[] out = new int[]{0, 0};
+        if (dirs == null) {
+            return out;
+        }
+        long lim = olderMs > 0L ? olderMs : 30L * 60L * 1000L;
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < dirs.size(); i++) {
+            sweepPartDir(dirs.get(i), lim, now, st, out, 0);
+        }
+        return out;
+    }
+
+    static void sweepPartDir(File dir, long lim, long now, Stop st, int[] out, int depth) {
+        if (dir == null || depth > 6) {
+            return;
+        }
+        if (st != null && st.cancelled()) {
+            return;
+        }
+        File[] fs = dir.listFiles();
+        if (fs == null) {
+            return;
+        }
+        for (int i = 0; i < fs.length; i++) {
+            File f = fs[i];
+            if (f == null) {
+                continue;
+            }
+            if (f.isDirectory()) {
+                sweepPartDir(f, lim, now, st, out, depth + 1);
+                continue;
+            }
+            if (!f.getName().endsWith(".part")) {
+                continue;
+            }
+            long age = now - f.lastModified();
+            if (age < lim) {
+                continue;
+            }
+            long sz = f.length();
+            boolean gone = f.delete();
+            if (!gone) {
+                wipe(f);
+                gone = !f.exists();
+            }
+            if (gone) {
+                out[0]++;
+                out[1] += sz;
+            }
+        }
+    }
+
     public static boolean sizeOf(File f, Stop st, long[] bytes, int[] files) {
         if (f == null || !f.exists()) {
             return false;

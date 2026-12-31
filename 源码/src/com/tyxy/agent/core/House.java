@@ -94,6 +94,9 @@ public final class House {
             }
             acc = sweepDir(new File(dir, "shots"), KEEP_BULK, acc);
             acc = sweepDir(new File(dir, "pick"), KEEP_BULK, acc);
+            int[] part = sweepPart(c, KEEP_PART, null);
+            acc[0] = acc[0] + part[0];
+            acc[1] = acc[1] + part[1];
         } catch (Throwable t) {
             b.append("清缓存目录时出错：").append(t).append("\n");
         }
@@ -107,6 +110,29 @@ public final class House {
             b.append("（没降，说明多数内存还被页面和缓存占着，正常）");
         }
         return b.toString();
+    }
+
+    static final long KEEP_PART = 1800000L;
+
+    public static int[] sweepPart(Context c, long olderMs, com.tyxy.agent.Fs.Stop st) {
+        int[] acc = new int[]{0, 0};
+        if (c == null) {
+            return acc;
+        }
+        java.util.ArrayList<File> dirs = new java.util.ArrayList<File>();
+        try {
+            dirs.add(c.getCacheDir());
+            dirs.add(c.getFilesDir());
+            File ext = c.getExternalFilesDir(null);
+            if (ext != null) {
+                dirs.add(ext);
+            }
+        } catch (Throwable t) {
+        }
+        int[] one = com.tyxy.agent.Fs.sweepPart(dirs, olderMs > 0L ? olderMs : KEEP_PART, st);
+        acc[0] = one[0];
+        acc[1] = one[1];
+        return acc;
     }
 
     public static String tidy(Context c) {
