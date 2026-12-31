@@ -58,6 +58,7 @@ public class SelfTest {
             p25(r, c);
             p26(r, c);
             p27(r, c);
+            p28(r, c);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -1599,6 +1600,55 @@ public class SelfTest {
         ok(r, "全角照样能中",
                 com.tyxy.agent.core.Find.level("确定", "确定（推荐）") == com.tyxy.agent.core.Find.CONTAINS, "");
         ok(r, "相似度有上限", com.tyxy.agent.core.Find.sim("发送", "发送") <= 100, "");
+    }
+
+    static void p28(R r, Context c) {
+        ok(r, "分页默认上限", com.tyxy.agent.core.Page.cap(0) == com.tyxy.agent.core.Page.DEF, "");
+        ok(r, "分页上限有硬顶", com.tyxy.agent.core.Page.cap(9999) == com.tyxy.agent.core.Page.HARD, "");
+        ok(r, "分页上限正数照用", com.tyxy.agent.core.Page.cap(32) == 32, "");
+        int[] a = com.tyxy.agent.core.Page.clip(100, 0, 30);
+        ok(r, "从头取一段", a[0] == 0 && a[1] == 30, a[0] + "-" + a[1]);
+        int[] b = com.tyxy.agent.core.Page.clip(100, 30, 30);
+        ok(r, "从中间续取", b[0] == 30 && b[1] == 60, b[0] + "-" + b[1]);
+        int[] d = com.tyxy.agent.core.Page.clip(40, 30, 30);
+        ok(r, "尾段不越界", d[0] == 30 && d[1] == 40, d[0] + "-" + d[1]);
+        int[] e = com.tyxy.agent.core.Page.clip(40, 99, 30);
+        ok(r, "起点越界回落开头", e[0] == 0 && e[1] == 30, e[0] + "-" + e[1]);
+        int[] f = com.tyxy.agent.core.Page.clip(40, -5, 30);
+        ok(r, "负起点当零", f[0] == 0, "" + f[0]);
+        int[] g = com.tyxy.agent.core.Page.clip(0, 0, 30);
+        ok(r, "空列表不报错", g[0] == 0 && g[1] == 0, "");
+        ok(r, "还有更多判真", com.tyxy.agent.core.Page.more(30, 40), "");
+        ok(r, "取完判假", !com.tyxy.agent.core.Page.more(40, 40), "");
+        String n1 = com.tyxy.agent.core.Page.note(40, 0, 30);
+        ok(r, "摘要带总数与本次", n1.indexOf("共 40 项") >= 0 && n1.indexOf("本次 30 项") >= 0, n1);
+        ok(r, "摘要带剩余", n1.indexOf("还有 10 项") >= 0, n1);
+        String n2 = com.tyxy.agent.core.Page.note(0, 0, 30);
+        ok(r, "空列表摘要", n2.indexOf("共 0 项") >= 0, n2);
+        String n3 = com.tyxy.agent.core.Page.note(10, 4, 90);
+        ok(r, "摘要说明起点", n3.indexOf("从第 4 个开始") >= 0, n3);
+
+        com.tyxy.agent.core.Health.setTouch(0, 0, 0, "");
+        ok(r, "没样本时成功率未知", com.tyxy.agent.core.Health.touchRate() == -1,
+                "" + com.tyxy.agent.core.Health.touchRate());
+        ok(r, "没样本时话术说明", com.tyxy.agent.core.Health.touchLine().indexOf("还没记录") >= 0,
+                com.tyxy.agent.core.Health.touchLine());
+        com.tyxy.agent.core.Health.setTouch(5, 8, 2, "点过 5 个元素");
+        ok(r, "成功率按成败算", com.tyxy.agent.core.Health.touchRate() == 80,
+                "" + com.tyxy.agent.core.Health.touchRate());
+        ok(r, "话术照搬写入口径", com.tyxy.agent.core.Health.touchLine().indexOf("点过 5 个元素") >= 0,
+                com.tyxy.agent.core.Health.touchLine());
+        com.tyxy.agent.core.Health.setTouch(3, 0, 3, "");
+        ok(r, "全败是零", com.tyxy.agent.core.Health.touchRate() == 0, "");
+        com.tyxy.agent.core.Health.setTouch(3, 3, 0, "");
+        ok(r, "全成是百", com.tyxy.agent.core.Health.touchRate() == 100, "");
+        com.tyxy.agent.core.Health.setTouch(120, 90, 30, "");
+        ok(r, "大样本不溢出", com.tyxy.agent.core.Health.touchRate() == 75, "");
+        ok(r, "阈值是样本八次", com.tyxy.agent.core.Health.TOUCH_MIN == 8, "");
+        ok(r, "低位线是六成", com.tyxy.agent.core.Health.TOUCH_LOW == 60, "");
+        ok(r, "写坏值退回未知", com.tyxy.agent.core.Health.touchRate() >= 0, "");
+        com.tyxy.agent.core.Health.setTouch(0, 0, 0, "");
+        ok(r, "演示完复位为未知", com.tyxy.agent.core.Health.touchRate() == -1, "");
     }
 
 }

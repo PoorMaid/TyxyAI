@@ -22,6 +22,9 @@ public class Ui {
 
     static int seq = 0;
     static long listedAt;
+    static ArrayList<El> lastEls;
+    static long lastAt;
+    static final long SNAP_MS = 600;
 
     public static String list() {
         return list("");
@@ -74,7 +77,12 @@ public class Ui {
     }
 
     public static String list(String kw) {
+        return list(kw, "", 0, 0);
+    }
+
+    public static String list(String kw, String only, int from, int max) {
         String k = kw == null ? "" : kw.trim().toLowerCase(java.util.Locale.US);
+        String on = only == null ? "" : only.trim().toLowerCase(java.util.Locale.US);
         ArrayList<El> all = collect();
         if (all == null) {
             String d = domList(kw, 40);
@@ -87,9 +95,20 @@ public class Ui {
             return "当前界面没有可读元素（可能是游戏/canvas/纯网页），改用 <ocr/> 读文字，或者 <shot/> 看画面再按坐标点";
         }
         listedAt = System.currentTimeMillis();
+        lastEls = all;
+        lastAt = listedAt;
         ArrayList<El> els = new ArrayList<El>();
         for (int i = 0; i < all.size(); i++) {
             El e = all.get(i);
+            if ("click".equals(on) && !e.clickable) {
+                continue;
+            }
+            if ("input".equals(on) && !e.editable) {
+                continue;
+            }
+            if ("scroll".equals(on) && !e.scrollable) {
+                continue;
+            }
             if (k.length() == 0 || e.text.toLowerCase(java.util.Locale.US).contains(k) || e.id.toLowerCase(java.util.Locale.US).contains(k)
                     || e.type.toLowerCase(java.util.Locale.US).contains(k) || (e.desc != null && e.desc.toLowerCase(java.util.Locale.US).contains(k))) {
                 els.add(e);
@@ -110,11 +129,19 @@ public class Ui {
         StringBuilder b = new StringBuilder();
         int readable = all.size();
         final String pkgName = pkg();
-        b.append("包名：").append(pkgName).append(k.length() == 0 ? "" : " · 含『" + kw + "』").append(" · 可操作元素 ").append(els.size()).append(" 个\n");
+        int[] pg = com.tyxy.agent.core.Page.clip(els.size(), from, max);
+        int cap = pg[1] - pg[0];
+        if (cap <= 0) {
+            cap = com.tyxy.agent.core.Page.cap(max);
+        }
+        int start = pg[0];
+        b.append("包名：").append(pkgName).append(k.length() == 0 ? "" : " · 含『" + kw + "』").append(on.length() == 0 ? "" : " · 只看" + onlyName(on))
+                .append(" · 可操作元素 ").append(els.size()).append(" 个")
+                .append(start > 0 ? " · 从第 " + (start + 1) + " 个开始" : "").append('\n');
         int n = 0;
         int[] scr = Screen.wh();
         int scrH = scr.length > 1 ? scr[1] : 0;
-        for (int i = 0; i < els.size() && b.length() < 2700 && n < 90; i++) {
+        for (int i = start; i < els.size() && b.length() < 2700 && n < cap; i++) {
             El e = els.get(i);
             b.append('[').append(e.index).append("] ");
             String t = e.text.length() > 40 ? e.text.substring(0, 40) + "…" : e.text;
@@ -145,13 +172,39 @@ public class Ui {
             b.append('\n');
             n++;
         }
-        if (n < els.size()) {
-            b.append("（只列了前 ").append(n).append(" 个，还有 ").append(els.size() - n).append(" 个没显示，换个更具体的 q 再筛）\n");
+        if (start + n < els.size()) {
+            StringBuilder nx = new StringBuilder("<ui");
+            if (on.length() > 0) {
+                nx.append(" only=\"").append(on).append("\"");
+            }
+            if (max > 0) {
+                nx.append(" max=\"").append(cap).append("\"");
+            }
+            if (k.length() > 0) {
+                nx.append(" q=\"").append(kw.trim()).append("\"");
+            }
+            nx.append(" from=\"").append(start + n).append("\"/>");
+            b.append("（这次显示第 ").append(start + 1).append("~").append(start + n).append(" 个，还有 ")
+                    .append(els.size() - start - n).append(" 个没显示：接着看用 ").append(nx)
+                    .append("，或换更具体的 q / only=\"click\" 再筛）\n");
         }
         if (readable < 4) {
             b.append("（这个应用没把控件暴露给无障碍，元素很少。别硬凑编号：用 <ocr/> 读文字、<shot/> 看画面，或者按文字点 <tap text=\"…\"/>）\n");
         }
         return b.toString();
+    }
+
+    static String onlyName(String on) {
+        if ("click".equals(on)) {
+            return "可点";
+        }
+        if ("input".equals(on)) {
+            return "可输入";
+        }
+        if ("scroll".equals(on)) {
+            return "可滚";
+        }
+        return on;
     }
 
     public static String clickText(String kw) {
@@ -198,7 +251,7 @@ public class Ui {
     }
 
     public static String nearHint(String kw) {
-        ArrayList<El> els = collect();
+        ArrayList<El> els = (lastEls != null && System.currentTimeMillis() - lastAt < SNAP_MS) ? lastEls : collect();
         if (els == null) {
             return "无障碍没开、读不到元素：先开无障碍，再用 <ocr/> 或 <shot/> 看画面按坐标点。";
         }
@@ -362,6 +415,8 @@ public class Ui {
             ArrayList<El> out = new ArrayList<El>();
             seq = 0;
             walk(root, out, 0);
+            lastEls = out;
+            lastAt = System.currentTimeMillis();
             return out;
         } catch (Throwable t) {
             return null;

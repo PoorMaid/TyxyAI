@@ -161,7 +161,7 @@ public class Docs {
                     + "exec: ‹exec timeout=\"25\" via=\"root|shizuku|dhizuku|app\"›cmd‹/exec› one command per line, must exit by itself; ‹exec bg=\"1\"›long-running cmd‹/exec› starts it in the background, returns at once with the pid (for servers, services, logcat, sleep loops)\n"
                     + "files: ‹ls path=\"/sdcard\"/› ‹read path start len/› ‹read path from to/› ‹write path append=\"1\"›text‹/write› ‹mkdir path/› ‹cp from to/› ‹mv from to/› ‹rm path dir=\"1\" force=\"1\"/› ‹rmdir path/› ‹find path name max depth/› ‹grep path pattern max/› ‹replace path find repl/› ‹hash path=\"/sdcard/a.apk\" alg=\"md5|sha1|sha256\"/› ‹hash text=\"abc\"/› ‹zip path out/› ‹unzip path out/› ‹unzip path/›（只看包内） ‹unzip path out/ into=\"1\"/›（按包名建子目录） ‹shrink path width/›\n"
                     + "attach: ‹file path=\"…\"/› sends a file (auto images), ‹image path=\"…\"/› sends one image, ‹shot/› screenshot as attachment, ‹shot marks=\"1\"/› numbered (matches ‹ui/›), ‹shot grid=\"200\"/› coordinate grid, ‹cap path=\"/sdcard/x.jpg\" q=\"90\"/› save only\n"
-                    + "ui: ‹ui q=\"kw\"/› numbered elements, ‹tap x=\"1\" y=\"2\"/› real pixels, ‹tap index=\"3\"/›, ‹tap text=\"发送\"/›, ‹click text=…/› ‹click desc=…/›, ‹longpress text=… idx=\"3\"/› ‹longpress id=\"btn\" nth=\"1\"/›, ‹type text=…/›, ‹swipe x1 y1 x2 y2 ms/›, ‹key name=\"back|home|recents|enter|lock\"/›, ‹scroll …/›, ‹scrollto text dir=\"down\" max=\"6\" tap=\"0\"/›, ‹scrollto id=\"btn_x\" dir=\"down\"/›, ‹waitfor text=… timeout=8000/›, ‹waitfor text=… gone=\"1\"/›, ‹waitfor app=\"pkg\" text=…/›, ‹waitfor file=…|port=…|proc=…|http=…/›, ‹dismiss/›\n"
+                    + "ui: ‹ui q=\"kw\"/› numbered elements (‹ui only=\"click|input|scroll\" from=\"0\" max=\"60\"/› 只看可点/可输入/可滚并翻页), ‹tap x=\"1\" y=\"2\"/› real pixels, ‹tap index=\"3\"/›, ‹tap text=\"发送\"/›, ‹click text=…/› ‹click desc=…/›, ‹longpress text=… idx=\"3\"/› ‹longpress id=\"btn\" nth=\"1\"/›, ‹type text=…/›, ‹swipe x1 y1 x2 y2 ms/›, ‹key name=\"back|home|recents|enter|lock\"/›, ‹scroll …/›, ‹scrollto text dir=\"down\" max=\"6\" tap=\"0\"/›, ‹scrollto id=\"btn_x\" dir=\"down\"/›, ‹waitfor text=… timeout=8000/›, ‹waitfor text=… gone=\"1\"/›, ‹waitfor app=\"pkg\" text=…/›, ‹waitfor file=…|port=…|proc=…|http=…/›, ‹dismiss/›\n"
                     + "apps: ‹apps q=\"kw\"/› list, ‹appinfo pkg=\"…\"/› details, ‹pm do=\"list|install|uninstall|forcestop|grant|revoke|enable|disable|clear|path\" pkg=\"…\" path=\"…\" perm=\"…\" q=\"…\" timeout=\"60\"/›\n"
                     + "launch: ‹open pkg=\"…\"/› or ‹open›应用名‹/open›, ‹act pkg=\"…\" cls=\".Main\"/›, ‹act action=\"android.settings.WIFI_SETTINGS\"/›, ‹intent uri=\"weixin://\"/›\n"
                     + "system: ‹sysinfo/› ‹env/› ‹vol set=\"30|up\"/› ‹sleep sec=\"2\"/› ‹torch on=\"1\"/› ‹say›text‹/say› ‹shutup/› ‹notify title text/› ‹alarm hour=\"7\" min=\"30\" label=\"…\"/› ‹settings name=\"accessibility|storage|battery|notification|overlay|usage|write|dev\"/› ‹loc/› ‹battery/› ‹net/› ‹mode web=\"on\" think=\"on\"/›\n"
@@ -284,6 +284,8 @@ public class Docs {
                     + "- ‹tap text=\"发送\"/› 直接按文字点，找不到会再去 ‹ui/› 的元素里找一次。\n"
                     + "- ‹longpress text=\"某条消息\"/› 按文字长按；也支持 idx / x,y。\n"
                     + "- ‹scrollto text=\"隐私\" dir=\"down\" max=\"6\"/› 滚着找，找到就点（tap=\"0\" 只找不点）。列表里翻东西优先用它，比手算坐标稳。\n"
+                    + "- 只想确认「这个东西到底在不在当前界面」用 ‹findtext text=\"…\"/›：只找不点，回你坐标和「在屏内／在屏外」；不确定要不要动手时先跑它。\n"
+                    + "- ‹ui only=\"click\" from=\"40\" max=\"60\"/› 元素多的时候只看可点项、按段往前翻：默认一次 90 个、最多 200 个，翻完会告诉你还有多少、下一段该填多少。\n"
                     + "- ‹ocr/› 读全部文字（不分编号）。长内容分页 ‹ocr start=\"3000\" len=\"3000\"/›。\n"
                     + "- tap/click/type/scroll 执行后会自动比对界面是否变化，没变会告诉你“这一步可能没生效”。\n"
                     + "- ‹screen/› 看屏幕分辨率，用来算坐标。\n"
@@ -295,6 +297,8 @@ public class Docs {
                     + "- 同名按钮有多个时用 ‹click text=\"确定\" nth=\"1\"/› 点第 2 个（nth 从 0 数）；有控件 id 就直接 ‹click id=\"btn_ok\"/›，比文字稳。‹longpress›、‹scrollto› 也认 id= 和 nth=。\n"
                     + "- ‹ui/› 里标了「同名N个」的，别默认点第一个，先想清楚要第几个；标了「上次点没反应」的，换 id 或换坐标，别原样再点；标了「desc=…」的是这控件的描述，图标的字看不到时可以照它点。\n"
                     + "- 元素坐标后面标了「在屏外」的，说明它这会儿不在可视区：先 ‹scroll› 滚过去，或 ‹scrollto text=…/› 让它自己滚到再点；硬点屏外坐标通常没反应。\n"
+                    + "- 元素多的时候别整屏刷：‹ui only=\"click\"/› 只列能点的，‹ui from=\"60\" max=\"60\"/› 接着往下看，省得关键按钮被截断。\n"
+                    + "- 只想确认某个按钮在不在、在哪儿，别点它：‹findtext text=\"提交\"/›（也认描述）回坐标与在屏内还是屏外；要动它再 ‹tap x y/›。\n"
                     + "- ‹scroll dir=\"down\" times=\"2\"/› 滚列表，dir=up/down/left/right，times 1~10。\n"
                     + "- ‹key name=\"back\"/› 支持 back/home/recents/notifications/enter/menu/power/volumeup/volumedown。\n"
                     + "- ‹pixel x y/› 取颜色，判断按钮状态用。\n"
@@ -335,7 +339,9 @@ public class Docs {
                     + "- ‹shot marks=\"1\"/› 截图上会画出界面元素的编号框，编号和 ‹ui/› 里的一致。"
                     + "遇到不给无障碍信息的界面，先 ‹ui/› 再 ‹shot marks=\"1\"/›，就能照着编号点 ‹tap index=\"3\"/›。\n"
                     + "- ‹shot grid=\"200\"/› 画坐标网格，用来量坐标。\n"
-                    + "- ‹hitmem/› 看哪些文字点过、界面有没有变，开头一行是总成功率和元素数；‹hitmem q=\"包名或文字\"/› 只看相关的几条；‹ui/› 里每个可点元素也会标「上次点成功／上次点没反应」，成功过的还会写用了哪一招。";
+                    + "- ‹hitmem/› 看哪些文字点过、界面有没有变，开头一行是总成功率和元素数；‹hitmem q=\"包名或文字\"/› 只看相关的几条；‹hitmem bad=\"2\"/>› 只列反复点不动的元素（败 ≥2 次且败多于成，按失败次数排）；‹ui/› 里每个可点元素也会标「上次点成功／上次点没反应」，成功过的还会写用了哪一招。"
+                    + "这个成功率同时进体检：点过的样本满 8 次、成功率低于 60% 时，体检会直接给出处理办法，"
+                    + "不用等你自己发现「怎么老是点不中」。";
         }
         if (k.equals("fails")) {
             return "fails：‹fails/› 列出被兜住的异常（按来源分类：后台线程/界面定时器/常驻任务，带最近一次原因与次数），"

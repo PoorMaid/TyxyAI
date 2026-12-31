@@ -21,6 +21,25 @@ public final class Health {
     public static final int TASK_WARN = 24;
     public static final int TICK_WARN = 14;
     public static final int BUSY_TIP = 1;
+    public static final int TOUCH_MIN = 8;
+    public static final int TOUCH_LOW = 60;
+
+    public static volatile int touchOk = 0;
+    public static volatile int touchBad = 0;
+    public static volatile int touchKeys = 0;
+    public static volatile String touchText = "";
+
+    public static synchronized void setTouch(int keys, int ok, int bad, String text) {
+        touchKeys = keys;
+        touchOk = ok;
+        touchBad = bad;
+        touchText = text == null ? "" : text;
+    }
+
+    public static int touchRate() {
+        int all = touchOk + touchBad;
+        return all <= 0 ? -1 : touchOk * 100 / all;
+    }
 
     public static final class Snap {
 
@@ -49,6 +68,10 @@ public final class Health {
         public int tickFail;
         public int taskFail;
         public String failBy = "";
+        public int touchOk;
+        public int touchBad;
+        public int touchRate;
+        public String touchText = "";
         public int appsMode;
         public int appsCount;
         public String appsNote = "";
@@ -100,6 +123,7 @@ public final class Health {
             return "线程 " + threads + " · 应用 " + appsNote + "(" + appsCount + ") · 常驻任务 " + tasks
                     + "（在跑 " + tasksAlive + "）· 池活跃 " + poolActive
                     + " · 池峰值 " + poolPeak + " · 池满兜底 " + poolReject + " 次"
+                    + (touchRate >= 0 ? (" · 点击成 " + touchRate + "%(" + (touchOk + touchBad) + ")") : "")
                     + (failCount > 0 ? (" · 兜住异常 " + failCount + " 次") : "");
         }
 
@@ -196,6 +220,10 @@ public final class Health {
             s.busy = Busy.busyCount();
         } catch (Throwable t) {
         }
+        s.touchOk = touchOk;
+        s.touchBad = touchBad;
+        s.touchRate = touchRate();
+        s.touchText = touchText;
         judge(s);
         return s;
     }
@@ -277,6 +305,11 @@ public final class Health {
             s.warns.add("残留 " + s.partCount + " 个 .part 临时包（" + Size.human(s.partBytes)
                     + "），是打包或诊断包被中断留下的；设置·数据与清理里点存储清理可一并清掉，启动时也会自动清 30 分钟前的");
         }
+        if (s.touchRate >= 0 && s.touchOk + s.touchBad >= TOUCH_MIN && s.touchRate < TOUCH_LOW) {
+            s.tips.add("最近的点击成功率只有 " + s.touchRate + "%（成 " + s.touchOk + " / 败 " + s.touchBad
+                    + "）：常见原因是列表已经滚走、控件被弹窗挡住、或同一句话点了多个同名元素。"
+                    + "动手前先 <ui only=\"click\"/> 看当前可点项，别照旧坐标硬点；用 <hitmem/> 看哪些元素反复点不动");
+        }
         if (s.appsMode == Apps.LIMITED) {
             s.tips.add("应用列表只有 " + s.appsCount + " 个，是系统只允许本应用看见的部分；新版安装包里已带全量查询声明，"
                     + "Android 11 及以上的机器装上后能列全，个别厂商 ROM 仍限制则属厂商行为，可用带特权的机器查看完整清单");
@@ -334,6 +367,10 @@ public final class Health {
         if (s.poolPeak > 0 && s.poolActive >= s.poolPeak && s.poolReject == 0) {
             s.tips.add("池子正好跑满（峰值 " + s.poolPeak + "），再提交会排一下队");
         }
+    }
+
+    public static String touchLine() {
+        return touchRate() < 0 ? "点击：还没记录" : "点击：" + touchText;
     }
 
     public static String line(Snap s) {

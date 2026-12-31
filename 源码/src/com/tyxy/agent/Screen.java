@@ -204,7 +204,7 @@ public class Screen {
             Rect r = new Rect();
             hit.getBoundsInScreen(r);
             boolean ok = hit.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-            String label = hit.getText() != null ? hit.getText().toString() : "";
+            String label = Ui.textOf(hit);
             root.recycle();
             if (!ok) {
                 String t = tap(r.centerX(), r.centerY());
@@ -314,19 +314,7 @@ public class Screen {
             }
             Rect r = new Rect();
             hit.getBoundsInScreen(r);
-            String label = "";
-            try {
-                CharSequence ds = hit.getContentDescription();
-                label = ds == null ? "" : ds.toString();
-            } catch (Throwable t) {
-            }
-            if (label.length() == 0) {
-                try {
-                    CharSequence tx = hit.getText();
-                    label = tx == null ? "" : tx.toString();
-                } catch (Throwable t) {
-                }
-            }
+            String label = Ui.textOf(hit);
             boolean ok = hit.performAction(AccessibilityNodeInfo.ACTION_CLICK);
             if (!ok) {
                 String t2 = tap(r.centerX(), r.centerY());
@@ -728,6 +716,75 @@ public class Screen {
         return "等了 " + timeoutMs + "ms「" + text + "」还在，可能还没加载完";
     }
 
+    static String[] spot(String kw, boolean exact) {
+        AgentService s = SVC;
+        if (s == null || kw == null || kw.trim().length() == 0) {
+            return null;
+        }
+        AccessibilityNodeInfo root = null;
+        try {
+            root = s.getRootInActiveWindow();
+            if (root == null) {
+                return null;
+            }
+            List<AccessibilityNodeInfo> l = root.findAccessibilityNodeInfosByText(kw);
+            AccessibilityNodeInfo hit = null;
+            if (l != null && l.size() > 0) {
+                for (int i = 0; i < l.size(); i++) {
+                    AccessibilityNodeInfo n = l.get(i);
+                    String t = "";
+                    try {
+                        CharSequence tx = n.getText();
+                        t = tx == null ? "" : tx.toString();
+                    } catch (Throwable tt) {
+                    }
+                    if (exact && !com.tyxy.agent.core.Find.same(kw, t)) {
+                        continue;
+                    }
+                    hit = n;
+                    break;
+                }
+            }
+            if (hit == null) {
+                hit = descHit(root, kw, exact, null);
+            }
+            if (hit == null) {
+                return null;
+            }
+            Rect r = new Rect();
+            hit.getBoundsInScreen(r);
+            int[] wh0 = wh();
+            if (r.width() <= 0 || r.height() <= 0 || (wh0[1] > 0 && (r.bottom <= 0 || r.top >= wh0[1]))) {
+                return new String[]{"-1", "-1", Ui.textOf(hit), "屏外"};
+            }
+            return new String[]{"" + r.centerX(), "" + r.centerY(), Ui.textOf(hit), "屏内"};
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            try {
+                if (root != null) {
+                    root.recycle();
+                }
+            } catch (Throwable t) {
+            }
+        }
+    }
+
+    public static String findText(String text, boolean exact) {
+        if (SVC == null) {
+            return "无障碍没开，找元素需要无障碍；可以先 <ocr/> 找文字";
+        }
+        String[] p = spot(text, exact);
+        if (p == null) {
+            return "没找到「" + text + "」\n" + Ui.nearHint(text);
+        }
+        if ("-1".equals(p[0])) {
+            return "「" + text + "」在屏外（" + (p[2].length() > 20 ? p[2].substring(0, 20) + "…" : p[2])
+                    + "）：用 <scrollto text=\"" + text + "\" tap=\"0\"/> 先滚到屏内确认，再决定点不点";
+        }
+        return "找到「" + (p[2].length() > 20 ? p[2].substring(0, 20) + "…" : p[2]) + "」在 " + p[0] + "," + p[1];
+    }
+
     public static String scrollToText(String text, String dir, int max, boolean tapIt) {
         if (text == null || text.trim().length() == 0) {
             return "要指定 text";
@@ -739,13 +796,13 @@ public class Screen {
         if (max > 12) {
             max = 12;
         }
-        String first = clickText(text, false);
-        boolean miss = first.indexOf("没找到") >= 0 || first.indexOf("找不到") >= 0;
-        if (!miss) {
-            if (tapIt) {
-                return "当前屏就找到了：" + first;
+        String[] p0 = spot(text, false);
+        if (p0 != null && !"-1".equals(p0[0])) {
+            if (!tapIt) {
+                return "当前屏就找到了「" + text + "」在 " + p0[0] + "," + p0[1] + "（没点，按 tap=\"1\" 才点）";
             }
-            return "当前屏就找到了「" + text + "」";
+            String t0 = tap(Integer.parseInt(p0[0]), Integer.parseInt(p0[1]));
+            return "当前屏就找到并点了：「" + text + "」→ " + t0;
         }
         for (int i = 0; i < max; i++) {
             String sc = scroll(d, 1);
@@ -756,16 +813,22 @@ public class Screen {
                 Thread.sleep(300);
             } catch (Throwable t) {
             }
-            String r = clickText(text, false);
-            boolean miss2 = r.indexOf("没找到") >= 0 || r.indexOf("找不到") >= 0;
-            if (!miss2) {
-                if (tapIt) {
-                    return "滚了 " + (i + 1) + " 屏找到并点了：" + r;
-                }
-                return "滚了 " + (i + 1) + " 屏找到「" + text + "」";
+            String[] p = spot(text, false);
+            if (p == null) {
+                continue;
             }
+            if ("-1".equals(p[0])) {
+                continue;
+            }
+            if (!tapIt) {
+                return "往" + d + "滚了 " + (i + 1) + " 屏找到「" + text + "」在 " + p[0] + "," + p[1]
+                        + "（没点，按 tap=\"1\" 才点）";
+            }
+            String tt = tap(Integer.parseInt(p[0]), Integer.parseInt(p[1]));
+            return "往" + d + "滚了 " + (i + 1) + " 屏找到并点了：「" + text + "」→ " + tt;
         }
-        return "往" + d + "滚了 " + max + " 屏还是没找到「" + text + "」；先 <ui/> 看当前界面，或者换更短的词，或者用 <scroll dir=\"" + d + "\" times=\"3\"/> 再 <ui/>";
+        return "往" + d + "滚了 " + max + " 屏还是没找到「" + text + "」；先 <ui/> 看当前界面，或者换更短的词，或者用 <scroll dir=\""
+                + d + "\" times=\"3\"/> 再 <ui/>" + Ui.nearHint(text);
     }
 
     public static String longPress(int x, int y, int ms) {

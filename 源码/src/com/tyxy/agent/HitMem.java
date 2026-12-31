@@ -101,6 +101,7 @@ public class HitMem {
                 }
             }
             save(c, o);
+            publish(c);
         } catch (Throwable t) {
         }
     }
@@ -155,6 +156,17 @@ public class HitMem {
         return new int[]{keys, good, bad};
     }
 
+    public static void publish(Context c) {
+        try {
+            int[] t = tally(c);
+            int all = t[1] + t[2];
+            com.tyxy.agent.core.Health.setTouch(t[0], t[1], t[2],
+                    all <= 0 ? "还没记下点击成败" : ("点过 " + t[0] + " 个元素，成 " + t[1] + " 次 / 败 " + t[2]
+                            + " 次，成功率 " + (t[1] * 100 / all) + "%"));
+        } catch (Throwable t) {
+        }
+    }
+
     public static String rate(Context c) {
         int[] t = tally(c);
         int all = t[1] + t[2];
@@ -198,6 +210,67 @@ public class HitMem {
                 return "没有含『" + kw + "』的记录，" + rate(c);
             }
             return "含『" + kw + "』的 " + hit + " 条：" + "\n" + b.toString().trim();
+        } catch (Throwable t) {
+            return "读不出来：" + t;
+        }
+    }
+
+    public static String stuck(Context c, int minBad) {
+        int need = minBad < 1 ? 2 : minBad;
+        try {
+            JSONObject o = load(c);
+            if (o.length() == 0) {
+                return "还没有点过东西的记录";
+            }
+            java.util.ArrayList<String> ks = new java.util.ArrayList<String>();
+            java.util.ArrayList<Integer> bs = new java.util.ArrayList<Integer>();
+            java.util.Iterator<String> it = o.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                JSONObject v = o.optJSONObject(k);
+                if (v == null) {
+                    continue;
+                }
+                int g = v.optInt("g", 0);
+                int b = v.optInt("b", 0);
+                if (b < need || b <= g) {
+                    continue;
+                }
+                ks.add(k);
+                bs.add(Integer.valueOf(b * 100 + (9 - g)));
+            }
+            if (ks.size() == 0) {
+                return "没有反复点不动的元素（判据：败 ≥ " + need + " 次且败多于成）。" + rate(c);
+            }
+            for (int i = 0; i < ks.size(); i++) {
+                for (int j = i + 1; j < ks.size(); j++) {
+                    if (bs.get(j).intValue() > bs.get(i).intValue()) {
+                        String tk = ks.get(i);
+                        ks.set(i, ks.get(j));
+                        ks.set(j, tk);
+                        Integer tb = bs.get(i);
+                        bs.set(i, bs.get(j));
+                        bs.set(j, tb);
+                    }
+                }
+            }
+            StringBuilder b = new StringBuilder();
+            b.append(rate(c)).append(" · 反复点不动 ").append(ks.size()).append(" 个：\n");
+            int n = 0;
+            for (int i = 0; i < ks.size() && n < 20; i++) {
+                JSONObject v = o.optJSONObject(ks.get(i));
+                b.append("· ").append(ks.get(i)).append(" 成").append(v == null ? 0 : v.optInt("g", 0))
+                        .append(" 败").append(v == null ? 0 : v.optInt("b", 0));
+                String w = v == null ? "" : v.optString("w", "");
+                if (w.length() > 0) {
+                    b.append(" 上次走=").append(w);
+                }
+                b.append('\n');
+                n++;
+            }
+            b.append("这些别照原样硬点：先 <ui only=\"click\"/> 看它在不在、描述和编号变了没，"
+                    + "再用 <tap index=\"…\"/> 或 <tap x=\"…\" y=\"…\"/>，列表里滚走的用 <scrollto text=\"…\" tap=\"0\"/> 先确认位置。");
+            return b.toString();
         } catch (Throwable t) {
             return "读不出来：" + t;
         }

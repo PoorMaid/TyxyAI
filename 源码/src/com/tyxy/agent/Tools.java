@@ -119,7 +119,7 @@ public class Tools {
             "sysinfo", "find", "vol", "sleep", "wake", "appinfo", "intent", "http", "zip", "unzip", "shrink",
             "say", "shutup", "rm", "rmdir", "mkdir", "cp", "mv", "grep", "replace", "alarm", "cap",
             "torch", "notify", "settings", "regen", "copy", "cron", "loc", "ask", "dismiss", "env", "plan", "bak",
-            "mcp", "stop", "self", "cfg", "quick", "priv", "steps", "history", "task", "ctx", "battery", "net", "scrollto", "log", "fails", "hitmem", "pm", "act", "hash", "calc", "time", "du", "mem", "img", "dl", "diff", "count", "csv", "b64", "regex", "json", "sort", "webtext", "units", "rand", "hashdir", "md", "view", "share", "rec", "pdf", "stats", "flow", "rate", "draft", "manual", "setting", "web", "panel", "doctor", "serve", "api", "site", "page", "run", "wf", "replay", "resend", "box", "crew", "art", "script", "ext", "digest", "gh", "term", "toolchain", "flowgraph", "webapp", "mail", "sms"};
+            "mcp", "stop", "self", "cfg", "quick", "priv", "steps", "history", "task", "ctx", "battery", "net", "scrollto", "log", "fails", "hitmem", "pm", "act", "hash", "calc", "time", "du", "mem", "img", "dl", "diff", "count", "csv", "b64", "regex", "json", "sort", "webtext", "units", "rand", "hashdir", "md", "view", "share", "rec", "pdf", "stats", "flow", "rate", "draft", "manual", "setting", "web", "panel", "doctor", "serve", "api", "site", "page", "run", "wf", "replay", "resend", "box", "crew", "art", "script", "ext", "digest", "gh", "term", "toolchain", "flowgraph", "webapp", "mail", "sms", "findtext"};
 
     static final Pattern TAGISH = buildTagish();
 
@@ -1269,6 +1269,11 @@ public class Tools {
                     HitMem.clear(Agent.UI);
                     return wrap("hitmem", "cleared", "点过的记录清空了");
                 }
+                String bd = attr(c.attrs, "bad");
+                if (bd.length() > 0) {
+                    int nb = (int) num(bd, 2);
+                    return wrap("hitmem", "bad>=" + (nb < 1 ? 2 : nb), HitMem.stuck(Agent.UI, nb));
+                }
                 String hq = attr(c.attrs, "q");
                 if (hq.length() == 0) {
                     hq = c.body == null ? "" : c.body.trim();
@@ -2404,7 +2409,39 @@ public class Tools {
                 if (q.length() == 0) {
                     q = attr(c.attrs, "find");
                 }
-                return wrap("ui", q.length() > 0 ? "q=" + q : "", Ui.list(q));
+                String only = attr(c.attrs, "only");
+                if (only.length() == 0) {
+                    only = attr(c.attrs, "type");
+                }
+                int uf = (int) num(attr(c.attrs, "from"), 0);
+                int um = (int) num(attr(c.attrs, "max"), 0);
+                StringBuilder tag = new StringBuilder();
+                if (q.length() > 0) {
+                    tag.append("q=").append(q);
+                }
+                if (only.length() > 0) {
+                    tag.append(tag.length() > 0 ? " " : "").append("only=").append(only);
+                }
+                if (uf > 0) {
+                    tag.append(tag.length() > 0 ? " " : "").append("from=").append(uf);
+                }
+                if (um > 0) {
+                    tag.append(tag.length() > 0 ? " " : "").append("max=").append(um);
+                }
+                return wrap("ui", tag.toString(), Ui.list(q, only, uf, um));
+            }
+            if (c.name.equals("findtext")) {
+                String ft = attr(c.attrs, "text");
+                if (ft.length() == 0) {
+                    ft = attr(c.attrs, "desc");
+                }
+                if (ft.length() == 0) {
+                    ft = c.body == null ? "" : c.body.trim();
+                }
+                if (ft.length() == 0) {
+                    return wrap("findtext", "error", "要 text=\"找的文字\"（也会按描述匹配）");
+                }
+                return wrap("findtext", "text=" + ft, Screen.findText(ft, "1".equals(attr(c.attrs, "exact"))));
             }
             if (c.name.equals("auth")) {
                 String r = Agent.UI == null ? "没有界面" : Auth.wakeBoth(Agent.UI);
@@ -5533,7 +5570,10 @@ public class Tools {
             return "看本轮上下文预算用了多少字";
         }
         if (c.name.equals("hitmem")) {
-            return "点过的元素记录（成/败次数）";
+            return "点过的元素记录（成/败次数，含上次走通的招式与总成功率）；bad=\"2\" 只看反复点不动的那些";
+        }
+        if (c.name.equals("findtext")) {
+            return "只找不点：按文字或描述定位元素，回坐标与是否在屏内";
         }
         if (c.name.equals("log")) {
             return "读本机运行日志：" + attr(c.attrs, "n") + " 行";
