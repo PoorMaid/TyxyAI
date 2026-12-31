@@ -500,7 +500,7 @@ public class MainActivity extends Activity {
             }
         }, "tyxy-probe");
 
-        ui.postDelayed(new Runnable() {
+        com.tyxy.agent.core.Tick.loop("alive", 25000L, new Runnable() {
             public void run() {
                 try {
                     if (fg || (Agent.I != null && Agent.I.running)) {
@@ -508,9 +508,8 @@ public class MainActivity extends Activity {
                     }
                 } catch (Throwable t) {
                 }
-                ui.postDelayed(this, 25000);
             }
-        }, 25000);
+        });
     }
 
     String uaNow() {
@@ -4987,7 +4986,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, dp(26));
         blp.setMargins(dp(8), dp(2), dp(8), dp(2));
         v.addView(bar, blp);
-        ui.postDelayed(new Runnable() {
+        com.tyxy.agent.core.Tick.loop("ui", 900L, new Runnable() {
             public void run() {
                 try {
                     String bt = Run.text();
@@ -5080,9 +5079,9 @@ public class MainActivity extends Activity {
                     }
                 } catch (Throwable t) {
                 }
-                ui.postDelayed(this, fg ? 300 : 1500);
+                com.tyxy.agent.core.Tick.every("ui", fg ? 400L : 2000L);
             }
-        }, 900);
+        });
         v.addView(chatWrap, new LinearLayout.LayoutParams(-1, 0, 1));
 
         attachBox = new LinearLayout(this);
@@ -5297,15 +5296,15 @@ public class MainActivity extends Activity {
         featHs.addView(featRow, new android.widget.FrameLayout.LayoutParams(-2, dp(32)));
         featHs.setVisibility(View.GONE);
         v.addView(featHs, new LinearLayout.LayoutParams(-1, dp(32)));
-        ui.postDelayed(new Runnable() {
+        com.tyxy.agent.core.Tick.loop("feat", 3200L, new Runnable() {
             public void run() {
                 try {
                     featRefresh();
                 } catch (Throwable t) {
                 }
-                ui.postDelayed(this, 6000L);
+                com.tyxy.agent.core.Tick.every("feat", 6000L);
             }
-        }, 3200L);
+        });
 
         android.widget.HorizontalScrollView hsv = new android.widget.HorizontalScrollView(this);
         hsv.setHorizontalScrollBarEnabled(false);
@@ -11732,12 +11731,14 @@ public class MainActivity extends Activity {
         if (k.equals("thr") || k.equals("threads")) {
             return com.tyxy.agent.core.Tasks.threads()
                     + "\n\n——— 短任务线程（Pool）———\n" + com.tyxy.agent.core.Pool.text()
+                    + "\n\n——— 界面定时器（Tick）———\n" + com.tyxy.agent.core.Tick.text()
                     + "\n\n跑超过 30 秒的：\n" + (com.tyxy.agent.core.Pool.slow(30).length() == 0
                     ? "（没有，都是短任务）" : com.tyxy.agent.core.Pool.slow(30));
         }
         if (k.equals("mem")) {
             return Gadgets.mem(this) + "\n" + com.tyxy.agent.core.Tasks.snapshot()
-                    + "\n" + com.tyxy.agent.core.Pool.text();
+                    + "\n" + com.tyxy.agent.core.Pool.text()
+                    + "\n" + com.tyxy.agent.core.Tick.text();
         }
         if (k.equals("box")) {
             return com.tyxy.agent.core.Box.list(this);
@@ -20682,11 +20683,11 @@ public class MainActivity extends Activity {
         }
         if (typing()) {
             pendingAi = n;
-            chatInput.postDelayed(new Runnable() {
+            final Runnable flush = new Runnable() {
                 public void run() {
                     try {
                         if (typing()) {
-                            chatInput.postDelayed(this, 900);
+                            com.tyxy.agent.core.Tick.once("aiFlush", 900L, this);
                             return;
                         }
                         String v = pendingAi;
@@ -20697,7 +20698,8 @@ public class MainActivity extends Activity {
                     } catch (Throwable x) {
                     }
                 }
-            }, 900);
+            };
+            com.tyxy.agent.core.Tick.once("aiFlush", 900L, flush);
             keepFocus();
             return;
         }
@@ -25194,13 +25196,13 @@ public class MainActivity extends Activity {
     final Runnable stepTick = new Runnable() {
         public void run() {
             if (!stepOpen) {
+                com.tyxy.agent.core.Tick.cancel("step");
                 return;
             }
             try {
                 fillSteps(stepBox);
             } catch (Throwable t) {
             }
-            ui.postDelayed(this, 1400);
         }
     };
 
@@ -25239,9 +25241,11 @@ public class MainActivity extends Activity {
             stepDrawer.animate().alpha(1f).setDuration(140).start();
             fillSteps(stepBox);
             ui.removeCallbacks(stepTick);
-            ui.postDelayed(stepTick, 1400);
+            com.tyxy.agent.core.Tick.cancel("step");
+            com.tyxy.agent.core.Tick.loop("step", 1400L, stepTick);
         } else {
             ui.removeCallbacks(stepTick);
+            com.tyxy.agent.core.Tick.cancel("step");
             stepMark = "";
             hideScrim();
             bolTop();
@@ -26632,7 +26636,10 @@ public class MainActivity extends Activity {
             progB = Integer.parseInt(s.substring(b + 1).trim());
             progAt = System.currentTimeMillis();
             ui.removeCallbacks(progTick);
-            ui.post(progTick);
+            com.tyxy.agent.core.Tick.cancel("progress");
+            if (!com.tyxy.agent.core.Tick.loop("progress", 120L, progTick)) {
+                ui.post(progTick);
+            }
         } catch (Throwable t) {
         }
     }
@@ -26659,19 +26666,21 @@ public class MainActivity extends Activity {
     final Runnable progTick = new Runnable() {
         public void run() {
             if (runBar == null) {
+                com.tyxy.agent.core.Tick.cancel("progress");
                 return;
             }
             String extra;
             try {
                 extra = progText();
                 if (extra.length() == 0) {
+                    com.tyxy.agent.core.Tick.cancel("progress");
                     return;
                 }
                 runBar.setText(Run.text() + " · " + extra);
             } catch (Throwable t) {
+                com.tyxy.agent.core.Tick.cancel("progress");
                 return;
             }
-            ui.postDelayed(this, 120);
         }
     };
 
@@ -26828,17 +26837,19 @@ public class MainActivity extends Activity {
             appendLog("状态：" + Perm.describe(this));
         }
         ui.removeCallbacks(guardLoop);
-        ui.postDelayed(guardLoop, 4000);
+        com.tyxy.agent.core.Tick.cancel("guard");
+        com.tyxy.agent.core.Tick.loop("guard", 4000L, guardLoop);
+        com.tyxy.agent.core.Tick.resumeAll();
     }
 
     final Runnable guardLoop = new Runnable() {
         public void run() {
+            if (!fg || isFinishing()) {
+                return;
+            }
             try {
                 guardTick();
             } catch (Throwable t) {
-            }
-            if (fg && !isFinishing()) {
-                ui.postDelayed(this, 6000);
             }
         }
     };
@@ -26861,6 +26872,8 @@ public class MainActivity extends Activity {
     protected void onPause() {
         fg = false;
         ui.removeCallbacks(guardLoop);
+        com.tyxy.agent.core.Tick.cancel("guard");
+        com.tyxy.agent.core.Tick.pauseAll();
         super.onPause();
         try {
             CookieManager.getInstance().flush();
@@ -26964,6 +26977,7 @@ public class MainActivity extends Activity {
         final boolean runningNow = Agent.I != null && Agent.I.running;
         try {
             ui.removeCallbacks(stepTick);
+            com.tyxy.agent.core.Tick.cancelAll();
             stepOpen = false;
         } catch (Throwable t) {
         }

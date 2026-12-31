@@ -317,6 +317,21 @@ public class SelfTest {
         ok(r, "Pool 峰值非负", com.tyxy.agent.core.Pool.peak() >= 0, "");
         String sw = com.tyxy.agent.core.Pool.slow(0);
         ok(r, "Pool 慢任务查询不崩", sw != null, "");
+        Runnable body = new Runnable() {
+            public void run() {
+            }
+        };
+        int before = com.tyxy.agent.core.Tick.count();
+        ok(r, "Tick 能挂定时器", com.tyxy.agent.core.Tick.loop("selftest", 600L, body), "");
+        ok(r, "Tick 重复挂同一键被拒", !com.tyxy.agent.core.Tick.loop("selftest", 600L, body), "");
+        ok(r, "Tick 记账到总表", com.tyxy.agent.core.Tick.alive("selftest") && com.tyxy.agent.core.Tick.count() == before + 1,
+                String.valueOf(com.tyxy.agent.core.Tick.count()));
+        com.tyxy.agent.core.Tick.every("selftest", 1500L);
+        ok(r, "Tick 能改间隔", com.tyxy.agent.core.Tick.text().indexOf("1500ms") >= 0, com.tyxy.agent.core.Tick.text());
+        com.tyxy.agent.core.Tick.cancel("selftest");
+        ok(r, "Tick 能单停", !com.tyxy.agent.core.Tick.alive("selftest") && com.tyxy.agent.core.Tick.count() == before,
+                String.valueOf(com.tyxy.agent.core.Tick.count()));
+        ok(r, "Tick 概览非空", com.tyxy.agent.core.Tick.text().length() > 0, "");
     }
 
     static String repeatCh(String s, int n) {
