@@ -49,6 +49,9 @@ public final class Health {
         public int tickFail;
         public int taskFail;
         public String failBy = "";
+        public int appsMode;
+        public int appsCount;
+        public String appsNote = "";
         public int ticks;
         public boolean tickPaused;
         public int busy;
@@ -94,7 +97,8 @@ public final class Health {
         }
 
         public String run() {
-            return "线程 " + threads + " · 常驻任务 " + tasks + "（在跑 " + tasksAlive + "）· 池活跃 " + poolActive
+            return "线程 " + threads + " · 应用 " + appsNote + "(" + appsCount + ") · 常驻任务 " + tasks
+                    + "（在跑 " + tasksAlive + "）· 池活跃 " + poolActive
                     + " · 池峰值 " + poolPeak + " · 池满兜底 " + poolReject + " 次"
                     + (failCount > 0 ? (" · 兜住异常 " + failCount + " 次") : "");
         }
@@ -181,6 +185,9 @@ public final class Health {
         } catch (Throwable t) {
         }
         try {
+            s.appsMode = Apps.mode(c);
+            s.appsCount = Apps.count(c);
+            s.appsNote = Apps.shortState(c);
             s.ticks = Tick.count();
             s.tickPaused = Tick.paused();
         } catch (Throwable t) {
@@ -269,6 +276,10 @@ public final class Health {
         if (s.partCount > 0) {
             s.warns.add("残留 " + s.partCount + " 个 .part 临时包（" + Size.human(s.partBytes)
                     + "），是打包或诊断包被中断留下的；设置·数据与清理里点存储清理可一并清掉，启动时也会自动清 30 分钟前的");
+        }
+        if (s.appsMode == Apps.LIMITED) {
+            s.tips.add("应用列表只有 " + s.appsCount + " 个，是系统只允许本应用看见的部分；新版安装包里已带全量查询声明，"
+                    + "Android 11 及以上的机器装上后能列全，个别厂商 ROM 仍限制则属厂商行为，可用带特权的机器查看完整清单");
         }
         if (s.failCount > 0) {
             StringBuilder fb = new StringBuilder();

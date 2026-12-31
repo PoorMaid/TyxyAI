@@ -791,17 +791,21 @@ public class Tools {
             return "";
         }
         try {
-            java.util.List<android.content.pm.ApplicationInfo> all =
-                    ctx.getPackageManager().getInstalledApplications(0);
+            java.util.List<android.content.pm.PackageInfo> all =
+                    com.tyxy.agent.core.Apps.packages(ctx);
             String soft = "";
             for (int i = 0; i < all.size(); i++) {
-                android.content.pm.ApplicationInfo ai = all.get(i);
+                android.content.pm.PackageInfo pi = all.get(i);
+                android.content.pm.ApplicationInfo ai = pi.applicationInfo;
+                if (ai == null) {
+                    continue;
+                }
                 String label = String.valueOf(ai.loadLabel(ctx.getPackageManager())).toLowerCase(java.util.Locale.US);
                 if (label.equals(k)) {
-                    return ai.packageName;
+                    return pi.packageName;
                 }
-                if (soft.length() == 0 && (label.contains(k) || ai.packageName.toLowerCase(java.util.Locale.US).contains(k))) {
-                    soft = ai.packageName;
+                if (soft.length() == 0 && (label.contains(k) || pi.packageName.toLowerCase(java.util.Locale.US).contains(k))) {
+                    soft = pi.packageName;
                 }
             }
             return soft;

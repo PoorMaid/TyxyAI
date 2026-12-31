@@ -56,6 +56,7 @@ public class SelfTest {
             p23(r, c);
             p24(r, c);
             p25(r, c);
+            p26(r, c);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -1493,6 +1494,72 @@ public class SelfTest {
         ok(r, "体检在跑数不虚报", sn == null || sn.tasksAlive >= 0, "");
         ok(r, "异常明细最多两条", sn == null || sn.failBy == null
                 || sn.failBy.split("；").length <= 2, sn == null ? "" : sn.failBy);
+    }
+
+
+    static void p26(R r, Context c) {
+        if (c == null) {
+            return;
+        }
+        int m = com.tyxy.agent.core.Apps.mode(c);
+        ok(r, "应用范围判定可读", m == com.tyxy.agent.core.Apps.FULL
+                || m == com.tyxy.agent.core.Apps.LIMITED || m == com.tyxy.agent.core.Apps.UNKNOWN, "" + m);
+        ok(r, "全量查询声明进了包", com.tyxy.agent.core.Apps.declared(c),
+                com.tyxy.agent.core.Apps.declared(c) ? "已声明" : "没声明");
+        java.util.List<android.content.pm.PackageInfo> pk = com.tyxy.agent.core.Apps.packages(c);
+        ok(r, "包清单非空", pk != null && pk.size() > 0, pk == null ? "null" : "" + pk.size());
+        int n = com.tyxy.agent.core.Apps.count(c);
+        ok(r, "计数与清单一致", n == pk.size(), n + "/" + pk.size());
+        ok(r, "范围说明成句", com.tyxy.agent.core.Apps.describe(c).indexOf("应用列表") >= 0,
+                com.tyxy.agent.core.Apps.describe(c).length() + " 字");
+        ok(r, "启动器可见非空", com.tyxy.agent.core.Apps.launcher(c).size() > 0,
+                "" + com.tyxy.agent.core.Apps.launcher(c).size());
+        ok(r, "自查正文含声明状态", com.tyxy.agent.core.Apps.text(c).indexOf("全量查询声明") >= 0, "");
+        com.tyxy.agent.core.Apps.Info self = com.tyxy.agent.core.Apps.byPkg(c, c.getPackageName());
+        ok(r, "按包名可取自己", self != null && self.pkg.equals(c.getPackageName()),
+                self == null ? "null" : self.brief());
+        ok(r, "自己不是系统应用", self == null || !self.sys, "");
+        ok(r, "按名搜索能出结果", com.tyxy.agent.core.Apps.find(c, "").length() > 0, "");
+
+        final int[] chunks = new int[]{0};
+        final int[] fin = new int[]{0};
+        final int[] lastDone = new int[]{0};
+        final int[] lastTotal = new int[]{0};
+        com.tyxy.agent.core.Apps.Sink sink = new com.tyxy.agent.core.Apps.Sink() {
+            public void chunk(java.util.List<com.tyxy.agent.core.Apps.Info> items, int done, int total, int mode) {
+                chunks[0]++;
+                lastDone[0] = done;
+                lastTotal[0] = total;
+                if (items == null || items.size() != done) {
+                    lastDone[0] = -1;
+                }
+            }
+
+            public void finish(java.util.List<com.tyxy.agent.core.Apps.Info> items, int mode, String note) {
+                fin[0]++;
+                if (items != null) {
+                    lastDone[0] = items.size();
+                }
+                if (note == null || note.length() == 0) {
+                    fin[0] = -1;
+                }
+            }
+        };
+        int total = com.tyxy.agent.core.Apps.list(c, sink);
+        ok(r, "list 数得对", total == com.tyxy.agent.core.Apps.count(c), total + "/"
+                + com.tyxy.agent.core.Apps.count(c));
+        ok(r, "分批回调至少一次", chunks[0] >= 1, "" + chunks[0]);
+        ok(r, "完成回调只一次", fin[0] == 1, "" + fin[0]);
+        ok(r, "回调批次与计数对齐", lastDone[0] == total, lastDone[0] + "/" + total);
+        ok(r, "最后一批带备注", com.tyxy.agent.core.Apps.lastNote().length() > 0,
+                com.tyxy.agent.core.Apps.lastNote());
+
+        ok(r, "查自己算已安装", com.tyxy.agent.Priv.known(c, c.getPackageName())
+                == com.tyxy.agent.Priv.HAS, "");
+        int fake = com.tyxy.agent.Priv.known(c, "com.tyxy.nosuch.app.zzz");
+        ok(r, "查假包不误报已装", fake != com.tyxy.agent.Priv.HAS, "" + fake);
+        ok(r, "受限时查询给不确定", !com.tyxy.agent.core.Apps.limited(c)
+                || fake == com.tyxy.agent.Priv.MAYBE, "" + fake);
     }
 
 }

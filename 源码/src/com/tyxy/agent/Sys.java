@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.media.AudioManager;
 import android.net.ConnectivityManager;
@@ -49,19 +50,21 @@ public class Sys {
         String key = q == null ? "" : q.trim().toLowerCase(java.util.Locale.US);
         PackageManager pm = c.getPackageManager();
         long t0 = SystemClock.elapsedRealtime();
-        List<ApplicationInfo> all;
-        try {
-            all = pm.getInstalledApplications(0);
-        } catch (Throwable t) {
-            return "error: 读不到应用列表 " + t;
+        List<PackageInfo> raw = com.tyxy.agent.core.Apps.packages(c);
+        if (raw.isEmpty()) {
+            return "error: 读不到应用列表（" + com.tyxy.agent.core.Apps.describe(c) + "）";
         }
         ArrayList<String> rows = new ArrayList<String>();
-        for (int i = 0; i < all.size(); i++) {
+        rows.add("范围：" + com.tyxy.agent.core.Apps.describe(c));
+        for (int i = 0; i < raw.size(); i++) {
             if (SystemClock.elapsedRealtime() - t0 > 6000L) {
                 rows.add("…（应用太多，只列到这里）");
                 break;
             }
-            ApplicationInfo ai = all.get(i);
+            ApplicationInfo ai = raw.get(i).applicationInfo;
+            if (ai == null) {
+                continue;
+            }
             String label;
             try {
                 label = String.valueOf(pm.getApplicationLabel(ai));

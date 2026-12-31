@@ -297,6 +297,12 @@ public class Docs {
                     + "- ‹pixel x y/› 取颜色，判断按钮状态用。\n"
                     + "- 截图看图用 ‹shot/›（见 web 一节）。";
         }
+        if (k.equals("apps")) {
+            return "apps：列已装应用（‹apps/›，可加 q=\"关键词\" 过滤）。"
+                    + "Android 11 起系统只允许应用看到「可见包」，本软件安装包里已带全量查询声明，装上后通常能列全；"
+                    + "若本机仍只列出一部分（个别厂商 ROM 会拦），‹apps/› 首行会写清范围与原因，"
+                    + "并已用启动器可见的 App 补齐，此时不要据此断定「没装某个 App」，需要精确判断请配合 ‹pm do=\"list\"/› 走特权通道或让用户确认。";
+        }
         if (k.equals("pm")) {
             return "pm：系统级操作，走 root / Shizuku / Dhizuku 通道。\n"
                     + "- ‹pm do=\"list\" q=\"wechat\"/› 列包（按关键字过滤）。\n"

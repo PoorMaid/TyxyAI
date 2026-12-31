@@ -28,16 +28,63 @@ public class Priv {
         return Looper.myLooper() == Looper.getMainLooper();
     }
 
-    public static boolean installed(Context c, String pkg) {
-        if (c == null) {
-            return false;
-        }
+    public static final int HAS = 1;
+    public static final int NOT = 0;
+    public static final int MAYBE = 2;
+
+    static final java.util.HashMap<String, int[]> KNOWN = new java.util.HashMap<String, int[]>();
+
+    static int probeKnown(Context c, String pkg) {
         try {
             c.getPackageManager().getPackageInfo(pkg, 0);
-            return true;
+            return HAS;
         } catch (Throwable t) {
-            return false;
         }
+        java.util.List<android.content.pm.PackageInfo> all = com.tyxy.agent.core.Apps.packages(c);
+        for (int i = 0; i < all.size(); i++) {
+            if (pkg.equals(all.get(i).packageName)) {
+                return HAS;
+            }
+        }
+        if (!com.tyxy.agent.core.Apps.limited(c)) {
+            return NOT;
+        }
+        try {
+            Exec.R r = Exec.run("pm list packages " + pkg, 3);
+            if (r != null && r.out != null && r.out.indexOf("package:" + pkg) >= 0) {
+                return HAS;
+            }
+            if (r != null && r.via != null && r.via.length() > 0) {
+                return MAYBE;
+            }
+        } catch (Throwable t) {
+        }
+        return MAYBE;
+    }
+
+    public static int known(Context c, String pkg) {
+        if (c == null || pkg == null || pkg.length() == 0) {
+            return NOT;
+        }
+        long now = System.currentTimeMillis();
+        synchronized (KNOWN) {
+            int[] v = KNOWN.get(pkg);
+            if (v != null && now - v[1] < 30000L) {
+                return v[0];
+            }
+        }
+        int r = probeKnown(c, pkg);
+        synchronized (KNOWN) {
+            if (KNOWN.size() > 400) {
+                KNOWN.clear();
+            }
+            KNOWN.put(pkg, new int[]{r, (int) (now & 0x7fffffff)});
+        }
+        return r;
+    }
+
+    public static boolean installed(Context c, String pkg) {
+        return known(c, pkg) == HAS;
     }
 
     public static String verName(Context c, String pkg) {
@@ -353,7 +400,7 @@ public class Priv {
         }
         StringBuilder b = new StringBuilder();
         try {
-            java.util.List<android.content.pm.PackageInfo> all = c.getPackageManager().getInstalledPackages(0);
+            java.util.List<android.content.pm.PackageInfo> all = com.tyxy.agent.core.Apps.packages(c);
             for (int i = 0; i < all.size(); i++) {
                 android.content.pm.PackageInfo pi = all.get(i);
                 if (!related(pi.packageName)) {
@@ -382,7 +429,7 @@ public class Priv {
             return SV_PKG + " v" + verName(c, SV_PKG);
         }
         try {
-            java.util.List<android.content.pm.PackageInfo> all = c.getPackageManager().getInstalledPackages(0);
+            java.util.List<android.content.pm.PackageInfo> all = com.tyxy.agent.core.Apps.packages(c);
             for (int i = 0; i < all.size(); i++) {
                 String p = all.get(i).packageName;
                 String l = p.toLowerCase(java.util.Locale.US);
@@ -405,8 +452,8 @@ public class Priv {
         }
         java.util.ArrayList<String> out = new java.util.ArrayList<String>();
         try {
-            java.util.List<android.content.pm.PackageInfo> all = c.getPackageManager()
-                    .getInstalledPackages(android.content.pm.PackageManager.GET_PROVIDERS);
+            java.util.List<android.content.pm.PackageInfo> all = com.tyxy.agent.core.Apps
+                    .packages(c, android.content.pm.PackageManager.GET_PROVIDERS);
             for (int i = 0; i < all.size(); i++) {
                 android.content.pm.ProviderInfo[] ps = all.get(i).providers;
                 if (ps == null) {

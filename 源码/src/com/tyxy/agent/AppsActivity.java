@@ -348,6 +348,10 @@ public class AppsActivity extends Activity {
         }
         TextView head = Style.label(this, cnt, 10.5f, Style.SUB);
         body.addView(head, Style.lp(-1, -2, 0, 0, 0, Style.dp(this, 8)));
+        if (com.tyxy.agent.core.Apps.limited(this)) {
+            TextView warn = Style.label(this, com.tyxy.agent.core.Apps.describe(this), 10.5f, Style.SUB);
+            body.addView(warn, Style.lp(-1, -2, 0, 0, 0, Style.dp(this, 8)));
+        }
         if (list.isEmpty()) {
             body.addView(Style.label(this, key.length() > 0 ? "没搜到，换个关键词试试。"
                     : (mode == 3 ? "没有已停用的应用。" : "一个都没列出来，切到「全部」看看。"), 11.5f, Style.SUB));
@@ -868,7 +872,9 @@ public class AppsActivity extends Activity {
         scanning = true;
         try {
             PackageManager pm = getPackageManager();
-            List<PackageInfo> all = pm.getInstalledPackages(0);
+            List<PackageInfo> all = com.tyxy.agent.core.Apps.packages(this);
+            final int total = all.size();
+            final int step = 16;
             for (int i = 0; i < all.size(); i++) {
                 PackageInfo pi = all.get(i);
                 ApplicationInfo ai = pi.applicationInfo;
@@ -897,11 +903,15 @@ public class AppsActivity extends Activity {
                 }
                 a.sizeText = a.size > 0 ? com.tyxy.agent.core.Size.human(a.size) : "—";
                 out.add(a);
-                if (out.size() % 16 == 0) {
+                if (out.size() % step == 0 || i + 1 == total) {
                     final List<App> snap = new ArrayList<App>(out);
+                    final int done = out.size();
                     ui.post(new Runnable() {
                         public void run() {
                             try {
+                                if (loadTip != null) {
+                                    loadTip.setText("已读 " + done + "/" + total + " 个…");
+                                }
                                 appendBatch(snap);
                             } catch (Throwable t) {
                             }

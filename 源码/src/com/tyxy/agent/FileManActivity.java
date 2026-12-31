@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 
 import com.tyxy.agent.core.Busy;
+import com.tyxy.agent.core.Fails;
 import com.tyxy.agent.core.Installer;
 
 public class FileManActivity extends Activity {
@@ -66,6 +67,9 @@ public class FileManActivity extends Activity {
     String deepFrom = "";
     final ArrayList<Item> deepResult = new ArrayList<Item>();
     final java.util.HashMap<String, TextView> ckViews = new java.util.HashMap<String, TextView>();
+    volatile int renderGen;
+    static final int ROW_STEP = 20;
+    static final int ROW_MAX = 600;
     TextView pickTip;
 
     LinearLayout list;
@@ -1024,8 +1028,39 @@ public class FileManActivity extends Activity {
             tip.setPadding(Style.dp(this, 16), Style.dp(this, 4), Style.dp(this, 16), 0);
             list.addView(tip, Style.lp(-1, -2, 0, 0, 0, 0));
         }
-        for (int i = 0; i < items.size(); i++) {
-            list.addView(row(items.get(i), i), Style.lp(-1, -2, 0, 0, 0, Style.dp(this, 8)));
+        final int g = ++renderGen;
+        int head = Math.min(items.size(), ROW_MAX);
+        if (items.size() > ROW_MAX) {
+            TextView tip = Style.label(this, "共 " + items.size() + " 项，先显示前 " + ROW_MAX
+                    + " 项，可点「搜下级」或换目录缩小范围", 11f, Style.SUB);
+            tip.setPadding(Style.dp(this, 16), Style.dp(this, 4), Style.dp(this, 16), 0);
+            list.addView(tip, Style.lp(-1, -2, 0, 0, 0, Style.dp(this, 4)));
+        }
+        renderRows(items, head, 0, g);
+    }
+
+    void renderRows(final List<Item> items, final int head, final int from, final int g) {
+        if (g != renderGen || list == null || isFinishing()) {
+            return;
+        }
+        int to = Math.min(head, from + ROW_STEP);
+        for (int i = from; i < to; i++) {
+            try {
+                list.addView(row(items.get(i), i), Style.lp(-1, -2, 0, 0, 0, Style.dp(this, 8)));
+            } catch (Throwable t) {
+                break;
+            }
+        }
+        if (to < head) {
+            list.post(new Runnable() {
+                public void run() {
+                    try {
+                        renderRows(items, head, to, g);
+                    } catch (Throwable t) {
+                        Fails.add("fileman:rows", t);
+                    }
+                }
+            });
         }
     }
 
