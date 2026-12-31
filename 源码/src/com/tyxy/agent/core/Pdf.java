@@ -203,14 +203,288 @@ public final class Pdf {
         }
     }
 
-    static byte[] decode(byte[] raw, String dict) {
-        if (dict.indexOf("FlateDecode") >= 0) {
-            return inflate(raw);
+    public static byte[] decode(byte[] raw, String dict) {
+        ArrayList<String> fl = filters(dict);
+        if (fl.isEmpty()) {
+            return raw;
         }
-        if (dict.indexOf("Filter") >= 0) {
+        byte[] cur = raw;
+        for (int i = 0; i < fl.size(); i++) {
+            byte[] nx = one(cur, fl.get(i));
+            if (nx == null) {
+                return null;
+            }
+            cur = nx;
+            if (cur.length == 0) {
+                return cur;
+            }
+        }
+        return cur;
+    }
+
+    public static ArrayList<String> filters(String dict) {
+        ArrayList<String> out = new ArrayList<String>();
+        if (dict == null) {
+            return out;
+        }
+        int f = dict.indexOf("/Filter");
+        if (f < 0) {
+            return out;
+        }
+        int i = f + 7;
+        int n = dict.length();
+        while (i < n && (dict.charAt(i) == ' ' || dict.charAt(i) == '\n' || dict.charAt(i) == '\r' || dict.charAt(i) == '\t')) {
+            i++;
+        }
+        if (i >= n) {
+            return out;
+        }
+        boolean arr = dict.charAt(i) == '[';
+        int end = arr ? dict.indexOf(']', i) : n;
+        if (end < 0) {
+            end = n;
+        }
+        int j = arr ? i + 1 : i;
+        while (j < end) {
+            int sl = dict.indexOf('/', j);
+            if (sl < 0 || sl >= end) {
+                break;
+            }
+            int k = sl + 1;
+            while (k < end && (Character.isLetterOrDigit(dict.charAt(k)))) {
+                k++;
+            }
+            String nm = dict.substring(sl + 1, k);
+            if (nm.length() > 0) {
+                out.add(nm);
+            }
+            if (!arr) {
+                break;
+            }
+            j = k;
+        }
+        return out;
+    }
+
+    public static byte[] one(byte[] raw, String name) {
+        if (name == null || raw == null) {
             return null;
         }
-        return raw;
+        if (name.equals("FlateDecode") || name.equals("Fl")) {
+            return inflate(raw);
+        }
+        if (name.equals("ASCII85Decode") || name.equals("A85")) {
+            return a85(raw);
+        }
+        if (name.equals("ASCIIHexDecode") || name.equals("AHx")) {
+            return ahx(raw);
+        }
+        if (name.equals("RunLengthDecode") || name.equals("RL")) {
+            return rl(raw);
+        }
+        if (name.equals("LZWDecode") || name.equals("LZW")) {
+            return lzw(raw);
+        }
+        return null;
+    }
+
+    static byte[] a85(byte[] raw) {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        int[] grp = new int[5];
+        int gn = 0;
+        for (int i = 0; i < raw.length; i++) {
+            int c = raw[i] & 0xff;
+            if (c == '~' || c == '>') {
+                break;
+            }
+            if (c == ' ' || c == '\n' || c == '\r' || c == '\t' || c == 0) {
+                continue;
+            }
+            if (c == 'z' && gn == 0) {
+                bo.write(0);
+                bo.write(0);
+                bo.write(0);
+                bo.write(0);
+                if (bo.size() > MAX_STREAM) {
+                    break;
+                }
+                continue;
+            }
+            if (c < 33 || c > 117) {
+                continue;
+            }
+            grp[gn++] = c - 33;
+            if (gn == 5) {
+                long v = 0L;
+                for (int k = 0; k < 5; k++) {
+                    v = v * 85L + grp[k];
+                }
+                bo.write((int) ((v >> 24) & 0xff));
+                bo.write((int) ((v >> 16) & 0xff));
+                bo.write((int) ((v >> 8) & 0xff));
+                bo.write((int) (v & 0xff));
+                gn = 0;
+                if (bo.size() > MAX_STREAM) {
+                    break;
+                }
+            }
+        }
+        if (gn > 1) {
+            int save = grp[gn];
+            for (int k = gn; k < 5; k++) {
+                grp[k] = 84;
+            }
+            grp[gn] = save;
+            long v = 0L;
+            for (int k = 0; k < 5; k++) {
+                v = v * 85L + grp[k];
+            }
+            for (int k = 0; k < gn - 1; k++) {
+                bo.write((int) ((v >> (24 - 8 * k)) & 0xff));
+            }
+        }
+        return bo.size() > 0 ? bo.toByteArray() : null;
+    }
+
+    static byte[] ahx(byte[] raw) {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        int hi = -1;
+        for (int i = 0; i < raw.length; i++) {
+            int c = raw[i] & 0xff;
+            if (c == '>') {
+                break;
+            }
+            int v = hexVal(c);
+            if (v < 0) {
+                continue;
+            }
+            if (hi < 0) {
+                hi = v;
+            } else {
+                bo.write((hi << 4) | v);
+                hi = -1;
+                if (bo.size() > MAX_STREAM) {
+                    break;
+                }
+            }
+        }
+        if (hi >= 0) {
+            bo.write(hi << 4);
+        }
+        return bo.size() > 0 ? bo.toByteArray() : null;
+    }
+
+    static int hexVal(int c) {
+        if (c >= '0' && c <= '9') {
+            return c - '0';
+        }
+        if (c >= 'a' && c <= 'f') {
+            return c - 'a' + 10;
+        }
+        if (c >= 'A' && c <= 'F') {
+            return c - 'A' + 10;
+        }
+        return -1;
+    }
+
+    static byte[] rl(byte[] raw) {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        int i = 0;
+        while (i < raw.length) {
+            int c = raw[i] & 0xff;
+            i++;
+            if (c == 128) {
+                break;
+            }
+            if (c < 128) {
+                int cnt = c + 1;
+                for (int k = 0; k < cnt && i < raw.length; k++) {
+                    bo.write(raw[i++]);
+                }
+            } else {
+                int cnt = 257 - c;
+                if (i >= raw.length) {
+                    break;
+                }
+                int b = raw[i++] & 0xff;
+                for (int k = 0; k < cnt; k++) {
+                    bo.write(b);
+                }
+            }
+            if (bo.size() > MAX_STREAM) {
+                break;
+            }
+        }
+        return bo.size() > 0 ? bo.toByteArray() : null;
+    }
+
+    static byte[] lzw(byte[] raw) {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        ArrayList<byte[]> tab = new ArrayList<byte[]>();
+        int bits = 9;
+        long buf = 0L;
+        int have = 0;
+        int pos = 0;
+        int prev = -1;
+        resetLzw(tab);
+        while (true) {
+            while (have < bits && pos < raw.length) {
+                buf = (buf << 8) | (raw[pos++] & 0xff);
+                have += 8;
+            }
+            if (have < bits) {
+                break;
+            }
+            int code = (int) ((buf >> (have - bits)) & ((1L << bits) - 1L));
+            have -= bits;
+            if (code == 256) {
+                resetLzw(tab);
+                bits = 9;
+                prev = -1;
+                continue;
+            }
+            if (code == 257) {
+                break;
+            }
+            byte[] ent = null;
+            if (code < tab.size()) {
+                ent = tab.get(code);
+            } else if (prev >= 0 && prev < tab.size()) {
+                byte[] pv = tab.get(prev);
+                byte[] nx = new byte[pv.length + 1];
+                System.arraycopy(pv, 0, nx, 0, pv.length);
+                nx[pv.length] = pv[0];
+                ent = nx;
+            }
+            if (ent == null) {
+                break;
+            }
+            bo.write(ent, 0, ent.length);
+            if (prev >= 0 && prev < tab.size()) {
+                byte[] pv = tab.get(prev);
+                byte[] nx = new byte[pv.length + 1];
+                System.arraycopy(pv, 0, nx, 0, pv.length);
+                nx[pv.length] = ent[0];
+                tab.add(nx);
+            }
+            prev = code;
+            if (tab.size() + 2 >= (1 << bits) && bits < 12) {
+                bits++;
+            }
+            if (bo.size() > MAX_STREAM) {
+                break;
+            }
+        }
+        return bo.size() > 0 ? bo.toByteArray() : null;
+    }
+
+    static void resetLzw(ArrayList<byte[]> tab) {
+        tab.clear();
+        for (int i = 0; i < 256; i++) {
+            tab.add(new byte[]{(byte) i});
+        }
+        tab.add(new byte[0]);
+        tab.add(new byte[0]);
     }
 
     static byte[] inflate(byte[] raw) {

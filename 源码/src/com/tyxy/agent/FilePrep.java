@@ -95,7 +95,7 @@ public class FilePrep {
             while ((n = in.read(b)) > 0 && bo.size() < max) {
                 bo.write(b, 0, n);
             }
-            return new String(bo.toByteArray(), "UTF-8");
+            return com.tyxy.agent.core.Text.decode(bo.toByteArray(), max);
         } finally {
             if (in != null) try { in.close(); } catch (Throwable x) { }
         }
@@ -202,6 +202,7 @@ public class FilePrep {
         StringBuilder sb = new StringBuilder();
         int got = 0;
         long total = 0;
+        String encoding = "";
         try {
             if (!it.ok()) {
                 return "";
@@ -232,7 +233,14 @@ public class FilePrep {
                     com.tyxy.agent.core.Pdf.Res pr = com.tyxy.agent.core.Pdf.text(b.data);
                     t = pr.text;
                 } else {
-                    t = new String(b.data, "UTF-8");
+                    com.tyxy.agent.core.Text.Res tr = com.tyxy.agent.core.Text.read(b.data, (int) ZIP_TXT_EACH);
+                    if (tr.binary) {
+                        continue;
+                    }
+                    t = tr.text;
+                    if (tr.enc.length() > 0 && !"UTF-8".equals(tr.enc)) {
+                        encoding = tr.enc;
+                    }
                 }
                 if (t == null || t.trim().length() == 0 || t.indexOf('\u0000') >= 0) {
                     continue;
@@ -245,10 +253,23 @@ public class FilePrep {
                 return zipList(path);
             }
             int skipped = it.files() - got;
-            return zipList(path)
-                    + "\n（下面是 " + got + " 个文本文件的内容，共 " + com.tyxy.agent.core.Size.human(total)
-                    + (skipped > 0 ? "；其余 " + skipped + " 个文件没展开" : "") + "）\n\n"
-                    + sb.toString();
+            StringBuilder head = new StringBuilder(zipList(path));
+            head.append("\n（下面是 ").append(got).append(" 个文本文件的内容，共 ")
+                    .append(com.tyxy.agent.core.Size.human(total));
+            if (skipped > 0) {
+                head.append("；其余 ").append(skipped).append(" 个文件没展开");
+            }
+            if (encoding.length() > 0) {
+                head.append("；有非 UTF-8 的文本按 ").append(encoding).append(" 解出");
+            }
+            if (it.notes.size() > 0) {
+                int ln = Math.min(3, it.notes.size());
+                for (int i = 0; i < ln; i++) {
+                    head.append("；").append(it.notes.get(i));
+                }
+            }
+            head.append("）\n\n");
+            return head.toString() + sb.toString();
         } catch (Throwable t) {
             return zipList(path);
         } finally {

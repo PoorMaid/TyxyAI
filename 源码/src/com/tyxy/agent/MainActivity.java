@@ -516,7 +516,7 @@ public class MainActivity extends Activity {
                 try {
                     int[] p = com.tyxy.agent.core.House.sweepPart(MainActivity.this, 0L, null);
                     if (p[0] > 0) {
-                        Agent.log("清掉上次没写完的临时文件 " + p[0] + " 个，省回 " + com.tyxy.agent.core.House.size(p[1]));
+                        Agent.log("清掉上次没写完的临时文件 " + p[0] + " 个，省回 " + com.tyxy.agent.core.Size.human(p[1]));
                     }
                 } catch (Throwable t) {
                 }
@@ -25308,11 +25308,8 @@ public class MainActivity extends Activity {
             stepDrawer.setAlpha(0f);
             stepDrawer.animate().alpha(1f).setDuration(140).start();
             fillSteps(stepBox);
-            ui.removeCallbacks(stepTick);
-            com.tyxy.agent.core.Tick.cancel("step");
-            com.tyxy.agent.core.Tick.loop("step", 1400L, stepTick);
+            com.tyxy.agent.core.Tick.renew("step", 1400L, stepTick);
         } else {
-            ui.removeCallbacks(stepTick);
             com.tyxy.agent.core.Tick.cancel("step");
             stepMark = "";
             hideScrim();
@@ -26703,10 +26700,8 @@ public class MainActivity extends Activity {
             progA = Integer.parseInt(s.substring(a + 1, b).trim());
             progB = Integer.parseInt(s.substring(b + 1).trim());
             progAt = System.currentTimeMillis();
-            ui.removeCallbacks(progTick);
-            com.tyxy.agent.core.Tick.cancel("progress");
-            if (!com.tyxy.agent.core.Tick.loop("progress", 120L, progTick)) {
-                ui.post(progTick);
+            if (!com.tyxy.agent.core.Tick.renew("progress", 120L, progTick)) {
+                ui.postDelayed(progTick, 120L);
             }
         } catch (Throwable t) {
         }
@@ -26904,9 +26899,7 @@ public class MainActivity extends Activity {
         if (statusView != null) {
             appendLog("状态：" + Perm.describe(this));
         }
-        ui.removeCallbacks(guardLoop);
-        com.tyxy.agent.core.Tick.cancel("guard");
-        com.tyxy.agent.core.Tick.loop("guard", 4000L, guardLoop);
+        com.tyxy.agent.core.Tick.renew("guard", 4000L, guardLoop);
         com.tyxy.agent.core.Tick.resumeAll();
     }
 
@@ -26939,7 +26932,6 @@ public class MainActivity extends Activity {
 
     protected void onPause() {
         fg = false;
-        ui.removeCallbacks(guardLoop);
         com.tyxy.agent.core.Tick.cancel("guard");
         com.tyxy.agent.core.Tick.pauseAll();
         super.onPause();
@@ -27044,7 +27036,7 @@ public class MainActivity extends Activity {
         final boolean keep = cfg != null && cfg.keepAlive;
         final boolean runningNow = Agent.I != null && Agent.I.running;
         try {
-            ui.removeCallbacks(stepTick);
+            com.tyxy.agent.core.Tick.cancel("step");
             com.tyxy.agent.core.Tick.cancelAll();
             stepOpen = false;
         } catch (Throwable t) {

@@ -19,16 +19,7 @@ public final class House {
     }
 
     public static String size(long b) {
-        if (b < 1024L) {
-            return b + " B";
-        }
-        long k = b / 1024L;
-        if (k < 1024L) {
-            return k + " KB";
-        }
-        long whole = b / (1024L * 1024L);
-        long rest = (b % (1024L * 1024L)) * 10L / (1024L * 1024L);
-        return whole + "." + rest + " MB";
+        return Size.human(b);
     }
 
     static int[] sweepDir(File d, long keepMs, int[] acc) {

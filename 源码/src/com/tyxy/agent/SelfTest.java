@@ -51,6 +51,8 @@ public class SelfTest {
             p18(r, c);
             p19(r, c);
             p20(r, c);
+            p21(r, c);
+            p22(r, c);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -1098,6 +1100,126 @@ public class SelfTest {
         });
         ok(r, "进度节流少回调", hits[0] >= 1 && hits[0] < 30, hits[0] + "/40");
         ok(r, "节流不影响解压数", rr.files == 40, "" + rr.files);
+    }
+
+    static byte[] packCodes(int[] codes, int bits) {
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        long buf = 0L;
+        int have = 0;
+        for (int i = 0; i < codes.length; i++) {
+            buf = (buf << bits) | (codes[i] & ((1L << bits) - 1L));
+            have += bits;
+            while (have >= 8) {
+                bo.write((int) ((buf >> (have - 8)) & 0xff));
+                have -= 8;
+            }
+        }
+        if (have > 0) {
+            bo.write((int) ((buf << (8 - have)) & 0xff));
+        }
+        return bo.toByteArray();
+    }
+
+    static void p21(R r, Context c) {
+        String cn = "你好世界，蜥蜴";
+        byte[] u8 = null;
+        byte[] gb = null;
+        try {
+            u8 = cn.getBytes("UTF-8");
+            gb = cn.getBytes("GBK");
+        } catch (Throwable t) {
+            ok(r, "造编码样本文本", false, t.getClass().getSimpleName());
+            return;
+        }
+        com.tyxy.agent.core.Text.Res t1 = com.tyxy.agent.core.Text.read(u8);
+        ok(r, "UTF-8 正常解", "UTF-8".equals(t1.enc) && cn.equals(t1.text), t1.enc + "/" + t1.text);
+        com.tyxy.agent.core.Text.Res t2 = com.tyxy.agent.core.Text.read(gb);
+        ok(r, "非 UTF-8 回退解出中文", "GBK".equals(t2.enc) && cn.equals(t2.text), t2.enc + "/" + t2.text);
+        byte[] bom = new byte[u8.length + 3];
+        bom[0] = (byte) 0xef;
+        bom[1] = (byte) 0xbb;
+        bom[2] = (byte) 0xbf;
+        System.arraycopy(u8, 0, bom, 3, u8.length);
+        com.tyxy.agent.core.Text.Res t3 = com.tyxy.agent.core.Text.read(bom);
+        ok(r, "BOM 剥掉不出乱码", cn.equals(t3.text), t3.text);
+        byte[] u16 = null;
+        try {
+            u16 = cn.getBytes("UTF-16LE");
+        } catch (Throwable t) {
+            u16 = new byte[0];
+        }
+        byte[] b16 = new byte[u16.length + 2];
+        b16[0] = (byte) 0xff;
+        b16[1] = (byte) 0xfe;
+        System.arraycopy(u16, 0, b16, 2, u16.length);
+        com.tyxy.agent.core.Text.Res t4 = com.tyxy.agent.core.Text.read(b16);
+        ok(r, "UTF-16 带 BOM 能解", cn.equals(t4.text) && "UTF-16LE".equals(t4.enc), t4.enc + "/" + t4.text);
+        com.tyxy.agent.core.Text.Res t5 = com.tyxy.agent.core.Text.read(new byte[]{0, 0, 0, 1, 2});
+        ok(r, "R5 二进制判定", t5.binary && t5.text.length() == 0, "" + t5.binary);
+        com.tyxy.agent.core.Text.Res t6 = com.tyxy.agent.core.Text.read(u8, 6);
+        ok(r, "超上限标截断", t6.truncated && t6.text.length() > 0, t6.text);
+        ok(r, "空与 null 不崩", com.tyxy.agent.core.Text.read(null).text.length() == 0
+                && com.tyxy.agent.core.Text.read(new byte[0]).text.length() == 0, "");
+
+        java.io.File dir = new java.io.File(c.getCacheDir(), "st-text");
+        com.tyxy.agent.Fs.wipe(dir);
+        dir.mkdirs();
+        java.io.File gf = new java.io.File(dir, "gbk.txt");
+        try {
+            java.io.FileOutputStream fo = new java.io.FileOutputStream(gf);
+            fo.write(gb);
+            fo.close();
+        } catch (Throwable t) {
+        }
+        String got = "";
+        try {
+            got = com.tyxy.agent.FilePrep.readText(gf.getAbsolutePath(), 200000);
+        } catch (Throwable t) {
+            got = "";
+        }
+        ok(r, "附件读取走统一解码", cn.equals(got), got);
+
+        java.io.File z = new java.io.File(dir, "mix.zip");
+        try {
+            java.util.zip.ZipOutputStream zo = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(z));
+            putZip(zo, "a.txt", cn);
+            zo.putNextEntry(new java.util.zip.ZipEntry("b.txt"));
+            zo.write(gb);
+            zo.closeEntry();
+            zo.close();
+        } catch (Throwable t) {
+        }
+        String zt = com.tyxy.agent.FilePrep.zipText(z.getAbsolutePath());
+        ok(r, "包内 GBK 文本能读", zt.indexOf(cn) >= 0, zt.length() > 120 ? zt.substring(0, 120) : zt);
+        ok(r, "包内异编码有注明", zt.indexOf("GBK") >= 0, "");
+        ok(r, "统一解码出口存在", com.tyxy.agent.core.Size.human(1536L).equals("1.5 KB")
+                && com.tyxy.agent.core.House.size(1536L).equals("1.5 KB"), com.tyxy.agent.core.House.size(1536L));
+    }
+
+    static void p22(R r, Context c) {
+        java.util.ArrayList<String> f1 = com.tyxy.agent.core.Pdf.filters("/Filter [ /ASCII85Decode /FlateDecode ]");
+        ok(r, "过滤链按顺序解析", f1.size() == 2 && f1.get(0).equals("ASCII85Decode")
+                && f1.get(1).equals("FlateDecode"), f1.toString());
+        java.util.ArrayList<String> f2 = com.tyxy.agent.core.Pdf.filters("/Length 9 /Filter /DCTDecode");
+        ok(r, "单过滤解析", f2.size() == 1 && f2.get(0).equals("DCTDecode"), f2.toString());
+        ok(r, "无过滤为空", com.tyxy.agent.core.Pdf.filters("/Length 9").isEmpty(), "");
+
+        byte[] d1 = com.tyxy.agent.core.Pdf.one("87cURDZ~>".getBytes(java.nio.charset.Charset.forName("UTF-8")), "ASCII85Decode");
+        ok(r, "A85 解出 Hello", d1 != null && new String(d1, java.nio.charset.Charset.forName("UTF-8")).equals("Hello"), "");
+        byte[] d2 = com.tyxy.agent.core.Pdf.one("48656C6C6F>".getBytes(java.nio.charset.Charset.forName("UTF-8")), "ASCIIHexDecode");
+        ok(r, "AHx 解出 Hello", d2 != null && new String(d2, java.nio.charset.Charset.forName("UTF-8")).equals("Hello"), "");
+        byte[] rlRaw = new byte[]{(byte) 4, 'A', 'B', 'C', 'D', 'E', (byte) 253, 'Z', (byte) 128};
+        byte[] d3 = com.tyxy.agent.core.Pdf.one(rlRaw, "RunLengthDecode");
+        ok(r, "RL 直拷与重复", d3 != null && new String(d3, java.nio.charset.Charset.forName("UTF-8")).equals("ABCDEZZZZ"), "");
+        byte[] lz = packCodes(new int[]{256, 65, 258, 257}, 9);
+        byte[] d4 = com.tyxy.agent.core.Pdf.one(lz, "LZWDecode");
+        ok(r, "LZW 解出 AAA", d4 != null && new String(d4, java.nio.charset.Charset.forName("UTF-8")).equals("AAA"), "");
+        ok(r, "未知过滤放弃", com.tyxy.agent.core.Pdf.one(new byte[]{1, 2}, "JPXDecode") == null, "");
+        byte[] d5 = com.tyxy.agent.core.Pdf.decode("87cURDZ~>".getBytes(java.nio.charset.Charset.forName("UTF-8")), "/Filter [/ASCII85Decode]");
+        ok(r, "decode 走链", d5 != null && new String(d5, java.nio.charset.Charset.forName("UTF-8")).equals("Hello"), "");
+        ok(r, "链中未知即放弃", com.tyxy.agent.core.Pdf.decode("87cURDZ~>".getBytes(java.nio.charset.Charset.forName("UTF-8")),
+                "/Filter [/ASCII85Decode /DCTDecode]") == null, "");
+        ok(r, "无过滤原样返回", com.tyxy.agent.core.Pdf.decode(new byte[]{65, 66}, "/Length 2") != null, "");
     }
 
 }

@@ -119,6 +119,21 @@ public final class Tick {
         }
     }
 
+    public static synchronized boolean renew(String key, long ms, Runnable body) {
+        if (key == null || key.length() == 0 || body == null) {
+            return false;
+        }
+        R old = LIVE.remove(key);
+        if (old != null) {
+            old.dead = true;
+            try {
+                H.removeCallbacks(old.tick);
+            } catch (Throwable t) {
+            }
+        }
+        return loop(key, ms, body);
+    }
+
     public static synchronized boolean alive(String key) {
         R r = LIVE.get(key);
         return r != null && !r.dead;

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.tyxy.agent"
-    android:versionCode="297"
-    android:versionName="1.197">
+    android:versionCode="298"
+    android:versionName="1.198">
 
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="29" />
 

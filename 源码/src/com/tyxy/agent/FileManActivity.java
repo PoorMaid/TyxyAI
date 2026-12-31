@@ -1414,15 +1414,22 @@ public class FileManActivity extends Activity {
             toast("文件较大（" + sizeText(len) + "），先看内容，不在编辑器内保存");
         }
         String text = "";
+        com.tyxy.agent.core.Text.Res tr = new com.tyxy.agent.core.Text.Res();
         FileInputStream in = null;
         try {
             in = new FileInputStream(f);
-            text = new String(readAll(in), "UTF-8");
+            tr = com.tyxy.agent.core.Text.read(readAll(in));
+            text = tr.text;
         } catch (Throwable t) {
             toast("读不了：" + t);
             return;
         } finally {
             if (in != null) try { in.close(); } catch (Throwable x) { }
+        }
+        if (tr.binary) {
+            toast("这不是文本文件，按二进制打开了可能是一堆乱码");
+        } else if (tr.enc.length() > 0 && !"UTF-8".equals(tr.enc)) {
+            toast("这个文件不是 UTF-8，按 " + tr.enc + " 解出来了；保存会写成 UTF-8");
         }
         final EditText ed = new EditText(this);
         ed.setText(text);
@@ -1997,7 +2004,7 @@ public class FileManActivity extends Activity {
         final boolean dir = ff.isDirectory();
         final String[] ops = dir
                 ? new String[]{"进入", "复制完整路径", "查看信息", "改名", "复制", "剪切", "删除", "分享"}
-                : new String[]{"打开", "复制完整路径", "查看信息 / 哈希", "改名", "复制", "剪切", "删除", "分享", "复制到别的目录"};
+                : new String[]{"打开", "复制完整路径", "查看信息 / 哈希", "改名", "复制", "剪切", "删除", "分享", "复制到别的目录", "查看压缩包内容"};
         new AlertDialog.Builder(this)
             .setTitle(ff.getName())
             .setItems(ops, new DialogInterface.OnClickListener() {
@@ -2015,11 +2022,104 @@ public class FileManActivity extends Activity {
                         else if (w == 6) confirmDelete(java.util.Collections.singletonList(ff.getAbsolutePath()));
                         else if (w == 7) toast(Share.share(FileManActivity.this, ff.getAbsolutePath(), "", "", "发给谁"));
                         else if (w == 8) copyHere(ff);
+                        else if (w == 9) zipView(ff);
                     } catch (Throwable t) {
                     }
                 }
             })
             .show();
+    }
+
+    void zipView(final File f) {
+        if (f == null || !f.isFile()) {
+            toast("这个不是文件");
+            return;
+        }
+        final String[] body = new String[]{""};
+        Busy.run(this, "读 " + f.getName() + " 的目录…", new Busy.Job() {
+            public void run(Busy.Handle h) {
+                com.tyxy.agent.core.Unzip.Info in = com.tyxy.agent.core.Unzip.probe(f);
+                if (!in.ok()) {
+                    h.note("打不开：" + in.err + "（可能没下载完，或者不是 zip 系的包）");
+                    h.fail("打不开：" + in.err);
+                    return;
+                }
+                com.tyxy.agent.core.Unzip.Items it = com.tyxy.agent.core.Unzip.open(f);
+                if (!it.ok()) {
+                    h.note("打不开：" + it.info.err);
+                    h.fail("打不开：" + it.info.err);
+                    return;
+                }
+                StringBuilder sb = new StringBuilder();
+                sb.append(in.brief()).append('\n');
+                if (in.root != null && in.root.length() > 0) {
+                    sb.append("包里自带顶层目录：").append(in.root).append('\n');
+                }
+                if (in.encrypted) {
+                    sb.append("有加密条目，本版不解密码\n");
+                }
+                sb.append('\n');
+                int lim = 200;
+                int shown = 0;
+                try {
+                    for (int i = 0; i < it.ents.size() && shown < lim; i++) {
+                        com.tyxy.agent.core.Unzip.Ent e = it.ents.get(i);
+                        if (e == null) {
+                            continue;
+                        }
+                        sb.append(e.dir ? "📁 " : "   ").append(e.name);
+                        if (!e.dir) {
+                            sb.append("  ").append(sizeText(e.size));
+                        }
+                        sb.append('\n');
+                        shown++;
+                    }
+                } catch (Throwable t) {
+                } finally {
+                    it.close();
+                }
+                int more = in.entries - shown;
+                if (more > 0) {
+                    sb.append("\n…还有 ").append(more).append(" 项没列出");
+                }
+                if (it.notes.size() > 0) {
+                    sb.append("\n");
+                    int ln = Math.min(3, it.notes.size());
+                    for (int i = 0; i < ln; i++) {
+                        sb.append(it.notes.get(i)).append('\n');
+                    }
+                }
+                body[0] = sb.toString();
+                h.note(body[0]);
+            }
+        }, new Busy.Done() {
+            public void done(Busy.Outcome o) {
+                if (o.cancelled) {
+                    toast("已取消");
+                    return;
+                }
+                if (!o.ok) {
+                    toast(o.msg);
+                    return;
+                }
+                try {
+                    new AlertDialog.Builder(FileManActivity.this)
+                        .setTitle("包里有什么 · " + f.getName())
+                        .setMessage(body[0])
+                        .setPositiveButton("复制清单", new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface d, int w) {
+                                try {
+                                    copyText(body[0]);
+                                } catch (Throwable t) {
+                                }
+                            }
+                        })
+                        .setNegativeButton("关闭", null)
+                        .show();
+                } catch (Throwable t) {
+                }
+            }
+        }, "停止");
     }
 
     void copyHere(final File src) {
