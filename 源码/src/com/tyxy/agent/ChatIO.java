@@ -495,7 +495,7 @@ public class ChatIO {
             root.put("kind", "chat-backup");
             root.put("v", VERSION);
             root.put("at", System.currentTimeMillis());
-            root.put("tag", new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(new java.util.Date()));
+            root.put("tag", com.tyxy.agent.core.Clock.stampSec());
             JSONArray chats = new JSONArray();
             ArrayList<String> ks = onlyKey == null ? keys(c) : new ArrayList<String>();
             if (onlyKey != null) {

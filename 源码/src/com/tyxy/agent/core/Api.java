@@ -191,16 +191,14 @@ public final class Api {
         lastReq = "";
         lastErr = "";
         savePort(c, real);
-        th = new Thread(new Runnable() {
+        th = com.tyxy.agent.core.Pool.raw("api", new Runnable() {
             public void run() {
                 try {
                     loop();
                 } catch (Throwable t) {
                 }
             }
-        }, "tyxy-api");
-        th.setDaemon(true);
-        th.start();
+        });
         return "API 已开：" + base(c) + "\n"
                 + "OpenAI 兼容：base_url 填 " + base(c) + "，model 随便填或 lizard-agent，key 填" + (key(c).length() == 0 ? "空（没设密码）" : "你在面板里设的那个") + "\n"
                 + "浏览器直接打开 http://" + ip() + ":" + port + "/ 能看到用法和实时状态。\n"
@@ -258,7 +256,7 @@ public final class Api {
                 }
                 lastHit = System.currentTimeMillis();
                 LIVE.incrementAndGet();
-                Thread t = new Thread(new Runnable() {
+                com.tyxy.agent.core.Pool.raw("api-req", new Runnable() {
                     public void run() {
                         try {
                             handle(so);
@@ -272,10 +270,7 @@ public final class Api {
                             }
                         }
                     }
-                }, "tyxy-api-req");
-                t.setPriority(Thread.NORM_PRIORITY - 1);
-                t.setDaemon(true);
-                t.start();
+                }, Thread.NORM_PRIORITY - 1);
             } catch (java.net.SocketTimeoutException ste) {
                 if (!on) {
                     break;

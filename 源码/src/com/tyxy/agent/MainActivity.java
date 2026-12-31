@@ -21574,7 +21574,7 @@ public class MainActivity extends Activity {
         }
         lastMarkAt = now;
         TextView t = new TextView(this);
-        t.setText(new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(now)));
+        t.setText(com.tyxy.agent.core.Clock.hm(now));
         t.setTextSize(10);
         t.setTextColor(SUB);
         t.setTag("tyxy-mark");

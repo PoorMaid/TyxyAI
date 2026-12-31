@@ -5,11 +5,8 @@ import android.content.Context;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.text.SimpleDateFormat;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.Date;
-import java.util.Locale;
 import java.util.concurrent.LinkedBlockingQueue;
 
 public class Evt {
@@ -28,7 +25,7 @@ public class Evt {
             return;
         }
         started = true;
-        Thread t = new Thread(new Runnable() {
+        Thread t = com.tyxy.agent.core.Pool.raw("evt", new Runnable() {
             public void run() {
                 while (true) {
                     try {
@@ -38,9 +35,7 @@ public class Evt {
                     }
                 }
             }
-        }, "tyxy-evt");
-        t.setDaemon(true);
-        t.start();
+        });
         prune();
     }
 
@@ -62,7 +57,7 @@ public class Evt {
             if (ctx == null || Q.size() > 3000) {
                 return;
             }
-            String t = new SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(new Date());
+            String t = com.tyxy.agent.core.Clock.millis();
             Q.offer("{\"t\":\"" + t + "\",\"k\":\"" + esc(k) + "\",\"d\":\"" + esc(cut(d, 400)) + "\"}");
         } catch (Throwable e) {
         }

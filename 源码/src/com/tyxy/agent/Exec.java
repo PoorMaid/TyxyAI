@@ -47,7 +47,7 @@ public class Exec {
     }
 
     static Thread drain(final Process p, final StringBuilder sb) {
-        Thread t = new Thread(new Runnable() {
+        Thread t = com.tyxy.agent.core.Pool.raw("exec-out", new Runnable() {
             public void run() {
                 InputStream in = null;
                 try {
@@ -69,8 +69,6 @@ public class Exec {
                 }
             }
         });
-        t.setDaemon(true);
-        t.start();
         return t;
     }
 
@@ -510,7 +508,7 @@ public class Exec {
     }
 
     static Thread drainErr(final Process p, final StringBuilder sb) {
-        Thread t = new Thread(new Runnable() {
+        Thread t = com.tyxy.agent.core.Pool.raw("exec-err", new Runnable() {
             public void run() {
                 java.io.InputStream in = null;
                 try {
@@ -532,8 +530,6 @@ public class Exec {
                 }
             }
         });
-        t.setDaemon(true);
-        t.start();
         return t;
     }
 

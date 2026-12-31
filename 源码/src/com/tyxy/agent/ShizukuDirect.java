@@ -398,7 +398,7 @@ public class ShizukuDirect {
     }
 
     static Thread pipe(final InputStream in, final ByteArrayOutputStream bo) {
-        Thread t = new Thread(new Runnable() {
+        Thread t = com.tyxy.agent.core.Pool.raw("pipe", new Runnable() {
             public void run() {
                 byte[] b = new byte[8192];
                 int n;
@@ -420,8 +420,6 @@ public class ShizukuDirect {
                 }
             }
         });
-        t.setDaemon(true);
-        t.start();
         return t;
     }
 

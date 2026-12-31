@@ -85,6 +85,7 @@ public final class House {
             }
             acc = sweepDir(new File(dir, "shots"), KEEP_BULK, acc);
             acc = sweepDir(new File(dir, "pick"), KEEP_BULK, acc);
+            acc = sweepDir(new File(dir, "prep"), KEEP_BULK, acc);
             int[] part = sweepPart(c, KEEP_PART, null);
             acc[0] = acc[0] + part[0];
             acc[1] = acc[1] + part[1];

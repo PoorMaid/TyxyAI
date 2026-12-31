@@ -14,6 +14,14 @@ public final class Clock {
     static final String HMS = "HH:mm:ss";
     static final String NAME = "yyyyMMdd-HHmmss";
     static final String SHORT_NAME = "MMdd-HHmmss";
+    static final String MILLIS = "HH:mm:ss.SSS";
+    static final String DATE = "yyyyMMdd";
+    static final String YEAR = "yyyy";
+    static final String HOUR = "HH";
+    static final String HM = "HH:mm";
+    static final String STAMP_SEC = "yyyy-MM-dd HH:mm:ss";
+    static final String MINUTE_NAME = "MMdd-HHmm";
+    static final String STAMP_WEEK = "yyyy-MM-dd HH:mm EEEE";
 
     static final ThreadLocal<SimpleDateFormat> T_STAMP = of(STAMP);
     static final ThreadLocal<SimpleDateFormat> T_MINUTE = of(MINUTE);
@@ -23,6 +31,13 @@ public final class Clock {
     static final ThreadLocal<SimpleDateFormat> T_HMS = of(HMS);
     static final ThreadLocal<SimpleDateFormat> T_NAME = of(NAME);
     static final ThreadLocal<SimpleDateFormat> T_SHORT_NAME = of(SHORT_NAME);
+    static final ThreadLocal<SimpleDateFormat> T_MILLIS = of(MILLIS);
+    static final ThreadLocal<SimpleDateFormat> T_DATE = of(DATE);
+    static final ThreadLocal<SimpleDateFormat> T_YEAR = of(YEAR);
+    static final ThreadLocal<SimpleDateFormat> T_HOUR = of(HOUR);
+    static final ThreadLocal<SimpleDateFormat> T_HM = of(HM);
+    static final ThreadLocal<SimpleDateFormat> T_STAMP_SEC = of(STAMP_SEC);
+    static final ThreadLocal<SimpleDateFormat> T_MINUTE_NAME = of(MINUTE_NAME);
 
     private Clock() {
     }
@@ -112,6 +127,59 @@ public final class Clock {
 
     public static String shortName(long ms) {
         return fmt(T_SHORT_NAME, ms);
+    }
+
+    public static String millis() {
+        return fmt(T_MILLIS, System.currentTimeMillis());
+    }
+
+    public static String millis(long ms) {
+        return fmt(T_MILLIS, ms);
+    }
+
+    public static String date() {
+        return fmt(T_DATE, System.currentTimeMillis());
+    }
+
+    public static String date(long ms) {
+        return fmt(T_DATE, ms);
+    }
+
+    public static String year() {
+        return fmt(T_YEAR, System.currentTimeMillis());
+    }
+
+    public static String hour() {
+        return fmt(T_HOUR, System.currentTimeMillis());
+    }
+
+    public static String hm() {
+        return fmt(T_HM, System.currentTimeMillis());
+    }
+
+    public static String hm(long ms) {
+        return fmt(T_HM, ms);
+    }
+
+    public static String stampSec() {
+        return fmt(T_STAMP_SEC, System.currentTimeMillis());
+    }
+
+    public static String stampSec(long ms) {
+        return fmt(T_STAMP_SEC, ms);
+    }
+
+    public static String minuteName() {
+        return fmt(T_MINUTE_NAME, System.currentTimeMillis());
+    }
+
+    public static String week(long ms) {
+        try {
+            SimpleDateFormat f = new SimpleDateFormat(STAMP_WEEK, Locale.CHINA);
+            return f.format(new Date(ms));
+        } catch (Throwable t) {
+            return "";
+        }
     }
 
     public static String ago(long ms) {

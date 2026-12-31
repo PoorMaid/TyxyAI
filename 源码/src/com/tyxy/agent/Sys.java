@@ -296,8 +296,7 @@ public class Sys {
             return "error: 没有上下文";
         }
         StringBuilder b = new StringBuilder();
-        b.append("现在 ").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm EEEE", java.util.Locale.CHINA)
-                .format(new java.util.Date())).append("\n");
+        b.append("现在 ").append(com.tyxy.agent.core.Clock.week(System.currentTimeMillis())).append("\n");
         b.append("机型 ").append(Build.BRAND).append(" ").append(Build.MODEL).append("\n");
         b.append("系统 Android ").append(Build.VERSION.RELEASE).append("（API ").append(Build.VERSION.SDK_INT).append("）\n");
         b.append("CPU ").append(Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "?").append("\n");

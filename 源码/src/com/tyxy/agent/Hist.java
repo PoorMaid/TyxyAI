@@ -3,8 +3,6 @@ package com.tyxy.agent;
 import android.content.Context;
 
 import java.util.ArrayList;
-import java.util.Date;
-import java.util.Locale;
 
 public class Hist {
 

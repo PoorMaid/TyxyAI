@@ -69,16 +69,14 @@ public class Lan {
         on = true;
         hits = 0;
         lastPath = "";
-        th = new Thread(new Runnable() {
+        th = com.tyxy.agent.core.Pool.raw("lan", new Runnable() {
             public void run() {
                 try {
                     loop();
                 } catch (Throwable t) {
                 }
             }
-        }, "tyxy-lan");
-        th.setDaemon(true);
-        th.start();
+        });
         String ip = ip();
         return "ok http://" + ip + ":" + real + "/  目录=" + canon
                 + "\n电脑和手机连同一个 Wi-Fi，浏览器直接打开这个地址就能看文件、点着下载。"
@@ -126,7 +124,7 @@ public class Lan {
             }
             try {
                 final Socket so = s1.accept();
-                Thread rt = new Thread(new Runnable() {
+                com.tyxy.agent.core.Pool.raw("lan-req", new Runnable() {
                     public void run() {
                         try {
                             handle(so);
@@ -138,9 +136,7 @@ public class Lan {
                             }
                         }
                     }
-                }, "tyxy-lan-req");
-                rt.setDaemon(true);
-                rt.start();
+                });
             } catch (Throwable t) {
                 if (!on) {
                     break;

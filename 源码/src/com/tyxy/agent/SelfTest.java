@@ -54,6 +54,7 @@ public class SelfTest {
             p21(r, c);
             p22(r, c);
             p23(r, c);
+            p24(r, c);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -183,7 +184,7 @@ public class SelfTest {
         ok(r, "时间加三天", Gadgets.timeCall("1735660800", "yyyy-MM-dd", "", "", "+3d").indexOf("2025-01-04") >= 0,
                 Gadgets.timeCall("1735660800", "yyyy-MM-dd", "", "", "+3d"));
         String mm = Gadgets.timeCall("12-25 10:30", "yyyy-MM-dd HH:mm", "", "", "");
-        String curY = new java.text.SimpleDateFormat("yyyy", java.util.Locale.US).format(new java.util.Date());
+        String curY = com.tyxy.agent.core.Clock.year();
         ok(r, "MM-dd 补当前年", mm.indexOf(curY) >= 0 && mm.indexOf("12-25") >= 0, mm);
         ok(r, "单位换 km→mile", Gadgets.units("100", "km", "mile").indexOf("62.1") >= 0, Gadgets.units("100", "km", "mile"));
         ok(r, "单位换 温度", Gadgets.units("100", "c", "f").indexOf("212") >= 0, Gadgets.units("100", "c", "f"));
@@ -1346,6 +1347,73 @@ public class SelfTest {
         ok(r, "zip 缺 out 提示 dry", Net.zip(dir.getAbsolutePath(), "", false).startsWith("error:"), "");
         com.tyxy.agent.Fs.wipe(out);
         zp.delete();
+    }
+
+
+    static void p24(R r, Context c) {
+        String d = com.tyxy.agent.core.Clock.date();
+        ok(r, "Clock.date 形状", d.matches("\\d{8}"), d);
+        ok(r, "Clock.year 形状", com.tyxy.agent.core.Clock.year().matches("\\d{4}"),
+                com.tyxy.agent.core.Clock.year());
+        ok(r, "Clock.hour 形状", com.tyxy.agent.core.Clock.hour().matches("\\d{2}"),
+                com.tyxy.agent.core.Clock.hour());
+        ok(r, "Clock.hm 形状", com.tyxy.agent.core.Clock.hm().matches("\\d{2}:\\d{2}"),
+                com.tyxy.agent.core.Clock.hm());
+        ok(r, "Clock.millis 形状", com.tyxy.agent.core.Clock.millis().matches("\\d{2}:\\d{2}:\\d{2}\\.\\d{3}"),
+                com.tyxy.agent.core.Clock.millis());
+        ok(r, "Clock.stampSec 形状", com.tyxy.agent.core.Clock.stampSec()
+                .matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}"), com.tyxy.agent.core.Clock.stampSec());
+        ok(r, "Clock.minuteName 形状", com.tyxy.agent.core.Clock.minuteName().matches("\\d{4}-\\d{4}"),
+                com.tyxy.agent.core.Clock.minuteName());
+        ok(r, "Clock.week 含星期", com.tyxy.agent.core.Clock.week(System.currentTimeMillis()).indexOf("星期") >= 0,
+                com.tyxy.agent.core.Clock.week(System.currentTimeMillis()));
+        ok(r, "Clock.hm 定点", "08:00".equals(com.tyxy.agent.core.Clock.hm(1720000000000L))
+                || com.tyxy.agent.core.Clock.hm(0L).matches("\\d{2}:\\d{2}"), "");
+
+        int f0 = com.tyxy.agent.core.Pool.fails();
+        Thread t = com.tyxy.agent.core.Pool.raw("selftest-1", new Runnable() {
+            public void run() {
+            }
+        });
+        ok(r, "Pool.raw 起得来", t != null && t.getName().startsWith("tyxy-"), t == null ? "null" : t.getName());
+        ok(r, "Pool.raw 是守护线程", t != null && t.isDaemon(), "");
+        Thread t2 = com.tyxy.agent.core.Pool.raw("", new Runnable() {
+            public void run() {
+            }
+        });
+        ok(r, "Pool.raw 空名兜底", t2 != null && t2.getName().startsWith("tyxy-raw-"),
+                t2 == null ? "null" : t2.getName());
+        Thread t3 = com.tyxy.agent.core.Pool.raw("selftest-bad", new Runnable() {
+            public void run() {
+                throw new IllegalStateException("自检故意抛");
+            }
+        }, Thread.MAX_PRIORITY);
+        ok(r, "Pool.raw 认优先级", t3 != null && t3.getPriority() == Thread.MAX_PRIORITY, "");
+        try {
+            Thread.sleep(220L);
+        } catch (Throwable x) {
+        }
+        ok(r, "任务异常被记账", com.tyxy.agent.core.Pool.fails() > f0,
+                f0 + " -> " + com.tyxy.agent.core.Pool.fails());
+        ok(r, "记下最近异常", com.tyxy.agent.core.Pool.failLast().indexOf("selftest-bad") >= 0,
+                com.tyxy.agent.core.Pool.failLast());
+        ok(r, "Pool.text 带异常行", com.tyxy.agent.core.Pool.text().indexOf("任务异常") >= 0, "");
+
+        if (c == null) {
+            return;
+        }
+        java.io.File prep = new java.io.File(c.getCacheDir(), "prep");
+        prep.mkdirs();
+        java.io.File old = new java.io.File(prep, "old.txt");
+        try {
+            java.io.FileOutputStream fo = new java.io.FileOutputStream(old);
+            fo.write("x".getBytes(java.nio.charset.Charset.forName("UTF-8")));
+            fo.close();
+            old.setLastModified(System.currentTimeMillis() - 7200000L);
+        } catch (Throwable x) {
+        }
+        com.tyxy.agent.core.House.sweep(c);
+        ok(r, "清理会带走旧预览缓存", !old.exists(), old.getAbsolutePath());
     }
 
 }

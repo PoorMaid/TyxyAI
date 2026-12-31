@@ -600,7 +600,7 @@ public class Flow {
             final int to = from + per > group.length ? group.length : from + per;
             final Node[] gg = group;
             final MainActivity u2 = ui;
-            Thread t = new Thread(new Runnable() {
+            Thread t = com.tyxy.agent.core.Pool.raw("flow-batch", new Runnable() {
                 public void run() {
                     for (int i = from; i < to; i++) {
                         if (i < 0 || i >= gg.length) {
@@ -621,8 +621,6 @@ public class Flow {
                     }
                 }
             });
-            t.setDaemon(true);
-            t.start();
             ts[g] = t;
         }
         for (int g = 0; g < cap; g++) {

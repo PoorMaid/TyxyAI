@@ -128,7 +128,7 @@ public class DzDirect {
         in.putInt("uid", android.os.Process.myUid());
         final Bundle[] oh = new Bundle[1];
         final Throwable[] eh = new Throwable[1];
-        Thread t = new Thread(new Runnable() {
+        Thread t = com.tyxy.agent.core.Pool.raw("dzcall", new Runnable() {
             public void run() {
                 try {
                     oh[0] = c.getContentResolver().call(android.net.Uri.parse("content://" + auth), method, null, in);
@@ -136,9 +136,7 @@ public class DzDirect {
                     eh[0] = e;
                 }
             }
-        }, "tyxy-dzcall");
-        t.setDaemon(true);
-        t.start();
+        });
         try {
             t.join(1500L);
         } catch (Throwable e) {

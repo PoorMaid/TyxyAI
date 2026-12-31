@@ -1117,7 +1117,7 @@ public class Priv {
 
     public static String diag(Context c) {
         StringBuilder b = new StringBuilder();
-        b.append("【蜥蜴AI 通道诊断】").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(new java.util.Date())).append('\n');
+        b.append("【蜥蜴AI 通道诊断】").append(com.tyxy.agent.core.Clock.stampSec()).append('\n');
         try {
             b.append("包名：").append(c.getPackageName()).append("  uid=").append(android.os.Process.myUid()).append('\n');
             b.append("机型：").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL)
@@ -1318,7 +1318,7 @@ public class Priv {
         Thread[] ts = new Thread[3];
         for (int i = 0; i < 3; i++) {
             final int k = i;
-            ts[i] = new Thread(new Runnable() {
+            ts[i] = com.tyxy.agent.core.Pool.raw("probe-" + kn[i], new Runnable() {
                 public void run() {
                     try {
                         rr[k] = runOne(cc, kn[k]);
@@ -1326,9 +1326,7 @@ public class Priv {
                         rr[k] = "[" + kn[k] + "] 异常：" + t.getClass().getSimpleName();
                     }
                 }
-            }, "tyxy-probe-" + kn[i]);
-            ts[i].setDaemon(true);
-            ts[i].start();
+            });
         }
         for (int i = 0; i < 3; i++) {
             try {

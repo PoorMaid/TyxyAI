@@ -3,9 +3,6 @@ package com.tyxy.agent;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
 
 public class Rate {
 
@@ -57,7 +54,7 @@ public class Rate {
     }
 
     static String today() {
-        return new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date());
+        return com.tyxy.agent.core.Clock.date();
     }
 
     static int dayCount() {
@@ -186,7 +183,7 @@ public class Rate {
     }
 
     static boolean quietHour() {
-        int h = Integer.parseInt(new SimpleDateFormat("HH", Locale.US).format(new Date()));
+        int h = Integer.parseInt(com.tyxy.agent.core.Clock.hour());
         return h >= 1 && h < 7;
     }
 

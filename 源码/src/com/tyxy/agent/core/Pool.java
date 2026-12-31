@@ -47,6 +47,9 @@ public final class Pool {
 
     static final AtomicInteger REJECT = new AtomicInteger();
     static volatile String rejectLast = "";
+    static final AtomicInteger FAIL = new AtomicInteger();
+    static volatile String failLast = "";
+    static volatile long failAt = 0L;
 
     static final class Spill implements java.util.concurrent.RejectedExecutionHandler {
         public void rejectedExecution(Runnable r, ThreadPoolExecutor p) {
@@ -118,11 +121,48 @@ public final class Pool {
                         body.run();
                     }
                 } catch (Throwable t) {
+                    FAIL.incrementAndGet();
+                    failAt = System.currentTimeMillis();
+                    String m = t.getMessage();
+                    failLast = nm + " · " + t.getClass().getSimpleName() + (m == null ? "" : " " + m);
                 } finally {
                     LIVE.remove(Long.valueOf(id));
                 }
             }
         };
+    }
+
+    public static Thread raw(final String name, final Runnable body) {
+        return raw(name, body, 0);
+    }
+
+    public static Thread raw(final String name, final Runnable body, int priority) {
+        final String nm = (name == null || name.trim().length() == 0)
+                ? ("raw-" + SEQ.incrementAndGet())
+                : name.trim();
+        final Thread t = new Thread(track(body, nm, null), "tyxy-" + nm);
+        t.setDaemon(true);
+        if (priority >= Thread.MIN_PRIORITY && priority <= Thread.MAX_PRIORITY) {
+            try {
+                t.setPriority(priority);
+            } catch (Throwable x) {
+            }
+        }
+        try {
+            t.start();
+        } catch (Throwable x) {
+            FAIL.incrementAndGet();
+            failLast = nm + " · 起不了线程";
+        }
+        return t;
+    }
+
+    public static int fails() {
+        return FAIL.get();
+    }
+
+    public static String failLast() {
+        return failLast;
     }
 
     public static void ui(final Runnable body) {
@@ -181,6 +221,9 @@ public final class Pool {
         b.append("后台线程 ").append(LIVE.size()).append(" 个（峰值 ").append(peak).append("）");
         if (REJECT.get() > 0) {
             b.append("\n池满兜底 ").append(REJECT.get()).append(" 次（最近 ").append(rejectLast).append("）");
+        }
+        if (FAIL.get() > 0) {
+            b.append("\n任务异常 ").append(FAIL.get()).append(" 次（最近 ").append(failLast).append("）");
         }
         for (Map.Entry<Long, T> en : LIVE.entrySet()) {
             T e = en.getValue();

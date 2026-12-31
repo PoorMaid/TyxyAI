@@ -9,8 +9,6 @@ import com.tyxy.agent.Fs;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Date;
-import java.util.Locale;
 
 public final class Health {
 
@@ -44,6 +42,8 @@ public final class Health {
         public int poolActive;
         public int poolPeak;
         public int poolReject;
+        public int poolFail;
+        public String poolFailLast = "";
         public int ticks;
         public boolean tickPaused;
         public int busy;
@@ -90,7 +90,8 @@ public final class Health {
 
         public String run() {
             return "线程 " + threads + " · 常驻任务 " + tasks + " · 池活跃 " + poolActive
-                    + " · 池峰值 " + poolPeak + " · 池满兜底 " + poolReject + " 次";
+                    + " · 池峰值 " + poolPeak + " · 池满兜底 " + poolReject + " 次"
+                    + (poolFail > 0 ? (" · 任务异常 " + poolFail + " 次") : "");
         }
 
         public String timers() {
@@ -157,6 +158,8 @@ public final class Health {
             s.poolActive = Pool.count();
             s.poolPeak = Pool.peak();
             s.poolReject = Pool.rejects();
+            s.poolFail = Pool.fails();
+            s.poolFailLast = Pool.failLast();
         } catch (Throwable t) {
         }
         try {
@@ -249,6 +252,10 @@ public final class Health {
             s.warns.add("残留 " + s.partCount + " 个 .part 临时包（" + Size.human(s.partBytes)
                     + "），是打包或诊断包被中断留下的；设置·数据与清理里点存储清理可一并清掉，启动时也会自动清 30 分钟前的");
         }
+        if (s.poolFail > 0) {
+            s.warns.add("有 " + s.poolFail + " 个后台任务抛了异常被兜住（最近：" + (s.poolFailLast == null || s.poolFailLast.length() == 0 ? "未知" : s.poolFailLast)
+                    + "）；功能可能只做了一半，日志里能看到上下文");
+        }
         if (s.poolReject > 0) {
             s.warns.add("线程池满过 " + s.poolReject + " 次，重活被兜底线程接走了（结果正确，但会更慢）");
         }
@@ -289,7 +296,8 @@ public final class Health {
         }
         return "运行体检 " + s.tag() + " · 内存 " + s.heapPct() + "% · 数据区剩 "
                 + (s.dataTotal > 0L ? Size.human(s.dataFree) : "?") + " · 定时器 " + s.ticks
-                + " · 池兜底 " + s.poolReject + " 次";
+                + " · 池兜底 " + s.poolReject + " 次"
+                + (s.poolFail > 0 ? (" · 任务异常 " + s.poolFail + " 次") : "");
     }
 
     public static String text(Snap s) {

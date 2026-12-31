@@ -7,7 +7,6 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.Locale;
 import java.util.Random;
 
@@ -764,7 +763,7 @@ public class Agent {
         if (watchdog != null && watchdog.isAlive()) {
             return;
         }
-        watchdog = new Thread(new Runnable() {
+        watchdog = com.tyxy.agent.core.Pool.raw("watchdog", new Runnable() {
             public void run() {
                 int tick = 0;
                 while (true) {
@@ -806,9 +805,7 @@ public class Agent {
                     }
                 }
             }
-        }, "tyxy-watch");
-        watchdog.setDaemon(true);
-        watchdog.start();
+        });
     }
 
     public void send(final String text) {

@@ -5,7 +5,6 @@ import com.tyxy.agent.Jitter;
 import com.tyxy.agent.Rate;
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Locale;
 
 public final class LongText {
 
@@ -128,7 +127,7 @@ public final class LongText {
             }
             ArrayList<String> segs = split(text, txtCharsNow());
             int n = Math.min(segs.size(), txtFilesNow());
-            String stamp = new java.text.SimpleDateFormat("MMdd-HHmm", Locale.US).format(new java.util.Date());
+            String stamp = com.tyxy.agent.core.Clock.minuteName();
             for (int i = 0; i < n; i++) {
                 File f = new File(d, "正文" + stamp + "-" + (i + 1) + "of" + n + ".txt");
                 java.io.FileOutputStream fo = null;

@@ -49,7 +49,7 @@ public class ChatStore {
             }
             if (writer == null || !writer.isAlive()) {
                 final Context app = c.getApplicationContext();
-                writer = new Thread(new Runnable() {
+                writer = com.tyxy.agent.core.Pool.raw("chatstore", new Runnable() {
                     public void run() {
                         while (true) {
                             try {
@@ -83,9 +83,7 @@ public class ChatStore {
                             }
                         }
                     }
-                }, "tyxy-chatstore");
-                writer.setDaemon(true);
-                writer.start();
+                });
             }
         }
     }
