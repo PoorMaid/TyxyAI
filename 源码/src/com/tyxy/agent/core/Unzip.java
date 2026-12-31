@@ -1,0 +1,472 @@
+package com.tyxy.agent.core;
+
+import com.tyxy.agent.Fs;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.RandomAccessFile;
+import java.nio.charset.Charset;
+import java.util.ArrayList;
+import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+public final class Unzip {
+
+    public static final long DEF_MAX_BYTES = 3L * 1024L * 1024L * 1024L;
+    public static final long DEF_MAX_ENTRY = 512L * 1024L * 1024L;
+    public static final int DEF_MAX_FILES = 20000;
+
+    public interface P {
+
+        void at(String name, int done, int total);
+    }
+
+    public static final class Opts {
+
+        public int clash = Fs.CLASH_OVER;
+        public long maxBytes = DEF_MAX_BYTES;
+        public long maxEntry = DEF_MAX_ENTRY;
+        public int maxFiles = DEF_MAX_FILES;
+        public String charset = "";
+    }
+
+    public static final class Info {
+
+        public int entries;
+        public long packed;
+        public long unpacked;
+        public boolean encrypted;
+        public boolean utf8;
+        public String charset = "";
+        public String root = "";
+        public String err = "";
+        public final ArrayList<String> tops = new ArrayList<String>();
+
+        public boolean ok() {
+            return err.length() == 0;
+        }
+
+        public String brief() {
+            if (!ok()) {
+                return err;
+            }
+            return entries + " 项 · 解开约 " + Size.human(unpacked)
+                    + (encrypted ? " · 有密码" : "")
+                    + (root.length() > 0 ? " · 统一顶层目录 " + root : "");
+        }
+    }
+
+    public static final class Res {
+
+        public int files;
+        public int dirs;
+        public int skipped;
+        public int renamed;
+        public int failed;
+        public long bytes;
+        public boolean cancelled;
+        public boolean truncated;
+        public boolean encrypted;
+        public String err = "";
+        public String charset = "";
+        public String root = "";
+
+        public boolean ok() {
+            return err.length() == 0 && !cancelled && failed == 0;
+        }
+
+        public String brief() {
+            if (err.length() > 0) {
+                return err;
+            }
+            StringBuilder b = new StringBuilder();
+            b.append(cancelled ? "已停止，已解 " : "已解 ");
+            b.append(files).append(" 个文件（").append(Size.human(bytes)).append("）");
+            if (dirs > 0) {
+                b.append("，").append(dirs).append(" 个目录");
+            }
+            if (skipped > 0) {
+                b.append("，跳过 ").append(skipped);
+            }
+            if (renamed > 0) {
+                b.append("，改名 ").append(renamed);
+            }
+            if (failed > 0) {
+                b.append("，失败 ").append(failed);
+            }
+            if (truncated) {
+                b.append("，到上限停了");
+            }
+            return b.toString();
+        }
+    }
+
+    private Unzip() {
+    }
+
+    static int u16(RandomAccessFile r) throws Exception {
+        int a = r.read();
+        int b = r.read();
+        return (b << 8) | (a & 0xFF);
+    }
+
+    static long u32(RandomAccessFile r) throws Exception {
+        long a = r.read() & 0xFFL;
+        long b = r.read() & 0xFFL;
+        long c = r.read() & 0xFFL;
+        long d = r.read() & 0xFFL;
+        return d << 24 | c << 16 | b << 8 | a;
+    }
+
+    static long eocd(RandomAccessFile r, long len) throws Exception {
+        long win = Math.min(len, 65557L);
+        long from = len - win;
+        if (from < 0L) {
+            from = 0L;
+        }
+        byte[] buf = new byte[(int) win];
+        r.seek(from);
+        r.readFully(buf);
+        for (int i = buf.length - 22; i >= 0; i--) {
+            if (buf[i] == 0x50 && buf[i + 1] == 0x4b && buf[i + 2] == 0x05 && buf[i + 3] == 0x06) {
+                return from + i;
+            }
+        }
+        return -1L;
+    }
+
+    public static Info probe(File zip) {
+        Info in = new Info();
+        if (zip == null || !zip.isFile()) {
+            in.err = "文件不在";
+            return in;
+        }
+        long len = zip.length();
+        RandomAccessFile r = null;
+        try {
+            r = new RandomAccessFile(zip, "r");
+            long e = eocd(r, len);
+            if (e < 0L) {
+                in.err = "不是有效的 zip";
+                return in;
+            }
+            r.seek(e + 10);
+            int total = u16(r);
+            u32(r);
+            long cd = u32(r);
+            if (total == 0xFFFF || cd == 0xFFFFFFFFL) {
+                in.err = "zip64 包暂不支持（超过 4GB 或 65535 项）";
+                return in;
+            }
+            if (total <= 0) {
+                in.err = "包里没有条目";
+                return in;
+            }
+            in.entries = total;
+            long at = cd;
+            HashMap<String, Integer> tops = new HashMap<String, Integer>();
+            byte[] sample = null;
+            int scanned = 0;
+            for (int i = 0; i < total; i++) {
+                r.seek(at);
+                if (u32(r) != 0x02014b50L) {
+                    break;
+                }
+                r.skipBytes(4);
+                int flag = u16(r);
+                r.skipBytes(10);
+                long pack = u32(r);
+                long open = u32(r);
+                int nl = u16(r);
+                int xl = u16(r);
+                int cl = u16(r);
+                r.skipBytes(12);
+                if (nl <= 0 || nl > 4096) {
+                    break;
+                }
+                byte[] nb = new byte[nl];
+                r.readFully(nb);
+                if ((flag & 1) != 0) {
+                    in.encrypted = true;
+                }
+                if ((flag & 0x800) != 0) {
+                    in.utf8 = true;
+                }
+                in.packed += pack;
+                in.unpacked += open;
+                scanned++;
+                if (sample == null) {
+                    for (int k = 0; k < nb.length; k++) {
+                        if ((nb[k] & 0xFF) > 127) {
+                            sample = nb;
+                            break;
+                        }
+                    }
+                }
+                int nl2 = nb.length;
+                int cut = 0;
+                for (int k = 0; k < nl2; k++) {
+                    if (nb[k] == '/') {
+                        cut = k;
+                        break;
+                    }
+                }
+                if (cut > 0) {
+                    String key = new String(nb, 0, cut, Charset.forName("ISO-8859-1"));
+                    Integer c0 = tops.get(key);
+                    tops.put(key, Integer.valueOf(c0 == null ? 1 : c0.intValue() + 1));
+                }
+                at += 46L + nl + xl + cl;
+            }
+            if (scanned <= 0) {
+                in.err = "读不到目录区";
+                return in;
+            }
+            if (sample != null) {
+                String u = new String(sample, Charset.forName("UTF-8"));
+                in.charset = "UTF-8";
+                if (u.indexOf('\uFFFD') >= 0) {
+                    try {
+                        String g = new String(sample, Charset.forName("GBK"));
+                        if (g.indexOf('\uFFFD') < 0) {
+                            in.charset = "GBK";
+                        }
+                    } catch (Throwable t) {
+                    }
+                }
+            } else {
+                in.charset = "UTF-8";
+            }
+            if (tops.size() == 1) {
+                String only = tops.keySet().iterator().next();
+                Integer c1 = tops.get(only);
+                if (c1 != null && c1.intValue() > 0) {
+                    in.root = new String(only.getBytes(Charset.forName("ISO-8859-1")), Charset.forName(in.charset));
+                }
+            }
+            for (String k : tops.keySet()) {
+                in.tops.add(new String(k.getBytes(Charset.forName("ISO-8859-1")), Charset.forName(in.charset)));
+            }
+        } catch (Throwable t) {
+            in.err = "解析失败 " + t.getClass().getSimpleName();
+        } finally {
+            if (r != null) {
+                try {
+                    r.close();
+                } catch (Throwable t) {
+                }
+            }
+        }
+        return in;
+    }
+
+    static Charset pick(String want, String guess) {
+        String w = want == null ? "" : want.trim();
+        if (w.length() > 0) {
+            try {
+                return Charset.forName(w);
+            } catch (Throwable t) {
+            }
+        }
+        String g = guess == null || guess.length() == 0 ? "UTF-8" : guess;
+        try {
+            return Charset.forName(g);
+        } catch (Throwable t) {
+            return Charset.forName("UTF-8");
+        }
+    }
+
+    static ZipFile open(File f, Charset cs) throws Exception {
+        java.lang.reflect.Constructor<?>[] ct = ZipFile.class.getConstructors();
+        for (int i = 0; i < ct.length; i++) {
+            Class<?>[] p = ct[i].getParameterTypes();
+            if (p.length == 2 && p[0] == File.class && p[1] == Charset.class) {
+                try {
+                    return (ZipFile) ct[i].newInstance(f, cs);
+                } catch (Throwable t) {
+                }
+            }
+        }
+        return new ZipFile(f);
+    }
+
+    public static Res run(File zip, File dir, Opts o, Fs.Stop st, P p) {
+        Res r = new Res();
+        if (zip == null || !zip.isFile() || dir == null) {
+            r.err = "参数不对";
+            return r;
+        }
+        Opts op = o == null ? new Opts() : o;
+        Info in = probe(zip);
+        r.root = in.root;
+        r.encrypted = in.encrypted;
+        if (!in.ok()) {
+            r.err = in.err;
+            return r;
+        }
+        if (in.encrypted) {
+            r.err = "包里有加密条目（需要密码），本版不解";
+            return r;
+        }
+        if (in.unpacked > op.maxBytes) {
+            r.err = "解开要 " + Size.human(in.unpacked) + "，超过上限 " + Size.human(op.maxBytes);
+            return r;
+        }
+        if (!dir.exists() && !dir.mkdirs()) {
+            r.err = "目标目录建不了";
+            return r;
+        }
+        Charset cs = pick(op.charset, in.charset);
+        r.charset = cs.name();
+        ZipFile zf = null;
+        String rootCanon;
+        try {
+            rootCanon = dir.getCanonicalPath();
+        } catch (Throwable t) {
+            r.err = "路径读不了";
+            return r;
+        }
+        long budget = op.maxBytes;
+        try {
+            zf = open(zip, cs);
+            int total = zf.size();
+            Enumeration<? extends ZipEntry> en = zf.entries();
+            int seen = 0;
+            while (en.hasMoreElements()) {
+                if (st != null && st.cancelled()) {
+                    r.cancelled = true;
+                    break;
+                }
+                if (seen >= op.maxFiles) {
+                    r.truncated = true;
+                    break;
+                }
+                ZipEntry e = en.nextElement();
+                seen++;
+                String nm = e.getName();
+                if (nm == null || nm.length() == 0) {
+                    continue;
+                }
+                File out = new File(dir, nm);
+                String op1;
+                try {
+                    op1 = out.getCanonicalPath();
+                } catch (Throwable t) {
+                    r.failed++;
+                    continue;
+                }
+                if (!op1.equals(rootCanon) && !op1.startsWith(rootCanon + File.separator)) {
+                    r.skipped++;
+                    continue;
+                }
+                if (p != null) {
+                    p.at(nm, seen, total);
+                }
+                if (e.isDirectory()) {
+                    if (!out.exists()) {
+                        out.mkdirs();
+                    }
+                    r.dirs++;
+                    continue;
+                }
+                if (r.bytes >= budget) {
+                    r.truncated = true;
+                    break;
+                }
+                if (out.exists()) {
+                    if (op.clash == Fs.CLASH_SKIP) {
+                        r.skipped++;
+                        continue;
+                    }
+                    if (op.clash == Fs.CLASH_RENAME) {
+                        File pd = out.getParentFile();
+                        String nn = Fs.unique(pd, out.getName());
+                        out = new File(pd, nn);
+                        r.renamed++;
+                    }
+                }
+                File parent = out.getParentFile();
+                if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                    r.failed++;
+                    continue;
+                }
+                long cap = op.maxEntry > 0L ? op.maxEntry : DEF_MAX_ENTRY;
+                InputStream is = null;
+                FileOutputStream os1 = null;
+                long got = 0L;
+                boolean bad = false;
+                try {
+                    is = zf.getInputStream(e);
+                    os1 = new FileOutputStream(out);
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = is.read(buf)) > 0) {
+                        if (st != null && st.cancelled()) {
+                            r.cancelled = true;
+                            bad = true;
+                            break;
+                        }
+                        got += n;
+                        if (got > cap) {
+                            r.truncated = true;
+                            bad = true;
+                            break;
+                        }
+                        if (r.bytes + got > budget) {
+                            r.truncated = true;
+                            bad = true;
+                            break;
+                        }
+                        os1.write(buf, 0, n);
+                    }
+                } catch (Throwable t) {
+                    bad = true;
+                    r.failed++;
+                } finally {
+                    if (is != null) {
+                        try {
+                            is.close();
+                        } catch (Throwable x) {
+                        }
+                    }
+                    if (os1 != null) {
+                        try {
+                            os1.close();
+                        } catch (Throwable x) {
+                        }
+                    }
+                }
+                if (bad) {
+                    try {
+                        out.delete();
+                    } catch (Throwable x) {
+                    }
+                    if (r.cancelled || r.truncated) {
+                        break;
+                    }
+                    continue;
+                }
+                r.files++;
+                r.bytes += got;
+                if (r.files >= op.maxFiles) {
+                    r.truncated = true;
+                    break;
+                }
+            }
+        } catch (Throwable t) {
+            r.err = "解压失败 " + t.getClass().getSimpleName()
+                    + (t.getMessage() == null ? "" : " " + t.getMessage());
+        } finally {
+            if (zf != null) {
+                try {
+                    zf.close();
+                } catch (Throwable t) {
+                }
+            }
+        }
+        return r;
+    }
+}

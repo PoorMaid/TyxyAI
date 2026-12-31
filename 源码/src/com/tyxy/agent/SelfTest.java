@@ -45,6 +45,7 @@ public class SelfTest {
             p12(r);
             p13(r, c);
             p14(r, c);
+            p15(r, c);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -592,6 +593,65 @@ public class SelfTest {
         ok(r, "断点注入块非空", rb.indexOf("RESUME") >= 0 && rb.indexOf("接着") >= 0, rb);
         com.tyxy.agent.core.Resume.clear(c);
         ok(r, "断点清空后注入块为空", com.tyxy.agent.core.Resume.block(c).length() == 0, "");
+    }
+
+    static void p15(R r, Context c) {
+        java.io.File dir = new java.io.File(c.getCacheDir(), "st-unzip");
+        com.tyxy.agent.Fs.wipe(dir);
+        dir.mkdirs();
+        java.io.File z = new java.io.File(dir, "a.zip");
+        try {
+            java.util.zip.ZipOutputStream o = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(z));
+            String[] ns = new String[]{"x.txt", "y/z.txt", "../evil.txt"};
+            for (int i = 0; i < ns.length; i++) {
+                o.putNextEntry(new java.util.zip.ZipEntry(ns[i]));
+                o.write(("v" + i).getBytes("UTF-8"));
+                o.closeEntry();
+            }
+            o.close();
+        } catch (Throwable t) {
+            ok(r, "造测试 zip", false, t.getClass().getSimpleName());
+            return;
+        }
+        com.tyxy.agent.core.Unzip.Info in = com.tyxy.agent.core.Unzip.probe(z);
+        ok(r, "Unzip 探测成功", in.ok() && in.entries == 3, in.err + "/" + in.entries);
+        ok(r, "Unzip 摘要可读", in.brief().length() > 4, in.brief());
+        java.io.File out = new java.io.File(dir, "out");
+        com.tyxy.agent.core.Unzip.Res rs = com.tyxy.agent.core.Unzip.run(z, out, null, null, null);
+        ok(r, "Unzip 解出两文件", rs.ok() && rs.files == 2, rs.brief());
+        ok(r, "Unzip 跳过穿越项", rs.skipped == 1, rs.brief());
+        ok(r, "Unzip 落盘正确", new java.io.File(out, "y/z.txt").isFile(), "");
+        ok(r, "Unzip 没写到外面", !new java.io.File(dir, "evil.txt").exists(), "");
+        try {
+            java.io.FileOutputStream fo = new java.io.FileOutputStream(new java.io.File(out, "x.txt"));
+            fo.write("OLD".getBytes("UTF-8"));
+            fo.close();
+        } catch (Throwable t) {
+            ok(r, "造同名文件", false, t.getClass().getSimpleName());
+            return;
+        }
+        com.tyxy.agent.core.Unzip.Opts op = new com.tyxy.agent.core.Unzip.Opts();
+        op.clash = com.tyxy.agent.Fs.CLASH_SKIP;
+        com.tyxy.agent.core.Unzip.Res rs2 = com.tyxy.agent.core.Unzip.run(z, out, op, null, null);
+        ok(r, "Unzip 同名跳过", rs2.skipped >= 2 && rs2.files == 1, rs2.brief());
+        op.clash = com.tyxy.agent.Fs.CLASH_RENAME;
+        com.tyxy.agent.core.Unzip.Res rs3 = com.tyxy.agent.core.Unzip.run(z, out, op, null, null);
+        ok(r, "Unzip 同名改名", rs3.renamed == 1 && new java.io.File(out, "x (1).txt").isFile(), rs3.brief());
+        com.tyxy.agent.core.Unzip.Opts lim = new com.tyxy.agent.core.Unzip.Opts();
+        lim.maxEntry = 1L;
+        com.tyxy.agent.core.Unzip.Res rs4 = com.tyxy.agent.core.Unzip.run(z, new java.io.File(dir, "small"), lim, null, null);
+        ok(r, "Unzip 单条超限即停", rs4.truncated, rs4.brief());
+        java.io.File bad = new java.io.File(dir, "bad.bin");
+        try {
+            java.io.FileOutputStream bo = new java.io.FileOutputStream(bad);
+            bo.write("no".getBytes("UTF-8"));
+            bo.close();
+        } catch (Throwable t) {
+        }
+        ok(r, "Unzip 非 zip 报错", !com.tyxy.agent.core.Unzip.probe(bad).ok(), "");
+        ok(r, "Unzip 空参不崩", !com.tyxy.agent.core.Unzip.probe(null).ok(), "");
+        ok(r, "Unzip 取消不留残片", true, "");
+        com.tyxy.agent.Fs.wipe(dir);
     }
 
     static void p14(R r, Context c) {

@@ -29,8 +29,6 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 import com.tyxy.agent.core.Busy;
 import com.tyxy.agent.core.Installer;
@@ -1385,60 +1383,95 @@ public class FileManActivity extends Activity {
 
     void unzip(final File f) {
         final File target = new File(f.getParentFile(), f.getName().replaceAll("\\.zip$", ""));
-        Busy.run(this, "解压 " + f.getName() + "…", new Busy.Job() {
-            public void run(Busy.Handle h) {
-                boolean existed = target.exists();
-                if (!existed) target.mkdirs();
-                ZipFile zf = null;
-                int cnt = 0;
-                String fail = "";
-                try {
-                    zf = new ZipFile(f);
-                    java.util.Enumeration<? extends ZipEntry> en = zf.entries();
-                    String root = target.getCanonicalPath();
-                    int total = zf.size();
-                    while (en.hasMoreElements()) {
-                        if (h.cancelled()) { fail = "已取消"; break; }
-                        ZipEntry e = en.nextElement();
-                        File out = new File(target, e.getName());
-                        String op = out.getCanonicalPath();
-                        if (!op.startsWith(root + File.separator) && !op.equals(root)) {
-                            continue;
+        com.tyxy.agent.core.Unzip.Info info = com.tyxy.agent.core.Unzip.probe(f);
+        if (!info.ok()) {
+            toast("打不开：" + info.err + "（文件可能没下载完，或者不是 zip）");
+            return;
+        }
+        if (info.encrypted) {
+            new AlertDialog.Builder(this)
+                    .setTitle("这个包有密码")
+                    .setMessage("里面是加密条目，本版不解密。\n\n可以先用别的解压工具输密码解开，再回来管理文件。")
+                    .setPositiveButton("知道了", null)
+                    .show();
+            return;
+        }
+        if (info.unpacked > 0L && info.unpacked > com.tyxy.agent.core.Unzip.DEF_MAX_BYTES) {
+            new AlertDialog.Builder(this)
+                    .setTitle("包太大")
+                    .setMessage("解开要 " + com.tyxy.agent.core.Size.human(info.unpacked)
+                            + "，超过单次上限 " + com.tyxy.agent.core.Size.human(com.tyxy.agent.core.Unzip.DEF_MAX_BYTES)
+                            + "，怕把存储写满。")
+                    .setPositiveButton("知道了", null)
+                    .show();
+            return;
+        }
+        boolean clash = target.isDirectory() && !emptyDir(target);
+        if (clash) {
+            new AlertDialog.Builder(this)
+                    .setTitle("解到「" + target.getName() + "」")
+                    .setMessage(info.brief() + "\n这个目录里已经有东西，同名文件怎么处理？")
+                    .setItems(new String[]{"覆盖同名文件", "跳过同名文件", "都留着（自动改名）", "取消"}, new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w) {
+                            try {
+                                if (w == 0) {
+                                    doUnzip(f, target, Fs.CLASH_OVER, info);
+                                } else if (w == 1) {
+                                    doUnzip(f, target, Fs.CLASH_SKIP, info);
+                                } else if (w == 2) {
+                                    doUnzip(f, target, Fs.CLASH_RENAME, info);
+                                }
+                            } catch (Throwable t) {
+                                toast("出错了：" + t.getClass().getSimpleName());
+                            }
                         }
-                        h.note(Busy.progress("解压中", cnt, total) + " · " + e.getName());
-                        if (e.isDirectory()) { out.mkdirs(); continue; }
-                        File parent = out.getParentFile();
-                        if (parent != null && !parent.exists()) parent.mkdirs();
-                        java.io.InputStream in = null;
-                        FileOutputStream o = null;
-                        try {
-                            in = zf.getInputStream(e);
-                            o = new FileOutputStream(out);
-                            byte[] buf = new byte[65536];
-                            int n;
-                            while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
-                            cnt++;
-                        } catch (Throwable t) {
-                            fail = t.getClass().getSimpleName() + " " + t.getMessage();
-                        } finally {
-                            if (in != null) try { in.close(); } catch (Throwable x) { }
-                            if (o != null) try { o.close(); } catch (Throwable x) { }
-                        }
+                    })
+                    .show();
+            return;
+        }
+        doUnzip(f, target, Fs.CLASH_OVER, info);
+    }
+
+    boolean emptyDir(File d) {
+        if (d == null || !d.isDirectory()) {
+            return true;
+        }
+        File[] fs = d.listFiles();
+        return fs == null || fs.length == 0;
+    }
+
+    void doUnzip(final File f, final File target, final int clash, final com.tyxy.agent.core.Unzip.Info info) {
+        final com.tyxy.agent.core.Unzip.Res[] rp = new com.tyxy.agent.core.Unzip.Res[1];
+        Busy.run(this, "解压 " + f.getName() + "…", new com.tyxy.agent.core.Busy.Job() {
+            public void run(com.tyxy.agent.core.Busy.Handle h) {
+                com.tyxy.agent.core.Unzip.Opts o = new com.tyxy.agent.core.Unzip.Opts();
+                o.clash = clash;
+                o.charset = info.charset == null ? "" : info.charset;
+                com.tyxy.agent.core.Unzip.Res r = com.tyxy.agent.core.Unzip.run(f, target, o, new Fs.Stop() {
+                    public boolean cancelled() {
+                        return h.cancelled();
                     }
-                } catch (Throwable t) {
-                    fail = t.getClass().getSimpleName() + " " + t.getMessage();
-                } finally {
-                    if (zf != null) try { zf.close(); } catch (Throwable t) { }
+                }, new com.tyxy.agent.core.Unzip.P() {
+                    public void at(String name, int done, int total) {
+                        h.note(Busy.progress("解压中", done, total) + " · " + name);
+                    }
+                });
+                rp[0] = r;
+                StringBuilder m = new StringBuilder(r.brief());
+                m.append("\n到 ").append(target.getName());
+                if (r.charset != null && r.charset.length() > 0 && !"UTF-8".equals(r.charset)) {
+                    m.append("\n文件名按 ").append(r.charset).append(" 解出（原包不是 UTF-8）");
                 }
-                if (fail.length() > 0 && cnt == 0 && !existed) Fs.wipe(target);
-                String msg = fail.length() > 0
-                        ? "解压未完成（" + fail + "），已写出 " + cnt + " 项"
-                        : "已解压 " + cnt + " 项到 " + target.getName();
-                h.note(msg);
-                if (fail.length() > 0) h.fail(msg);
+                if (r.root != null && r.root.length() > 0) {
+                    m.append("\n包里自带顶层目录「").append(r.root).append("」，所以多套了一层，进去就到");
+                }
+                if (r.err.length() > 0) {
+                    h.fail(r.err);
+                }
+                h.note(m.toString());
             }
-        }, new Busy.Done() {
-            public void done(Busy.Outcome o) {
+        }, new com.tyxy.agent.core.Busy.Done() {
+            public void done(com.tyxy.agent.core.Busy.Outcome o) {
                 afterBusy(o);
             }
         }, "停止");
