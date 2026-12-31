@@ -62,6 +62,7 @@ public class SelfTest {
             p29(r, c);
             p30(r, c);
             p31(r, c);
+            p32(r, c);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -1684,6 +1685,7 @@ public class SelfTest {
                 com.tyxy.agent.core.Health.a11yLine());
         ok(r, "分页硬顶仍生效", com.tyxy.agent.core.Page.HARD == 200, "");
         com.tyxy.agent.core.Health.setA11y(Screen.SVC != null);
+        com.tyxy.agent.core.Spend.clear();
     }
 
     static void p30(R r, Context c) {
@@ -1751,6 +1753,82 @@ public class SelfTest {
                 "" + com.tyxy.agent.core.Fails.lines(9).size());
         com.tyxy.agent.core.Fails.clear();
         ok(r, "清空后来源也归零", com.tyxy.agent.core.Fails.kinds("unit") == 0, "");
+    }
+
+    static void p32(R r, Context c) {
+        com.tyxy.agent.core.Spend.clear();
+        ok(r, "没样本时平均为零", com.tyxy.agent.core.Spend.avg() == 0L, "");
+        ok(r, "没样本时给说法", com.tyxy.agent.core.Spend.text().indexOf("还没有") >= 0,
+                com.tyxy.agent.core.Spend.text());
+        ok(r, "没样本时不进体检行", com.tyxy.agent.core.Spend.line().length() == 0, "");
+
+        ok(r, "毫秒写清楚", "999 毫秒".equals(com.tyxy.agent.core.Spend.sec(999L)),
+                com.tyxy.agent.core.Spend.sec(999L));
+        ok(r, "一秒保留一位", "1.0 秒".equals(com.tyxy.agent.core.Spend.sec(1000L)),
+                com.tyxy.agent.core.Spend.sec(1000L));
+        ok(r, "二点五秒", "2.5 秒".equals(com.tyxy.agent.core.Spend.sec(2500L)),
+                com.tyxy.agent.core.Spend.sec(2500L));
+
+        long t0 = com.tyxy.agent.core.Spend.now();
+        ok(r, "快操作不打扰", com.tyxy.agent.core.Spend.note(t0, 100000L).length() == 0, "");
+        ok(r, "慢操作留一句", com.tyxy.agent.core.Spend.note(t0, -1L).indexOf("这一步用了") >= 0,
+                com.tyxy.agent.core.Spend.note(t0, -1L));
+
+        com.tyxy.agent.core.Spend.clear();
+        com.tyxy.agent.core.Spend.mark(300L);
+        ok(r, "一次样本", com.tyxy.agent.core.Spend.samples() == 1, "");
+        ok(r, "均值就是它", com.tyxy.agent.core.Spend.avg() == 300L,
+                "" + com.tyxy.agent.core.Spend.avg());
+        com.tyxy.agent.core.Spend.mark(1500L);
+        ok(r, "两次均值", com.tyxy.agent.core.Spend.avg() == 900L,
+                "" + com.tyxy.agent.core.Spend.avg());
+        ok(r, "最慢记得住", com.tyxy.agent.core.Spend.peak() == 1500L,
+                "" + com.tyxy.agent.core.Spend.peak());
+        ok(r, "体检行带次数", com.tyxy.agent.core.Spend.line().indexOf("2 次") >= 0,
+                com.tyxy.agent.core.Spend.line());
+
+        com.tyxy.agent.core.Spend.clear();
+        com.tyxy.agent.core.Spend.mark(1000L);
+        for (int i = 0; i < 24; i++) {
+            com.tyxy.agent.core.Spend.mark(100L);
+        }
+        ok(r, "样本只留最近二十", com.tyxy.agent.core.Spend.samples() == com.tyxy.agent.core.Spend.KEEP,
+                "" + com.tyxy.agent.core.Spend.samples());
+        ok(r, "挤掉最旧的算均值", com.tyxy.agent.core.Spend.avg() == 100L,
+                "" + com.tyxy.agent.core.Spend.avg());
+        ok(r, "逐次长度对齐", com.tyxy.agent.core.Spend.recent().length == com.tyxy.agent.core.Spend.KEEP,
+                "" + com.tyxy.agent.core.Spend.recent().length);
+        ok(r, "正文含逐次", com.tyxy.agent.core.Spend.text().indexOf("逐次") >= 0,
+                com.tyxy.agent.core.Spend.text());
+        com.tyxy.agent.core.Spend.clear();
+        ok(r, "清空后归零", com.tyxy.agent.core.Spend.samples() == 0, "");
+
+        com.tyxy.agent.core.Health.setPkg("com.example.tool", "示例工具");
+        ok(r, "前台带中文名", com.tyxy.agent.core.Health.pkgLine().indexOf("示例工具") >= 0,
+                com.tyxy.agent.core.Health.pkgLine());
+        ok(r, "前台名跟在包名后", com.tyxy.agent.core.Health.foreText().indexOf("com.example.tool") == 0,
+                com.tyxy.agent.core.Health.foreText());
+        com.tyxy.agent.core.Health.setPkg("com.example.tool");
+        ok(r, "只给包名不带括号", com.tyxy.agent.core.Health.foreText().indexOf("（") < 0,
+                com.tyxy.agent.core.Health.foreText());
+        com.tyxy.agent.core.Health.setPkg("", "");
+        ok(r, "清掉后为空文本", com.tyxy.agent.core.Health.foreText().length() == 0, "");
+
+        com.tyxy.agent.core.Health.Snap sn = new com.tyxy.agent.core.Health.Snap();
+        ok(r, "快照没样本给说法", sn.slowText().indexOf("还没有") >= 0, sn.slowText());
+        ok(r, "快照默认无前台名", sn.foreName.length() == 0, "");
+        ok(r, "体检慢阈值合理", com.tyxy.agent.core.Spend.WARN_AVG > com.tyxy.agent.core.Spend.SLOW_MS,
+                "" + com.tyxy.agent.core.Spend.WARN_AVG);
+
+        String slow = com.tyxy.agent.core.FinishReport.report(6, 6, 0, 12000L, "");
+        ok(r, "步数多又慢会点出来", slow.indexOf("平均每步") >= 0, slow);
+        String fast = com.tyxy.agent.core.FinishReport.report(6, 6, 0, 1200L, "");
+        ok(r, "步数快就不啰嗦", fast.indexOf("平均每步") < 0, fast);
+        String few = com.tyxy.agent.core.FinishReport.report(3, 3, 0, 9000L, "");
+        ok(r, "步数太少不下结论", few.indexOf("平均每步") < 0, few);
+        ok(r, "慢步阈值是正数", com.tyxy.agent.core.FinishReport.SLOW_STEP > 0,
+                "" + com.tyxy.agent.core.FinishReport.SLOW_STEP);
+        com.tyxy.agent.core.Spend.clear();
     }
 
 }

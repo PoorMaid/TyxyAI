@@ -23,13 +23,26 @@ public final class Health {
     public static final int BUSY_TIP = 1;
     public static volatile boolean a11ySvc = false;
     public static volatile String forePkg = "";
+    public static volatile String foreName = "";
 
     public static void setPkg(String pkg) {
+        setPkg(pkg, "");
+    }
+
+    public static void setPkg(String pkg, String name) {
         forePkg = pkg == null ? "" : pkg;
+        foreName = name == null ? "" : name;
+    }
+
+    public static String foreText() {
+        if (forePkg.length() == 0) {
+            return "";
+        }
+        return foreName.length() == 0 ? forePkg : forePkg + "（" + foreName + "）";
     }
 
     public static String pkgLine() {
-        return forePkg.length() == 0 ? "前台应用：还没读到" : "前台应用：" + forePkg;
+        return forePkg.length() == 0 ? "前台应用：还没读到" : "前台应用：" + foreText();
     }
 
     public static void setA11y(boolean on) {
@@ -91,6 +104,10 @@ public final class Health {
         public boolean a11ySvc;
         public String a11yText = "";
         public String forePkg = "";
+        public String foreName = "";
+        public int slowN;
+        public long slowAvg;
+        public long slowPeak;
         public int touchOk;
         public int touchBad;
         public int touchRate = -1;
@@ -147,8 +164,17 @@ public final class Health {
                     + "（在跑 " + tasksAlive + "）· 池活跃 " + poolActive
                     + " · 池峰值 " + poolPeak + " · 池满兜底 " + poolReject + " 次"
                     + (touchRate >= 0 ? (" · 点击成 " + touchRate + "%(" + (touchOk + touchBad) + ")") : "")
-                    + (forePkg.length() == 0 ? "" : (" · 前台 " + forePkg))
+                    + (forePkg.length() == 0 ? "" : (foreName.length() == 0 ? (" · 前台 " + forePkg)
+                            : (" · 前台 " + foreName)))
+                    + (slowN > 0 ? (" · 交互均 " + Spend.sec(slowAvg)) : "")
                     + (failCount > 0 ? (" · 兜住异常 " + failCount + " 次") : "");
+        }
+
+        public String slowText() {
+            if (slowN == 0) {
+                return "交互耗时：还没有样本";
+            }
+            return "交互耗时：最近 " + slowN + " 次平均 " + Spend.sec(slowAvg) + "，最慢 " + Spend.sec(slowPeak);
         }
 
         public String timers() {
@@ -256,6 +282,14 @@ public final class Health {
         }
         s.a11yText = !s.a11yOn ? "关" : (s.a11ySvc ? "开并已连上" : "系统开了但本应用服务没连上");
         s.forePkg = forePkg;
+        s.foreName = foreName;
+        try {
+            s.slowN = Spend.samples();
+            s.slowAvg = Spend.avg();
+            s.slowPeak = Spend.peak();
+        } catch (Throwable t) {
+            s.slowN = 0;
+        }
         s.touchOk = touchOk;
         s.touchBad = touchBad;
         s.touchRate = touchRate();
@@ -353,6 +387,11 @@ public final class Health {
                     + "）：常见原因是列表已经滚走、控件被弹窗挡住、或同一句话点了多个同名元素。"
                     + "动手前先 <ui only=\"click\"/> 看当前可点项，别照旧坐标硬点；用 <hitmem/> 看哪些元素反复点不动");
         }
+        if (s.slowN >= 3 && s.slowAvg >= Spend.WARN_AVG) {
+            s.tips.add("最近 " + s.slowN + " 次交互平均要 " + Spend.sec(s.slowAvg) + "（最慢 " + Spend.sec(s.slowPeak)
+                    + "）：读屏一次要遍历整棵界面树，界面越大越慢。动手前先用 <ui only=\"click\" max=\"40\"/> "
+                    + "把范围缩小，或者干脆截图看坐标，别一句一句地反复读整树");
+        }
         if (s.appsMode == Apps.LIMITED) {
             s.tips.add("应用列表只有 " + s.appsCount + " 个，是系统只允许本应用看见的部分；新版安装包里已带全量查询声明，"
                     + "Android 11 及以上的机器装上后能列全，个别厂商 ROM 仍限制则属厂商行为，可用带特权的机器查看完整清单");
@@ -440,6 +479,9 @@ public final class Health {
         b.append("界面定时器：").append(s.timers()).append('\n');
         b.append("阻塞任务：").append(s.busy).append(" 个\n");
         b.append("临时残留：").append(s.partCount).append(" 项 / ").append(Size.human(s.partBytes)).append('\n');
+        b.append("交互耗时：").append(s.slowText()).append('\n');
+        b.append("前台应用：").append(s.forePkg.length() == 0 ? "还没读到"
+                : (s.foreName.length() == 0 ? s.forePkg : s.forePkg + "（" + s.foreName + "）")).append('\n');
         if (s.failCount > 0) {
             b.append("兜住异常：").append(s.failCount).append(" 次");
             if (s.poolFail > 0) {

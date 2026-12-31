@@ -31,7 +31,8 @@ public class AgentService extends AccessibilityService {
             if (now.equals(com.tyxy.agent.core.Health.forePkg)) {
                 return;
             }
-            com.tyxy.agent.core.Health.setPkg(now);
+            com.tyxy.agent.core.Apps.Info fi = com.tyxy.agent.core.Apps.byPkg(this, now);
+            com.tyxy.agent.core.Health.setPkg(now, fi == null ? "" : fi.label);
         } catch (Throwable t) {
         }
     }

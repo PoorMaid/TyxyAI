@@ -1194,6 +1194,36 @@ public class Tools {
     }
 
     public static String run(Call c) {
+        long t0 = com.tyxy.agent.core.Spend.now();
+        String out = run0(c);
+        return spend(t0, c == null ? "" : c.name, out);
+    }
+
+    static boolean waiting(String tool) {
+        return "wait".equals(tool) || "waitfor".equals(tool) || "sleep".equals(tool);
+    }
+
+    static String spend(long t0, String tool, String out) {
+        long ms = com.tyxy.agent.core.Spend.take(t0);
+        if (waiting(tool)) {
+            return out == null ? "" : out;
+        }
+        com.tyxy.agent.core.Spend.mark(ms);
+        if (out == null) {
+            return "";
+        }
+        if (ms < com.tyxy.agent.core.Spend.SLOW_MS) {
+            return out;
+        }
+        String tag = "（这一步用了 " + com.tyxy.agent.core.Spend.sec(ms) + "）";
+        int i = out.lastIndexOf("\n</result>");
+        if (i < 0) {
+            return out + tag;
+        }
+        return out.substring(0, i) + "\n" + tag + out.substring(i);
+    }
+
+    static String run0(Call c) {
         try {
             if (c.name.equals("ext")) {
                 return extRun(c);
@@ -2023,7 +2053,8 @@ public class Tools {
                     idv = attr(c.attrs, "rid");
                 }
                 if (idv.length() > 0) {
-                    return wrap(c.name, "id=" + idv + (nth >= 0 ? " nth=" + nth : ""), Ui.clickId(idv, nth));
+                    return wrap(c.name, "id=" + idv + (nth >= 0 ? " nth=" + nth : ""),
+                            Ui.clickId(idv, nth));
                 }
                 String t = attr(c.attrs, "text");
                 if (t.length() == 0) {
