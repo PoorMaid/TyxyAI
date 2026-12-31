@@ -86,12 +86,26 @@ public class Net {
     }
 
     public static String zip(String src, String out) {
-        if (src == null || src.length() == 0 || out == null || out.length() == 0) {
+        return zip(src, out, false);
+    }
+
+    public static String zip(String src, String out, boolean dry) {
+        if (src == null || src.length() == 0) {
             return "error: 要 path=\"源\" out=\"/sdcard/x.zip\"";
         }
         File s = new File(src);
         if (!s.exists()) {
             return "error: 源不存在 " + src;
+        }
+        if (dry) {
+            long[] by = new long[1];
+            int[] fn = new int[1];
+            Fs.sizeOf(s, null, by, fn);
+            return "将打包 " + fn[0] + " 个文件，共 " + com.tyxy.agent.core.Size.human(by[0])
+                    + (s.isDirectory() ? "（含子目录）" : "") + "\n确认后给 out=\"/sdcard/x.zip\" 再打";
+        }
+        if (out == null || out.length() == 0) {
+            return "error: 打包要 out=\"/sdcard/x.zip\"；只想先看体积可加 dry=\"1\"";
         }
         java.util.ArrayList<File> one = new java.util.ArrayList<File>();
         one.add(s);
@@ -105,20 +119,61 @@ public class Net {
         return "已打包 " + out + "（" + cnt[0] + " 个文件，" + com.tyxy.agent.core.Size.human(o.length()) + "）";
     }
 
+    static String unzipDry(File zf, String path) {
+        com.tyxy.agent.core.Unzip.Items it = com.tyxy.agent.core.Unzip.open(zf);
+        try {
+            if (!it.ok()) {
+                String e = it.info == null || it.info.err == null ? "" : it.info.err;
+                return "error: 这个包读不了 " + (e.length() > 0 ? e : path);
+            }
+            return com.tyxy.agent.core.Unzip.listing(it, 60) + "确认后给 out=\"/sdcard/dir\" 再解一次";
+        } catch (Throwable t) {
+            return "error: 列清单失败 " + t;
+        } finally {
+            it.close();
+        }
+    }
+
     public static String unzip(String path, String out) {
-        if (path == null || path.length() == 0 || out == null || out.length() == 0) {
+        return unzip(path, out, false);
+    }
+
+    public static String unzip(String path, String out, boolean dry) {
+        return unzip(path, out, dry, false);
+    }
+
+    public static String unzip(String path, String out, boolean dry, boolean sub) {
+        if (path == null || path.length() == 0) {
             return "error: 要 path=\"/sdcard/x.zip\" out=\"/sdcard/dir\"";
+        }
+        if (!dry && (out == null || out.length() == 0)) {
+            return "error: 解压要 out=\"/sdcard/dir\"；只想先看包内可加 dry=\"1\"";
         }
         File zf = new File(path);
         if (!zf.exists()) {
             return "error: 压缩包不存在 " + path;
+        }
+        File sub0 = (sub && out != null && out.length() > 0)
+                ? com.tyxy.agent.core.Unzip.target(zf, new File(out), true) : null;
+        if (sub0 != null) {
+            out = sub0.getAbsolutePath();
+        }
+        if (dry) {
+            String dr = unzipDry(zf, path);
+            return sub && out != null && out.length() > 0 ? dr + ";按包名会解到 " + out : dr;
         }
         com.tyxy.agent.core.Unzip.Info in = com.tyxy.agent.core.Unzip.probe(zf);
         String why = com.tyxy.agent.core.Unzip.why(in, 0L, 0);
         if (why.length() > 0) {
             return "error: 这个包解不了 " + why;
         }
-        com.tyxy.agent.core.Unzip.Res rs = com.tyxy.agent.core.Unzip.run(zf, new File(out), null, null, null);
+        File od = new File(out);
+        if (com.tyxy.agent.core.Unzip.tight(in, od)) {
+            return "error: 空间可能不够：解开要 " + com.tyxy.agent.core.Size.human(in.unpacked)
+                    + "，这个位置只剩 " + com.tyxy.agent.core.Size.human(com.tyxy.agent.core.Unzip.room(od))
+                    + "。先清理或换个 out 目录";
+        }
+        com.tyxy.agent.core.Unzip.Res rs = com.tyxy.agent.core.Unzip.run(zf, od, null, null, null);
         if (rs.err.length() > 0) {
             return "error: 解压失败 " + rs.err;
         }

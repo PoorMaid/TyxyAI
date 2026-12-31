@@ -8,7 +8,6 @@ import android.net.Uri;
 import android.os.Environment;
 
 import java.io.File;
-import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
@@ -134,7 +133,7 @@ class Rec {
                 if (!dir.exists()) {
                     dir.mkdirs();
                 }
-                f = new File(dir, "rec-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".m4a");
+                f = new File(dir, "rec-" + com.tyxy.agent.core.Clock.stampName() + ".m4a");
             }
             MediaRecorder r = null;
             try {

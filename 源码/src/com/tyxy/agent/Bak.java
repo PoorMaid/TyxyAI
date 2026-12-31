@@ -5,7 +5,6 @@ import android.content.Context;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Locale;
@@ -39,7 +38,7 @@ public class Bak {
             if (src.length() > MAX) {
                 return "";
             }
-            String stamp = new SimpleDateFormat("MMdd-HHmmss", Locale.US).format(new Date());
+            String stamp = com.tyxy.agent.core.Clock.shortName();
             String base = src.getName().replaceAll("[^A-Za-z0-9._-]", "_");
             if (base.length() > 40) {
                 base = base.substring(0, 40);

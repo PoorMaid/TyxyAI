@@ -199,7 +199,7 @@ public class Cfg {
             return "";
         }
         try {
-            return new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA).format(new java.util.Date(t));
+            return com.tyxy.agent.core.Clock.minute(t);
         } catch (Throwable t2) {
             return "记过";
         }

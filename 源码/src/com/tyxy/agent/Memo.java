@@ -6,7 +6,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
@@ -121,7 +120,7 @@ public class Memo {
         if (summary == null || summary.trim().length() == 0) {
             return;
         }
-        String t = new SimpleDateFormat("MM-dd HH:mm", Locale.US).format(new Date());
+        String t = com.tyxy.agent.core.Clock.minute();
         String block = "\n### " + t + " 任务\n" + summary.trim() + "\n";
         append(c, block);
     }

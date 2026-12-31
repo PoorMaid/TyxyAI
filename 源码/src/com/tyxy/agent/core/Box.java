@@ -554,8 +554,7 @@ public final class Box {
             }
             if (at > 0) {
                 try {
-                    b.append("　建于 ").append(new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
-                            .format(new java.util.Date(at)));
+                    b.append("　建于 ").append(com.tyxy.agent.core.Clock.minute(at));
                 } catch (Throwable t2) {
                 }
             }

@@ -163,7 +163,7 @@ public class PageGuard {
         b.append("本机自愈次数：").append(heals).append('\n');
         if (at > 0) {
             b.append("上次检查：")
-                    .append(new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(new java.util.Date(at)))
+                    .append(com.tyxy.agent.core.Clock.hms(at))
                     .append('\n');
         }
         b.append('\n').append(json == null ? "" : json);

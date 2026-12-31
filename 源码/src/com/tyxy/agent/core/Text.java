@@ -145,7 +145,7 @@ public final class Text {
         return odd * 100 > n * 6;
     }
 
-    static String strict(byte[] b, String cs) {
+    public static String strict(byte[] b, String cs) {
         if (b == null || b.length == 0) {
             return "";
         }
@@ -162,7 +162,7 @@ public final class Text {
         }
     }
 
-    static String loose(byte[] b, String cs) {
+    public static String loose(byte[] b, String cs) {
         if (b == null || b.length == 0) {
             return "";
         }

@@ -3519,14 +3519,19 @@ public class Tools {
                 if (pz.length() == 0) {
                     pz = c.body.trim();
                 }
-                return wrap("zip", "path=" + pz, Net.zip(pz, attr(c.attrs, "out")));
+                boolean zdry = onOff(attr(c.attrs, "dry")) || onOff(attr(c.attrs, "list"));
+                return wrap("zip", "path=" + pz + (zdry ? "（只看体积）" : ""),
+                        Net.zip(pz, attr(c.attrs, "out"), zdry));
             }
             if (c.name.equals("unzip")) {
                 String pz = attr(c.attrs, "path");
                 if (pz.length() == 0) {
                     pz = c.body.trim();
                 }
-                return wrap("unzip", "path=" + pz, Net.unzip(pz, attr(c.attrs, "out")));
+                boolean udry = onOff(attr(c.attrs, "dry")) || onOff(attr(c.attrs, "list"));
+                boolean usub = onOff(attr(c.attrs, "into")) || onOff(attr(c.attrs, "sub"));
+                return wrap("unzip", "path=" + pz + (udry ? "（只看包内）" : (usub ? "（按包名建子目录）" : "")),
+                        Net.unzip(pz, attr(c.attrs, "out"), udry, usub));
             }
             if (c.name.equals("shrink")) {
                 String ps = attr(c.attrs, "path");
@@ -4457,7 +4462,7 @@ public class Tools {
                 return wrap("history", "error", "本机没有可备份的记录");
             }
             String nm = "蜥蜴AI-备份-" + (lastN > 0 ? "末" + lastN + "-" : "")
-                    + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(new java.util.Date()) + ".json";
+                    + com.tyxy.agent.core.Clock.tag() + ".json";
             java.io.File d = ChatIO.dataDir(cx);
             String path = new java.io.File(d, nm).getAbsolutePath();
             String w = Files.write(path, json, false);
@@ -5803,10 +5808,15 @@ public class Tools {
             return "HTTP 请求：" + (attr(c.attrs, "method").length() > 0 ? attr(c.attrs, "method") : "GET") + " " + attr(c.attrs, "url");
         }
         if (c.name.equals("zip")) {
-            return "打包：" + attr(c.attrs, "path") + " → " + attr(c.attrs, "out");
+            return onOff(attr(c.attrs, "dry")) || onOff(attr(c.attrs, "list"))
+                    ? ("看打包体积：" + attr(c.attrs, "path"))
+                    : ("打包：" + attr(c.attrs, "path") + " → " + attr(c.attrs, "out"));
         }
         if (c.name.equals("unzip")) {
-            return "解压：" + attr(c.attrs, "path") + " → " + attr(c.attrs, "out");
+            String uo = attr(c.attrs, "out");
+            return onOff(attr(c.attrs, "dry")) || onOff(attr(c.attrs, "list"))
+                    ? ("看包内：" + attr(c.attrs, "path"))
+                    : ("解压：" + attr(c.attrs, "path") + " → " + uo);
         }
         if (c.name.equals("shrink")) {
             return "图片缩放：" + attr(c.attrs, "path") + " 宽 " + attr(c.attrs, "width");

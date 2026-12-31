@@ -21,7 +21,6 @@ import android.widget.Toast;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -1166,7 +1165,7 @@ public class FileManActivity extends Activity {
     }
 
     String timeText(long t) {
-        return new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(new Date(t));
+        return com.tyxy.agent.core.Clock.stamp(t);
     }
 
     void rowClick(Item it) {
@@ -1501,16 +1500,8 @@ public class FileManActivity extends Activity {
                     .show();
             return;
         }
-        long free = 0L;
-        File par = target.getParentFile();
-        if (par != null) {
-            try {
-                free = par.getUsableSpace();
-            } catch (Throwable t) {
-                free = 0L;
-            }
-        }
-        if (info.unpacked > 0L && free > 0L && info.unpacked + (info.unpacked / 20L) > free) {
+        long free = com.tyxy.agent.core.Unzip.room(target);
+        if (com.tyxy.agent.core.Unzip.tight(info, target)) {
             final File tt = target;
             new AlertDialog.Builder(this)
                     .setTitle("空间可能不够")
@@ -2051,43 +2042,11 @@ public class FileManActivity extends Activity {
                     return;
                 }
                 StringBuilder sb = new StringBuilder();
-                sb.append(in.brief()).append('\n');
-                if (in.root != null && in.root.length() > 0) {
-                    sb.append("包里自带顶层目录：").append(in.root).append('\n');
-                }
-                if (in.encrypted) {
-                    sb.append("有加密条目，本版不解密码\n");
-                }
-                sb.append('\n');
-                int lim = 200;
-                int shown = 0;
                 try {
-                    for (int i = 0; i < it.ents.size() && shown < lim; i++) {
-                        com.tyxy.agent.core.Unzip.Ent e = it.ents.get(i);
-                        if (e == null) {
-                            continue;
-                        }
-                        sb.append(e.dir ? "📁 " : "   ").append(e.name);
-                        if (!e.dir) {
-                            sb.append("  ").append(sizeText(e.size));
-                        }
-                        sb.append('\n');
-                        shown++;
-                    }
+                    sb.append(com.tyxy.agent.core.Unzip.listing(it, 200));
                 } catch (Throwable t) {
                 } finally {
                     it.close();
-                }
-                int more = in.entries - shown;
-                if (more > 0) {
-                    sb.append("\n…还有 ").append(more).append(" 项没列出");
-                }
-                if (it.notes.size() > 0) {
-                    sb.append("\n");
-                    int ln = Math.min(3, it.notes.size());
-                    for (int i = 0; i < ln; i++) {
-                        sb.append(it.notes.get(i)).append('\n');
-                    }
                 }
                 body[0] = sb.toString();
                 h.note(body[0]);

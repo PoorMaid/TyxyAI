@@ -8,7 +8,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
@@ -25,7 +24,7 @@ public class Crash {
                 try {
                     StringWriter sw = new StringWriter();
                     e.printStackTrace(new PrintWriter(sw));
-                    String head = new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(new Date())
+                    String head = com.tyxy.agent.core.Clock.sec()
                             + " 版本 " + ver(c) + " 线程 " + t.getName() + "\n"
                             + "机型 " + Build.MANUFACTURER + " " + Build.MODEL + " Android " + Build.VERSION.RELEASE + " API " + Build.VERSION.SDK_INT + "\n";
                     String old = last(c);

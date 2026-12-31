@@ -53,6 +53,7 @@ public class SelfTest {
             p20(r, c);
             p21(r, c);
             p22(r, c);
+            p23(r, c);
         } catch (Throwable t) {
             r.fail++;
             r.bad.append("✗ 自检自身抛异常：").append(t).append('\n');
@@ -1220,6 +1221,131 @@ public class SelfTest {
         ok(r, "链中未知即放弃", com.tyxy.agent.core.Pdf.decode("87cURDZ~>".getBytes(java.nio.charset.Charset.forName("UTF-8")),
                 "/Filter [/ASCII85Decode /DCTDecode]") == null, "");
         ok(r, "无过滤原样返回", com.tyxy.agent.core.Pdf.decode(new byte[]{65, 66}, "/Length 2") != null, "");
+    }
+
+
+    static void p23(R r, Context c) {
+        String st = com.tyxy.agent.core.Clock.stamp();
+        ok(r, "Clock.stamp 形状", st.matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}"), st);
+        String dy = com.tyxy.agent.core.Clock.day();
+        ok(r, "Clock.day 形状", dy.matches("\\d{4}-\\d{2}-\\d{2}"), dy);
+        String tg = com.tyxy.agent.core.Clock.tag();
+        ok(r, "Clock.tag 形状", tg.matches("\\d{8}-\\d{4}"), tg);
+        ok(r, "Clock.minute 形状", com.tyxy.agent.core.Clock.minute().matches("\\d{2}-\\d{2} \\d{2}:\\d{2}"), "");
+        ok(r, "Clock.sec 形状", com.tyxy.agent.core.Clock.sec().matches("\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}"), "");
+        ok(r, "Clock.hms 形状", com.tyxy.agent.core.Clock.hms().matches("\\d{2}:\\d{2}:\\d{2}"), "");
+        ok(r, "Clock.stamp 定点可读", com.tyxy.agent.core.Clock.stamp(0L).length() > 0, "");
+
+        long now = System.currentTimeMillis();
+        ok(r, "Clock.ago 刚刚", "刚刚".equals(com.tyxy.agent.core.Clock.ago(now - 30000L)),
+                com.tyxy.agent.core.Clock.ago(now - 30000L));
+        ok(r, "Clock.ago 分钟", com.tyxy.agent.core.Clock.ago(now - 300000L).endsWith("分钟前"),
+                com.tyxy.agent.core.Clock.ago(now - 300000L));
+        ok(r, "Clock.ago 小时", com.tyxy.agent.core.Clock.ago(now - 3L * 3600000L).endsWith("小时前"),
+                com.tyxy.agent.core.Clock.ago(now - 3L * 3600000L));
+        ok(r, "Clock.ago 未来不出负数", "刚刚".equals(com.tyxy.agent.core.Clock.ago(now + 60000L)), "");
+
+        ok(r, "Clock.during 秒", "5 秒".equals(com.tyxy.agent.core.Clock.during(5000L)),
+                com.tyxy.agent.core.Clock.during(5000L));
+        ok(r, "Clock.during 分秒", "1 分 5 秒".equals(com.tyxy.agent.core.Clock.during(65000L)),
+                com.tyxy.agent.core.Clock.during(65000L));
+        ok(r, "Clock.during 整分", "2 分".equals(com.tyxy.agent.core.Clock.during(120000L)),
+                com.tyxy.agent.core.Clock.during(120000L));
+        ok(r, "Clock.during 小时", "1 小时 1 分".equals(com.tyxy.agent.core.Clock.during(3700000L)),
+                com.tyxy.agent.core.Clock.during(3700000L));
+        ok(r, "Clock.during 负为零", "0 秒".equals(com.tyxy.agent.core.Clock.during(-9L)),
+                com.tyxy.agent.core.Clock.during(-9L));
+        ok(r, "Clock.stampName 形状", com.tyxy.agent.core.Clock.stampName().matches("\\d{8}-\\d{6}"),
+                com.tyxy.agent.core.Clock.stampName());
+        ok(r, "Clock.shortName 形状", com.tyxy.agent.core.Clock.shortName().matches("\\d{4}-\\d{6}"),
+                com.tyxy.agent.core.Clock.shortName());
+        ok(r, "Clock.stampName 定点", com.tyxy.agent.core.Clock.stampName(0L).matches("\\d{8}-\\d{6}"), "");
+
+        ok(r, "kind 认得 tsx", "text".equals(FilePrep.kind("a/App.tsx")), FilePrep.kind("a/App.tsx"));
+        ok(r, "kind 认得 kt", "text".equals(FilePrep.kind("Main.kt")), FilePrep.kind("Main.kt"));
+        ok(r, "kind 认得 dockerfile", "text".equals(FilePrep.kind("dir/Dockerfile")), FilePrep.kind("dir/Dockerfile"));
+        ok(r, "kind 认得 .env", "text".equals(FilePrep.kind("x/.env")), FilePrep.kind("x/.env"));
+        ok(r, "kind 认得 srt", "text".equals(FilePrep.kind("sub.srt")), FilePrep.kind("sub.srt"));
+        ok(r, "kind 不误判 apk", "zip".equals(FilePrep.kind("a.apk")), FilePrep.kind("a.apk"));
+
+        byte[] bad = new byte[]{(byte) 0x41, (byte) 0xC3};
+        ok(r, "Text.strict 拒绝坏 UTF-8", com.tyxy.agent.core.Text.strict(bad, "UTF-8") == null, "");
+        ok(r, "Text.strict 收下好 UTF-8",
+                "中".equals(com.tyxy.agent.core.Text.strict("中".getBytes(java.nio.charset.Charset.forName("UTF-8")), "UTF-8")), "");
+
+        java.util.zip.ZipEntry ze = new java.util.zip.ZipEntry("caf\u00e9.txt");
+        ok(r, "nameOf 无 extra 回原名", "caf\u00e9.txt".equals(com.tyxy.agent.core.Unzip.nameOf(ze)), "");
+        String gbkName;
+        try {
+            gbkName = new String("中文.txt".getBytes("GBK"), "ISO-8859-1");
+        } catch (Throwable t) {
+            gbkName = "x.txt";
+        }
+        java.util.zip.ZipEntry z2 = new java.util.zip.ZipEntry(gbkName);
+        byte[] u8 = "中文.txt".getBytes(java.nio.charset.Charset.forName("UTF-8"));
+        byte[] ex = new byte[4 + 5 + u8.length];
+        ex[0] = 0x75;
+        ex[1] = 0x70;
+        int blen = 5 + u8.length;
+        ex[2] = (byte) (blen & 0xff);
+        ex[3] = (byte) ((blen >> 8) & 0xff);
+        ex[4] = 1;
+        for (int i = 0; i < 4; i++) {
+            ex[5 + i] = 0;
+        }
+        System.arraycopy(u8, 0, ex, 9, u8.length);
+        z2.setExtra(ex);
+        ok(r, "nameOf 认 Unicode 路径 extra", "中文.txt".equals(com.tyxy.agent.core.Unzip.nameOf(z2)),
+                com.tyxy.agent.core.Unzip.nameOf(z2));
+
+        java.util.zip.ZipEntry z3 = new java.util.zip.ZipEntry(gbkName);
+        byte[] ex3 = ex.clone();
+        ex3[4] = 2;
+        z3.setExtra(ex3);
+        ok(r, "nameOf 版本不符回原名", gbkName.equals(com.tyxy.agent.core.Unzip.nameOf(z3)), "");
+
+        java.io.File dir = c == null ? null : c.getCacheDir();
+        if (dir == null) {
+            return;
+        }
+        java.io.File zp = new java.io.File(dir, "st23.zip");
+        try {
+            java.util.zip.ZipOutputStream zo = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(zp));
+            try {
+                zo.putNextEntry(new java.util.zip.ZipEntry("top/"));
+                zo.closeEntry();
+                zo.putNextEntry(new java.util.zip.ZipEntry("top/a.txt"));
+                zo.write("hello".getBytes(java.nio.charset.Charset.forName("UTF-8")));
+                zo.closeEntry();
+            } finally {
+                zo.close();
+            }
+        } catch (Throwable t) {
+            ok(r, "自检造包", false, String.valueOf(t));
+            return;
+        }
+        String dry = Net.unzip(zp.getAbsolutePath(), "", true);
+        ok(r, "dry 不写盘并给顶层建议", dry.contains("顶层统一目录 top/"), dry.length() > 200 ? dry.substring(0, 120) : dry);
+        ok(r, "dry 列出包内条目", dry.contains("top/a.txt"), "");
+        ok(r, "dry 无 out 不报错", !dry.startsWith("error:"), dry.startsWith("error:") ? dry : "");
+        java.io.File out = new java.io.File(dir, "st23out");
+        com.tyxy.agent.Fs.wipe(out);
+        String rel = Net.unzip(zp.getAbsolutePath(), out.getAbsolutePath(), false);
+        ok(r, "真解压落地", rel.startsWith("已解压") && new java.io.File(out, "top/a.txt").isFile(),
+                rel.length() > 80 ? rel.substring(0, 80) : rel);
+        ok(r, "缺 out 时提示 dry", Net.unzip(zp.getAbsolutePath(), "", false).startsWith("error:"), "");
+        ok(r, "room 能问到可用空间", com.tyxy.agent.core.Unzip.room(dir) > 0L, "" + com.tyxy.agent.core.Unzip.room(dir));
+        com.tyxy.agent.core.Unzip.Info big = com.tyxy.agent.core.Unzip.probe(zp);
+        big.unpacked = Long.MAX_VALUE / 4L;
+        ok(r, "tight 判超大包", com.tyxy.agent.core.Unzip.tight(big, dir), "");
+        ok(r, "tight 判小包不紧", !com.tyxy.agent.core.Unzip.tight(com.tyxy.agent.core.Unzip.probe(zp), dir), "");
+        ok(r, "target 按包名建目录", "/x/st23".equals(com.tyxy.agent.core.Unzip.target(zp, new java.io.File("/x"), true).getPath()),
+                com.tyxy.agent.core.Unzip.target(zp, new java.io.File("/x"), true).getPath());
+        String zd = Net.zip(dir.getAbsolutePath(), "", true);
+        ok(r, "zip dry 只报体积", zd.contains("将打包") && !zd.startsWith("error:"), zd.startsWith("error:") ? zd : "");
+        ok(r, "zip 缺 out 提示 dry", Net.zip(dir.getAbsolutePath(), "", false).startsWith("error:"), "");
+        com.tyxy.agent.Fs.wipe(out);
+        zp.delete();
     }
 
 }

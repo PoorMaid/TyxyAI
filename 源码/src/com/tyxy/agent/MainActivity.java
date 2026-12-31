@@ -2311,7 +2311,7 @@ public class MainActivity extends Activity {
                             webAnsShow("正文太短或读不到，先「重新挂脚本」再试");
                             return;
                         }
-                        String head = "来源：" + u0 + "\n取于：" + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.CHINA).format(new java.util.Date()) + "\n\n";
+                        String head = "来源：" + u0 + "\n取于：" + com.tyxy.agent.core.Clock.stamp() + "\n\n";
                         saveText("webtext", head + t);
                         webAnsShow("正文已准备保存（" + t.length() + " 字）");
                         webNote("正文存成 txt（" + t.length() + " 字）");
@@ -12968,8 +12968,7 @@ public class MainActivity extends Activity {
                             : sv.equals("2") ? "没输入框" : sv.equals("9") ? "脚本没挂上" : "没就绪";
                     if (ts > 0) {
                         try {
-                            mark = mark + " " + new java.text.SimpleDateFormat("MM-dd HH:mm",
-                                    java.util.Locale.CHINA).format(new java.util.Date(ts));
+                            mark = mark + " " + com.tyxy.agent.core.Clock.minute(ts);
                         } catch (Throwable tf) {
                         }
                     }
@@ -15447,7 +15446,7 @@ public class MainActivity extends Activity {
         String when = "还没记录";
         if (at > 0) {
             try {
-                when = new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA).format(new java.util.Date(at));
+                when = com.tyxy.agent.core.Clock.minute(at);
             } catch (Throwable t) {
                 when = "" + at;
             }
@@ -17633,7 +17632,7 @@ public class MainActivity extends Activity {
                 final StringBuilder sb = new StringBuilder();
                 int kept = 0;
                 sb.append(all ? "# 蜥蜴 AI 对话导出（当前对话）" : "# 蜥蜴 AI 对话导出\n\n");
-                sb.append("- 时间：").append(new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date())).append('\n');
+                sb.append("- 时间：").append(com.tyxy.agent.core.Clock.stamp()).append('\n');
                 sb.append("- 条数：").append(lines.length).append('\n');
                 sb.append("- 版本：").append(verName()).append("\n\n---\n\n");
                 for (int i = 0; i < lines.length; i++) {
@@ -17976,7 +17975,7 @@ public class MainActivity extends Activity {
                 final String json = ChatIO.toJson(MainActivity.this, null, lastN);
                 final int cnt = ChatIO.countAll(MainActivity.this);
                 final String nm = "蜥蜴AI-备份-" + (lastN > 0 ? "末" + lastN + "-" : "")
-                        + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(new java.util.Date()) + ".json";
+                        + com.tyxy.agent.core.Clock.tag() + ".json";
                 final String path = json.length() == 0 ? "" : writeTextFile(nm, json);
                 runOnUiThread(new Runnable() {
                     public void run() {
@@ -18045,8 +18044,7 @@ public class MainActivity extends Activity {
                         String snap = ChatIO.toJson(MainActivity.this, null);
                         String snapPath = "";
                         if (snap.length() > 0) {
-                            String ts = new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US)
-                                    .format(new java.util.Date());
+                            String ts = com.tyxy.agent.core.Clock.tag();
                             snapPath = writeTextFile("蜥蜴AI-导入前备份-" + ts + ".json", snap);
                         }
                         final String fp = snapPath;
@@ -18555,8 +18553,7 @@ public class MainActivity extends Activity {
             return "没取到消息内容";
         }
         if (act.equals("memo") || act.equals("save") || act.equals("记")) {
-            String ts = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
-                    .format(new java.util.Date());
+            String ts = com.tyxy.agent.core.Clock.stamp();
             Memo.append(this, "\n### 对话摘录 " + ts + "\n- " + b.toString().replace("\n", "\n  ") + "\n");
             return "已把最近 " + (rows.size() - from) + " 条 AI 回复存进长期记忆（下一轮自动带上）";
         }
@@ -18683,8 +18680,7 @@ public class MainActivity extends Activity {
                     toastMsg("先勾选要存的消息");
                     return;
                 }
-                String ts = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
-                        .format(new java.util.Date());
+                String ts = com.tyxy.agent.core.Clock.stamp();
                 Memo.append(MainActivity.this, "\n### 对话摘录 " + ts + "\n" + b.toString() + "\n");
                 if (dg[0] != null) {
                     dg[0].dismiss();
@@ -19166,7 +19162,7 @@ public class MainActivity extends Activity {
                 continue;
             }
             long mt = fs[i].lastModified();
-            String when = new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date(mt));
+            String when = com.tyxy.agent.core.Clock.minute(mt);
             String show = (k.length() == 0 ? "未归属" : Site.nameOfKey(k)) + "　" + n + " 条　" + when;
             if (k.equals(curKey)) {
                 show = show + "　●正在看";
@@ -26005,7 +26001,7 @@ public class MainActivity extends Activity {
                     if (!dir.exists()) {
                         dir.mkdirs();
                     }
-                    dst = new java.io.File(dir, "clip-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(new java.util.Date()) + ".png").getAbsolutePath();
+                    dst = new java.io.File(dir, "clip-" + com.tyxy.agent.core.Clock.stampName() + ".png").getAbsolutePath();
                 }
                 try {
                     fo = new java.io.FileOutputStream(dst);
@@ -26152,7 +26148,7 @@ public class MainActivity extends Activity {
     void saveText(String prefix, String content) {
         FileOutputStream fo = null;
         try {
-            String name = prefix + "-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt";
+            String name = prefix + "-" + com.tyxy.agent.core.Clock.stampName() + ".txt";
             File f = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), name);
             fo = new FileOutputStream(f);
             fo.write(content.getBytes("UTF-8"));
@@ -26162,7 +26158,7 @@ public class MainActivity extends Activity {
         } catch (Throwable t) {
             FileOutputStream fo2 = null;
             try {
-                String name = prefix + "-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".txt";
+                String name = prefix + "-" + com.tyxy.agent.core.Clock.stampName() + ".txt";
                 File d = getExternalFilesDir(null);
                 if (d == null) {
                     d = getFilesDir();
@@ -26628,7 +26624,7 @@ public class MainActivity extends Activity {
         }
         String line;
         synchronized (logBuf) {
-            String t = new SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date());
+            String t = com.tyxy.agent.core.Clock.hms();
             line = t + "  " + s + "\n";
             logBuf.append(line);
             if (logBuf.length() > 60000) {

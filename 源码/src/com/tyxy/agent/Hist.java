@@ -2,7 +2,6 @@ package com.tyxy.agent;
 
 import android.content.Context;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Locale;
@@ -67,7 +66,7 @@ public class Hist {
 
     public static String when(long ms) {
         try {
-            return new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(new Date(ms));
+            return com.tyxy.agent.core.Clock.minute(ms);
         } catch (Throwable t) {
             return "";
         }

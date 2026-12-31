@@ -6,7 +6,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
@@ -66,7 +65,7 @@ public final class Resume {
             if (w.length() > 120) {
                 w = w.substring(0, 120) + "…";
             }
-            String t = new SimpleDateFormat("MM-dd HH:mm", Locale.US).format(new Date());
+            String t = com.tyxy.agent.core.Clock.minute();
             StringBuilder b = new StringBuilder();
             b.append("时间：").append(t).append('\n');
             b.append("目标：").append(g.length() > 0 ? g : "（未记录）").append('\n');

@@ -112,7 +112,7 @@ public class Backup {
     public static String file(Context c) {
         try {
             String nm = "蜥蜴AI-备份-"
-                    + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(new java.util.Date())
+                    + com.tyxy.agent.core.Clock.tag()
                     + ".json";
             File d = new File("/sdcard/Download");
             if (!d.exists() || !d.canWrite()) {

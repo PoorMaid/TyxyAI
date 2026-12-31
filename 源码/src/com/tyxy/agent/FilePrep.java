@@ -14,8 +14,11 @@ public class FilePrep {
     public static final long ZIP_TXT_EACH = 64L * 1024L;
     public static final long ZIP_TXT_TOTAL = 256L * 1024L;
     public static final long ZIP_EMBED_EACH = 8L * 1024L * 1024L;
-    static final String ZIP_TXT_EXT = "txt|md|markdown|json|js|mjs|cjs|ts|jsx|tsx|vue|java|kt|py|sh|bash|zsh|html|htm|css|xml|yml|yaml|ini|conf|cfg|properties|toml|csv|log|sql|bat|ps1|gradle|pro";
-    static final String[] ZIP_TXT_ARR = ZIP_TXT_EXT.split("\\|");
+    static final String TEXT_EXT = "txt|md|markdown|json|js|mjs|cjs|ts|jsx|tsx|vue|svelte|java|kt|kts|py|sh|bash|zsh|"
+            + "html|htm|css|scss|sass|less|xml|yml|yaml|ini|conf|cfg|properties|toml|csv|log|sql|bat|cmd|ps1|gradle|pro|"
+            + "go|rs|c|h|cc|cpp|cxx|hpp|cs|rb|php|lua|swift|proto|tex|rst|srt|vtt|ass|ssa|diff|patch|env|gitignore|"
+            + "dockerfile|makefile|mk|pl|r|dart|scala|clj|hs|erl|ex|exs|nim|zig|sol|s|asm|v|vhd|m|mm|pas|f|f90|jl|"
+            + "graphql|gql|proto3|thrift|nsi|desktop|service|conf2";
 
     public static String kind(String path) {
         String p = path == null ? "" : path.toLowerCase(java.util.Locale.US);
@@ -29,7 +32,13 @@ public class FilePrep {
         if (e.matches("docx|pptx|xlsx|odt|odp|ods")) {
             return "office";
         }
-        if (e.matches("txt|md|log|json|csv|xml|html|htm|js|java|py|sh|ini|conf|yaml|yml")) {
+        if (e.matches(TEXT_EXT)) {
+            return "text";
+        }
+        String base = new File(p).getName();
+        if (base.equals("makefile") || base.equals("dockerfile") || base.equals("license")
+                || base.equals("readme") || base.equals("changelog") || base.equals("copying")
+                || base.equals("authors") || base.equals(".gitignore") || base.equals(".env")) {
             return "text";
         }
         if (e.equals("zip") || e.equals("apk")) {
@@ -151,31 +160,17 @@ public class FilePrep {
     }
 
     static String zipList(String path) {
-        StringBuilder sb = new StringBuilder("压缩包内容：\n");
         com.tyxy.agent.core.Unzip.Items it = com.tyxy.agent.core.Unzip.open(new File(path));
         try {
             if (!it.ok()) {
                 return "";
             }
-            int i = 0;
-            for (int k = 0; k < it.ents.size() && i < 400; k++) {
-                com.tyxy.agent.core.Unzip.Ent e = it.ents.get(k);
-                sb.append(e.dir ? "[目录] " : "[文件] ").append(e.name);
-                if (!e.dir) {
-                    sb.append("  ").append(e.size < 0L ? 0L : e.size).append("B");
-                }
-                sb.append('\n');
-                i++;
-            }
-            if (it.files() > 400) {
-                sb.append("……还有 ").append(it.files() - i).append(" 个文件没列\n");
-            }
+            return "压缩包内容：\n" + com.tyxy.agent.core.Unzip.listing(it, 400);
         } catch (Throwable t) {
             return "";
         } finally {
             it.close();
         }
-        return sb.toString();
     }
 
     static String pdfText(String path) {
@@ -190,11 +185,7 @@ public class FilePrep {
     }
 
     static boolean zipTextName(String low) {
-        int dot = low.lastIndexOf('.');
-        if (dot < 0) {
-            return false;
-        }
-        return java.util.Arrays.asList(ZIP_TXT_ARR).contains(low.substring(dot + 1));
+        return "text".equals(kind(low));
     }
 
     static String zipText(String path) {
@@ -298,7 +289,12 @@ public class FilePrep {
             while ((n = in.read(b)) > 0 && bo.size() < 1000000) {
                 bo.write(b, 0, n);
             }
-            String raw = new String(bo.toByteArray(), "UTF-8");
+            byte[] rawBytes = bo.toByteArray();
+            com.tyxy.agent.core.Text.Res tr = com.tyxy.agent.core.Text.read(rawBytes, 1000000);
+            if (!tr.binary && !tr.replaced && tr.text.trim().length() >= 8) {
+                return tr.text;
+            }
+            String raw = tr.text;
             StringBuilder sb = new StringBuilder();
             StringBuilder run = new StringBuilder();
             for (int i = 0; i < raw.length(); i++) {

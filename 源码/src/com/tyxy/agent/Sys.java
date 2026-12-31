@@ -195,10 +195,8 @@ public class Sys {
                 b.append("名称 ").append(String.valueOf(pm.getApplicationLabel(ai))).append("\n");
             } catch (Throwable t) {
             }
-            b.append("安装于 ").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-                    .format(new java.util.Date(pi.firstInstallTime))).append("\n");
-            b.append("更新于 ").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-                    .format(new java.util.Date(pi.lastUpdateTime))).append("\n");
+            b.append("安装于 ").append(com.tyxy.agent.core.Clock.stamp(pi.firstInstallTime)).append("\n");
+            b.append("更新于 ").append(com.tyxy.agent.core.Clock.stamp(pi.lastUpdateTime)).append("\n");
             b.append("大小 ").append(size(new File(ai.sourceDir).length())).append("\n");
             b.append("系统应用 ").append((ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0 ? "是" : "否").append("\n");
             b.append("已启用 ").append(ai.enabled ? "是" : "否").append("\n");

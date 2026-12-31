@@ -6,7 +6,6 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Locale;
@@ -2989,7 +2988,7 @@ public class Agent {
         try {
             ledgerTrim();
             JSONObject o = new JSONObject();
-            o.put("t", new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(new Date()));
+            o.put("t", com.tyxy.agent.core.Clock.sec());
             o.put("n", s.n);
             o.put("tool", s.tool);
             o.put("desc", s.desc);

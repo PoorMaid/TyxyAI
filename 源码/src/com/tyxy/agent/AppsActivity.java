@@ -224,8 +224,7 @@ public class AppsActivity extends Activity {
                 final int off = offCount(all);
                 StringBuilder b = new StringBuilder();
                 b.append("蜥蜴AI 应用清单\n");
-                b.append("导出时间 ").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-                        .format(new java.util.Date())).append('\n');
+                b.append("导出时间 ").append(com.tyxy.agent.core.Clock.stamp()).append('\n');
                 b.append("共 ").append(all.size()).append(" 个：用户装 ").append(user)
                         .append("，系统 ").append(all.size() - user).append("，已停用 ").append(off).append('\n');
                 b.append("格式：包名 | 名称 | 版本 | 类型 | 状态\n\n");
@@ -235,8 +234,7 @@ public class AppsActivity extends Activity {
                             .append(" | ").append(a.sys ? "系统" : "用户装")
                             .append(" | ").append(a.enabled ? "启用" : "已停用").append('\n');
                 }
-                final String path = writeTxt("应用清单-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmm",
-                        java.util.Locale.getDefault()).format(new java.util.Date()) + ".txt", b.toString());
+                final String path = writeTxt("应用清单-" + com.tyxy.agent.core.Clock.tag() + ".txt", b.toString());
                 runOnUiThread(new Runnable() {
                     public void run() {
                         try {

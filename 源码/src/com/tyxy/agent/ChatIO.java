@@ -389,7 +389,7 @@ public class ChatIO {
             Long t1 = last.get(code);
             String when = "-";
             if (t1 != null && t1 > 0) {
-                when = new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date(t1));
+                when = com.tyxy.agent.core.Clock.minute(t1);
             }
             String nm = Site.nameOfKey(code + "_x");
             b.append("· ").append(nm).append("：").append(agg[0]).append(" 个对话 / ").append(agg[1]).append(" 条 / ")
@@ -541,7 +541,7 @@ public class ChatIO {
     public static String toMd(Context c, String onlyKey, int max, int lastN) {
         StringBuilder sb = new StringBuilder();
         sb.append("# 蜥蜴 AI 对话记录\n\n");
-        sb.append("- 导出时间：").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date())).append('\n');
+        sb.append("- 导出时间：").append(com.tyxy.agent.core.Clock.stamp()).append('\n');
         ArrayList<String> ks = onlyKey == null ? keys(c) : new ArrayList<String>();
         if (onlyKey != null) {
             ks.add(onlyKey);

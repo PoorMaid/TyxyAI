@@ -8,7 +8,6 @@ import android.os.Environment;
 import com.tyxy.agent.Fs;
 
 import java.io.File;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Locale;
@@ -329,7 +328,7 @@ public final class Health {
     public static String stamp(long at) {
         long v = at <= 0L ? System.currentTimeMillis() : at;
         try {
-            return new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date(v));
+            return com.tyxy.agent.core.Clock.stamp(v);
         } catch (Throwable t) {
             return "" + v;
         }
@@ -338,7 +337,7 @@ public final class Health {
     public static String name(long at) {
         long v = at <= 0L ? System.currentTimeMillis() : at;
         try {
-            return "health-" + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date(v)) + ".txt";
+            return "health-" + com.tyxy.agent.core.Clock.tag(v) + ".txt";
         } catch (Throwable t) {
             return "health-" + v + ".txt";
         }

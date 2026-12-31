@@ -53,7 +53,7 @@ public class Evt {
     }
 
     static File today() {
-        String n = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        String n = com.tyxy.agent.core.Clock.day();
         return new File(dir(), "e-" + n + ".jsonl");
     }
 

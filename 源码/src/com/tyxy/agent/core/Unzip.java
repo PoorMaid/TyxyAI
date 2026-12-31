@@ -371,6 +371,135 @@ public final class Unzip {
         return new ZipFile(f);
     }
 
+    public static String nameOf(ZipEntry e) {
+        if (e == null) {
+            return "";
+        }
+        String raw = e.getName();
+        if (raw == null) {
+            raw = "";
+        }
+        byte[] ex;
+        try {
+            ex = e.getExtra();
+        } catch (Throwable t) {
+            return raw;
+        }
+        if (ex == null || ex.length < 9) {
+            return raw;
+        }
+        int i = 0;
+        while (i + 4 <= ex.length) {
+            int tag = (ex[i] & 0xff) | ((ex[i + 1] & 0xff) << 8);
+            int len = (ex[i + 2] & 0xff) | ((ex[i + 3] & 0xff) << 8);
+            int body = i + 4;
+            if (len < 0 || body + len > ex.length) {
+                break;
+            }
+            if (tag == 0x7075 && len >= 5 && (ex[body] & 0xff) == 1) {
+                byte[] nb = new byte[len - 5];
+                System.arraycopy(ex, body + 5, nb, 0, nb.length);
+                String u = Text.strict(nb, "UTF-8");
+                if (u != null && u.length() > 0) {
+                    return u;
+                }
+            }
+            i = body + len;
+        }
+        return raw;
+    }
+
+    public static File target(File zip, File out, boolean sub) {
+        if (!sub || zip == null || out == null) {
+            return out;
+        }
+        String bn = zip.getName();
+        String low = bn.toLowerCase(java.util.Locale.US);
+        if (low.endsWith(".tar.gz") || low.endsWith(".tar.bz2") || low.endsWith(".tar.xz")
+                || low.endsWith(".tar.zst") || low.endsWith(".tar.lz") || low.endsWith(".tar.z")) {
+            bn = bn.substring(0, bn.length() - 7);
+            low = bn.toLowerCase(java.util.Locale.US);
+            if (low.endsWith(".tar")) {
+                bn = bn.substring(0, bn.length() - 4);
+            }
+        } else {
+            int dot = bn.lastIndexOf('.');
+            if (dot > 0) {
+                bn = bn.substring(0, dot);
+            }
+        }
+        if (bn.length() == 0 || bn.equals(".") || bn.equals("..")) {
+            return out;
+        }
+        return new File(out, bn);
+    }
+
+    public static long room(File dir) {
+        File f = dir;
+        for (int i = 0; i < 16 && f != null; i++) {
+            try {
+                if (f.exists()) {
+                    long u = f.getUsableSpace();
+                    return u > 0L ? u : 0L;
+                }
+            } catch (Throwable t) {
+            }
+            f = f.getParentFile();
+        }
+        return 0L;
+    }
+
+    public static boolean tight(Info in, File dir) {
+        long free = room(dir);
+        if (in == null || in.unpacked <= 0L || free <= 0L) {
+            return false;
+        }
+        return in.unpacked + (in.unpacked / 20L) > free;
+    }
+
+    public static String listing(Items it, int show) {
+        if (it == null || !it.ok()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        Info in = it.info;
+        if (in != null) {
+            sb.append("包内共 ").append(in.entries).append(" 项，").append(it.files())
+                    .append(" 个文件，解开约 ").append(Size.human(in.unpacked)).append('\n');
+            if (in.encrypted) {
+                sb.append("有密码条目，本版不解密码\n");
+            }
+            if (in.root != null && in.root.length() > 0) {
+                sb.append("自带顶层目录 ").append(in.root).append("/，解到它的上一级即可\n");
+            }
+        }
+        int lim = show <= 0 ? 200 : show;
+        int n = 0;
+        for (int i = 0; i < it.ents.size() && n < lim; i++) {
+            Ent e = it.ents.get(i);
+            if (e == null) {
+                continue;
+            }
+            sb.append(e.dir ? "[目录] " : "[文件] ").append(e.name);
+            if (!e.dir) {
+                sb.append("  ").append(Size.human(e.size < 0L ? 0L : e.size));
+            }
+            sb.append('\n');
+            n++;
+        }
+        if (it.ents.size() > n) {
+            sb.append("……还有 ").append(it.ents.size() - n).append(" 项没列\n");
+        }
+        int ln = Math.min(4, it.notes.size());
+        for (int i = 0; i < ln; i++) {
+            sb.append("· ").append(it.notes.get(i)).append('\n');
+        }
+        if (in != null && in.charset != null && in.charset.length() > 0 && !"UTF-8".equals(in.charset)) {
+            sb.append("文件名按 ").append(in.charset).append(" 识别\n");
+        }
+        return sb.toString();
+    }
+
     public static final class Ent {
 
         public final String name;
@@ -379,7 +508,7 @@ public final class Unzip {
         final ZipEntry raw;
 
         Ent(ZipEntry e) {
-            String n = e.getName();
+            String n = nameOf(e);
             name = n == null ? "" : n;
             dir = e.isDirectory();
             size = e.getSize();
@@ -652,7 +781,7 @@ public final class Unzip {
                 }
                 ZipEntry e = en.nextElement();
                 seen++;
-                String nm = e.getName();
+                String nm = nameOf(e);
                 if (nm == null || nm.length() == 0) {
                     continue;
                 }
@@ -707,6 +836,8 @@ public final class Unzip {
                     r.note("建不了目录：" + nm);
                     continue;
                 }
+                boolean staged = parent != null;
+                File tmp = staged ? new File(parent, out.getName() + ".part") : out;
                 long cap = op.maxEntry > 0L ? op.maxEntry : DEF_MAX_ENTRY;
                 InputStream is = null;
                 FileOutputStream os1 = null;
@@ -714,7 +845,7 @@ public final class Unzip {
                 boolean bad = false;
                 try {
                     is = zf.getInputStream(e);
-                    os1 = new FileOutputStream(out);
+                    os1 = new FileOutputStream(tmp);
                     byte[] buf = new byte[65536];
                     int n;
                     while ((n = is.read(buf)) > 0) {
@@ -758,13 +889,27 @@ public final class Unzip {
                 }
                 if (bad) {
                     try {
-                        out.delete();
+                        tmp.delete();
                     } catch (Throwable x) {
                     }
                     if (r.cancelled || r.truncated) {
                         break;
                     }
                     continue;
+                }
+                if (staged) {
+                    if (out.exists() && !out.delete()) {
+                        r.failed++;
+                        r.note("换不掉同名文件：" + nm);
+                        tmp.delete();
+                        continue;
+                    }
+                    if (!tmp.renameTo(out)) {
+                        r.failed++;
+                        r.note("落地改名失败：" + nm);
+                        tmp.delete();
+                        continue;
+                    }
                 }
                 r.files++;
                 r.bytes += got;

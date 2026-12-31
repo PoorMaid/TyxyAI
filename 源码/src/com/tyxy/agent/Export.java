@@ -7,7 +7,6 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.RandomAccessFile;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Locale;
@@ -121,7 +120,7 @@ public class Export {
     }
 
     public static String stamp() {
-        return new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date());
+        return com.tyxy.agent.core.Clock.tag();
     }
 
     public static String save(Context c, String name, String text, boolean toSd) {
